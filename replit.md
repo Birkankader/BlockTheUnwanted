@@ -91,6 +91,14 @@ The application is configured for deployment on Replit with the following setup:
 - **Fallback Protection**: Local simulation when API unavailable
 - **Multi-Content Analysis**: Simultaneous text, image, and video filtering
 
+### Keyword Persistence Critical Fix (June 15, 2025)
+- **Root Cause Identified**: Content script was overwriting keyword storage when updating stats
+- **Storage Separation**: Split stats updates from keyword storage to prevent conflicts
+- **Enhanced Debugging**: Added comprehensive storage debugging tools and verification
+- **Immediate Persistence**: Keywords now persist correctly across page refreshes and filtering events
+- **Real-time Updates**: Instant filtering when keywords are added/removed from popup
+- **Storage Integrity**: Implemented verification checks to ensure keywords are never lost
+
 ### Web Application Demo Features
 - **Content Analyzer**: Real-time OCR and video analysis testing interface
 - **Blocked Content Logs**: Comprehensive tracking of filtered content with detailed analysis

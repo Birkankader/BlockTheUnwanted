@@ -58,18 +58,15 @@
     }
   }
 
-  // Save settings to chrome storage
-  async function saveSettings() {
+  // Save only stats to chrome storage (never overwrite keywords from content script)
+  async function saveStats() {
     try {
       await chrome.storage.local.set({
-        filterKeywords,
-        filteringEnabled,
-        debugMode,
         filteredCount,
         performanceStats
       });
     } catch (error) {
-      console.error('[Twitter Filter] Error saving settings:', error);
+      console.error('[Twitter Filter] Error saving stats:', error);
     }
   }
 
@@ -380,6 +377,9 @@
     tweetElement.parentNode.insertBefore(filteredDiv, tweetElement);
     filteredCount++;
     
+    // Save only stats, never keywords
+    saveStats();
+    
     if (debugMode) {
       console.log('[Twitter Filter] Tweet hidden:', reason);
     }
@@ -501,6 +501,9 @@
                                       processingTime < 10 ? 'Good' : 
                                       processingTime < 20 ? 'Fair' : 'Poor';
     
+    // Save stats after processing
+    saveStats();
+    
     if (debugMode && tweets.length > 0) {
       console.log(`[Twitter Filter] Comprehensive analysis: ${tweets.length} tweets in ${processingTime.toFixed(1)}ms`);
       console.log(`[Twitter Filter] Analysis details:`, {
@@ -621,7 +624,7 @@
 
   // Save stats periodically
   setInterval(() => {
-    saveSettings();
+    saveStats();
   }, 30000);
 
 })();
