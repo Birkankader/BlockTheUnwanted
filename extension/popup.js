@@ -534,6 +534,40 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
+  // Test community detection function
+  async function testCommunityDetection() {
+    try {
+      console.log('=== COMMUNITY DEBUG START ===');
+      
+      // Enable debug mode temporarily
+      const originalDebug = settings.debugMode;
+      settings.debugMode = true;
+      await saveSettings();
+      
+      // Send debug message to content script
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
+        chrome.tabs.sendMessage(tab.id, {
+          action: 'debugCommunities',
+          communities: settings.blockedCommunities
+        });
+        
+        alert(`Community Debug Started!\n- Communities: ${settings.blockedCommunities.length}\n- Check console for detailed logs\n- Visit Twitter to test detection`);
+      } else {
+        alert('Please open Twitter/X in the current tab to test community detection');
+      }
+      
+      // Restore original debug mode
+      settings.debugMode = originalDebug;
+      await saveSettings();
+      
+      console.log('=== COMMUNITY DEBUG END ===');
+    } catch (error) {
+      console.error('Community debug error:', error);
+      alert('Debug error: ' + error.message);
+    }
+  }
+
   // Add activity log entry
   function addActivity(action) {
     const log = document.getElementById('activity-log');
@@ -605,6 +639,16 @@ document.addEventListener('DOMContentLoaded', function() {
       document.getElementById('add-keyword-btn').addEventListener('click', addKeyword);
       document.getElementById('add-community-btn').addEventListener('click', addCommunity);
       document.getElementById('debug-storage').addEventListener('click', debugStorage);
+      
+      // Add debug community button (temporary)
+      if (document.getElementById('debug-storage')) {
+        const debugBtn = document.createElement('button');
+        debugBtn.textContent = 'Test Community';
+        debugBtn.style.marginLeft = '5px';
+        debugBtn.style.fontSize = '10px';
+        debugBtn.addEventListener('click', testCommunityDetection);
+        document.getElementById('debug-storage').parentNode.appendChild(debugBtn);
+      }
       document.getElementById('save-api-key').addEventListener('click', saveApiKey);
       document.getElementById('clear-cache').addEventListener('click', clearCache);
       document.getElementById('export-data').addEventListener('click', exportData);
