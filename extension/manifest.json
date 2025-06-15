@@ -1,29 +1,53 @@
 {
   "manifest_version": 3,
-  "name": "Twitter Content Filter",
-  "version": "1.0",
-  "description": "Filter and hide unwanted content from Twitter/X feed based on keywords and creators",
+  "name": "Twitter Content Filter Pro",
+  "version": "2.0.0",
+  "description": "Advanced Twitter content filtering with OCR and speech-to-text analysis",
+  
   "permissions": [
+    "activeTab",
     "storage",
-    "activeTab"
+    "scripting",
+    "host_permissions"
   ],
+  
   "host_permissions": [
-    "*://twitter.com/*",
-    "*://x.com/*"
+    "https://twitter.com/*",
+    "https://x.com/*",
+    "https://api.openai.com/*",
+    "https://pbs.twimg.com/*"
   ],
+  
+  "background": {
+    "service_worker": "background.js"
+  },
+  
   "content_scripts": [
     {
-      "matches": ["*://twitter.com/*", "*://x.com/*"],
+      "matches": [
+        "https://twitter.com/*",
+        "https://x.com/*"
+      ],
       "js": ["content.js"],
-      "css": ["styles.css"],
-      "run_at": "document_start"
+      "run_at": "document_end"
     }
   ],
+  
   "action": {
     "default_popup": "popup.html",
     "default_title": "Twitter Content Filter"
   },
-  "background": {
-    "service_worker": "background.js"
-  }
+  
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  
+  "web_accessible_resources": [
+    {
+      "resources": ["popup.html", "popup.css"],
+      "matches": ["https://twitter.com/*", "https://x.com/*"]
+    }
+  ]
 }

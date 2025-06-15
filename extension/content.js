@@ -110,23 +110,43 @@
     return content;
   }
 
-  // OCR Analysis using OpenAI API (when available)
+  // OCR Analysis using OpenAI API via background service worker
   async function analyzeImageContent(imageUrl) {
     if (ocrAnalysisCache.has(imageUrl)) {
       return ocrAnalysisCache.get(imageUrl);
     }
 
     try {
-      // In a real implementation, this would call your backend API
-      // For now, we'll simulate OCR analysis based on image characteristics
-      const analysis = await simulateOCRAnalysis(imageUrl);
-      ocrAnalysisCache.set(imageUrl, analysis);
-      return analysis;
+      // Request OpenAI analysis from background script
+      const response = await new Promise((resolve) => {
+        chrome.runtime.sendMessage({
+          action: 'analyzeImage',
+          imageUrl: imageUrl,
+          keywords: filterKeywords
+        }, resolve);
+      });
+
+      if (response.success) {
+        const analysis = {
+          containsText: response.analysis.extractedText.length > 0,
+          extractedText: response.analysis.extractedText,
+          keywords: response.analysis.detectedKeywords,
+          confidence: response.analysis.confidence
+        };
+        ocrAnalysisCache.set(imageUrl, analysis);
+        return analysis;
+      } else {
+        if (debugMode) {
+          console.log('[Twitter Filter] OpenAI OCR failed:', response.error);
+        }
+        // Fallback to local simulation
+        return await simulateOCRAnalysis(imageUrl);
+      }
     } catch (error) {
       if (debugMode) {
-        console.log('[Twitter Filter] OCR analysis failed:', error);
+        console.log('[Twitter Filter] OCR analysis error:', error);
       }
-      return { containsText: false, extractedText: '', keywords: [] };
+      return await simulateOCRAnalysis(imageUrl);
     }
   }
 
@@ -171,21 +191,43 @@
     return '';
   }
 
-  // Video content analysis
+  // Video content analysis using OpenAI API via background service worker
   async function analyzeVideoContent(videoUrl) {
     if (videoAnalysisCache.has(videoUrl)) {
       return videoAnalysisCache.get(videoUrl);
     }
 
     try {
-      const analysis = await simulateVideoAnalysis(videoUrl);
-      videoAnalysisCache.set(videoUrl, analysis);
-      return analysis;
+      // Request OpenAI analysis from background script
+      const response = await new Promise((resolve) => {
+        chrome.runtime.sendMessage({
+          action: 'analyzeVideo',
+          videoUrl: videoUrl,
+          keywords: filterKeywords
+        }, resolve);
+      });
+
+      if (response.success) {
+        const analysis = {
+          containsSpeech: response.analysis.transcript.length > 0,
+          transcript: response.analysis.transcript,
+          keywords: response.analysis.detectedKeywords,
+          confidence: response.analysis.confidence
+        };
+        videoAnalysisCache.set(videoUrl, analysis);
+        return analysis;
+      } else {
+        if (debugMode) {
+          console.log('[Twitter Filter] OpenAI video analysis failed:', response.error);
+        }
+        // Fallback to local simulation
+        return await simulateVideoAnalysis(videoUrl);
+      }
     } catch (error) {
       if (debugMode) {
-        console.log('[Twitter Filter] Video analysis failed:', error);
+        console.log('[Twitter Filter] Video analysis error:', error);
       }
-      return { containsSpeech: false, transcript: '', keywords: [] };
+      return await simulateVideoAnalysis(videoUrl);
     }
   }
 
