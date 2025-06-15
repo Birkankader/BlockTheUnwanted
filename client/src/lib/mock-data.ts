@@ -106,6 +106,63 @@ export const mockPosts: MockPost[] = [
     engagement: { comments: 5, retweets: 2, likes: 10 },
   },
   {
+    id: '8',
+    author: {
+      name: 'Content Creator',
+      username: 'contentmaker',
+      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=150&h=150',
+    },
+    content: 'Check out this screenshot from my latest project! The interface looks amazing.',
+    timestamp: '4h',
+    engagement: { comments: 18, retweets: 12, likes: 67 },
+    media: {
+      type: 'image',
+      url: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=600',
+      title: 'Project Screenshot',
+      description: 'Screenshot containing text "Mustafa Kadir - Lead Developer" in the interface',
+      hasTextOverlay: true,
+      containsKeywords: true
+    },
+  },
+  {
+    id: '9',
+    author: {
+      name: 'Video Producer',
+      username: 'videocreator',
+      avatar: 'https://images.unsplash.com/photo-1494790108755-2616b79512da?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=150&h=150',
+    },
+    content: 'New video is live! Thanks to everyone who contributed to this project.',
+    timestamp: '2h',
+    engagement: { comments: 34, retweets: 28, likes: 156 },
+    media: {
+      type: 'video',
+      url: 'https://example.com/video-with-speech',
+      title: 'Project Collaboration Video',
+      description: 'Video where "Mustafa Kadir" is mentioned in the speech and credits',
+      hasTextOverlay: true,
+      containsKeywords: true
+    },
+  },
+  {
+    id: '10',
+    author: {
+      name: 'Designer',
+      username: 'uiuxdesigner',
+      avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=150&h=150',
+    },
+    content: 'Working on some exciting new designs. Here\'s a preview of the team credits page.',
+    timestamp: '1h',
+    engagement: { comments: 25, retweets: 19, likes: 89 },
+    media: {
+      type: 'image',
+      url: 'https://images.unsplash.com/photo-1586936893354-362ad6ae47ba?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=600',
+      title: 'Design Preview',
+      description: 'Design mockup showing "Enes Batur" in the team members section',
+      hasTextOverlay: true,
+      containsKeywords: true
+    },
+  },
+  {
     id: '7',
     author: {
       name: 'Startup Founder',
