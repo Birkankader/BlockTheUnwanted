@@ -101,7 +101,9 @@ The application is configured for deployment on Replit with the following setup:
 
 ### Community Filtering Feature (June 15, 2025)
 - **Community Name Detection**: Blocks tweets from specific Twitter communities by name or link
-- **Header-Based Filtering**: Detects community names appearing above profile names in tweet headers
+- **Header-Based Filtering**: Detects community names appearing above profile names in tweet headers  
+- **Thread Reply Filtering**: Blocks reply tweets and member posts connected to filtered community content
+- **Member Badge Detection**: Identifies and filters community member tweets that follow blocked posts
 - **Smart URL Processing**: Extracts community IDs from Twitter community links automatically
 - **Real-time Implementation**: Communities are blocked immediately when added to the filter list
 - **Comprehensive Coverage**: Handles various Twitter community display patterns and languages

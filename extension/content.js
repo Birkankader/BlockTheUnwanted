@@ -169,6 +169,120 @@
         }
       }
       
+      // Check if this tweet is part of a community thread or conversation
+      // Look for thread indicators (replies, conversations, or connected tweets)
+      const isThreadTweet = tweetElement.querySelector('[data-testid="reply"]') || 
+                           tweetElement.textContent?.includes('Replying to') ||
+                           tweetElement.querySelector('[aria-label*="Reply"]');
+      
+      if (isThreadTweet || tweetElement.querySelector('[role="link"]')) {
+        // Check all tweets in the current page to find community context
+        const allTweets = document.querySelectorAll('[data-testid="tweet"]');
+        const currentTweetIndex = Array.from(allTweets).indexOf(tweetElement);
+        
+        // Check tweets before and after current tweet for community context
+        for (let i = Math.max(0, currentTweetIndex - 3); i < Math.min(allTweets.length, currentTweetIndex + 3); i++) {
+          if (i === currentTweetIndex) continue;
+          
+          const contextTweet = allTweets[i];
+          const contextText = contextTweet.textContent || '';
+          
+          // Check if nearby tweet contains blocked community
+          for (const community of blockedCommunities) {
+            const communityLower = community.toLowerCase();
+            const cleanCommunity = community.startsWith('Community-') ? 
+              community.substring(10) : community;
+            const cleanCommunityLower = cleanCommunity.toLowerCase();
+            
+            if (contextText.toLowerCase().includes(communityLower) || 
+                contextText.toLowerCase().includes(cleanCommunityLower)) {
+              
+              // Additional check: see if this tweet appears to be connected
+              const currentText = tweetElement.textContent || '';
+              const hasConnectionIndicators = 
+                currentText.includes('Member') ||
+                currentText.includes('@') ||
+                tweetElement.querySelector('[data-testid="reply"]') ||
+                Math.abs(i - currentTweetIndex) <= 1; // Adjacent tweets
+              
+              if (hasConnectionIndicators) {
+                if (debugMode) {
+                  console.log('[Twitter Filter] Found connected tweet to blocked community:', community, 'at position', i, 'current', currentTweetIndex);
+                }
+                return { blocked: true, reason: `Connected to Community: ${community}`, type: 'community-thread' };
+              }
+            }
+          }
+        }
+      }
+      
+      // Check for "Member" badge which indicates community membership
+      const memberElements = tweetElement.querySelectorAll('*');
+      for (const element of memberElements) {
+        const text = element.textContent || '';
+        if (text.trim() === 'Member' || text.includes('Member')) {
+          if (debugMode) {
+            console.log('[Twitter Filter] Found Member badge, checking for community context');
+          }
+          
+          // Check if this member tweet appears right after a blocked community tweet
+          const allTweets = document.querySelectorAll('[data-testid="tweet"]');
+          const currentIndex = Array.from(allTweets).indexOf(tweetElement);
+          
+          // Check the previous tweets for blocked communities
+          for (let i = Math.max(0, currentIndex - 2); i < currentIndex; i++) {
+            const prevTweet = allTweets[i];
+            if (prevTweet) {
+              // Check if previous tweet was hidden/filtered or contains blocked community
+              const isHidden = prevTweet.style.display === 'none' || 
+                             prevTweet.classList.contains('twitter-filter-hidden') ||
+                             prevTweet.querySelector('.twitter-filter-overlay');
+              
+              if (isHidden) {
+                if (debugMode) {
+                  console.log('[Twitter Filter] Found Member tweet after filtered community tweet');
+                }
+                return { blocked: true, reason: 'Member reply to blocked community', type: 'member-after-community' };
+              }
+              
+              // Also check if previous tweet contains community name
+              const prevText = prevTweet.textContent || '';
+              for (const community of blockedCommunities) {
+                const communityLower = community.toLowerCase();
+                const cleanCommunity = community.startsWith('Community-') ? 
+                  community.substring(10) : community;
+                const cleanCommunityLower = cleanCommunity.toLowerCase();
+                
+                if (prevText.toLowerCase().includes(communityLower) || 
+                    prevText.toLowerCase().includes(cleanCommunityLower)) {
+                  if (debugMode) {
+                    console.log('[Twitter Filter] Found Member tweet after community tweet:', community);
+                  }
+                  return { blocked: true, reason: `Member reply to ${community}`, type: 'member-reply' };
+                }
+              }
+            }
+          }
+          
+          // Also check if this member post mentions any blocked community
+          const allText = tweetElement.textContent || '';
+          for (const community of blockedCommunities) {
+            const communityLower = community.toLowerCase();
+            const cleanCommunity = community.startsWith('Community-') ? 
+              community.substring(10) : community;
+            const cleanCommunityLower = cleanCommunity.toLowerCase();
+            
+            if (allText.toLowerCase().includes(communityLower) || 
+                allText.toLowerCase().includes(cleanCommunityLower)) {
+              if (debugMode) {
+                console.log('[Twitter Filter] Found community member post:', community);
+              }
+              return { blocked: true, reason: `Community Member: ${community}`, type: 'community-member' };
+            }
+          }
+        }
+      }
+      
       // Check for direct community links in the tweet
       const linkElements = tweetElement.querySelectorAll('a');
       for (const link of linkElements) {
