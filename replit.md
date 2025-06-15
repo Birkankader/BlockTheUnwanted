@@ -2,7 +2,7 @@
 
 ## Overview
 
-This is a full-stack web application that demonstrates content filtering functionality for social media posts. The application allows users to manage filter keywords and view performance statistics. It's built as a modern React application with a Node.js backend, designed to showcase the core filtering logic that could later be adapted for a browser extension.
+This is a full-stack web application that demonstrates content filtering functionality for social media posts, plus a complete Chrome extension for real Twitter filtering. The application includes both a web demo and a production-ready browser extension that filters Twitter/X content in real-time. The web app serves as a testing environment while the Chrome extension provides actual Twitter content filtering.
 
 ## System Architecture
 
@@ -79,9 +79,27 @@ The application is configured for deployment on Replit with the following setup:
 - **NODE_ENV**: Environment flag (development/production)
 - **REPL_ID**: Replit-specific configuration for development tools
 
+## Recent Changes
+
+### Chrome Extension Implementation (June 15, 2025)
+- Built complete Chrome extension for real Twitter content filtering
+- Real-time content scanning using MutationObserver API
+- Local storage for user preferences and blocked keywords
+- Performance monitoring with <5ms processing targets
+- Popup interface for keyword management and statistics
+- Debug mode for troubleshooting and development
+
+### Web Application Features
+- Mock Twitter feed demonstration
+- Filter sidebar with keyword management
+- Performance monitoring dashboard
+- Real-time content filtering simulation
+- Show/hide filtered content functionality
+
 ## Changelog
 
-- June 15, 2025. Initial setup
+- June 15, 2025. Initial web application setup
+- June 15, 2025. Chrome extension development completed
 
 ## User Preferences
 
