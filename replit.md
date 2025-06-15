@@ -99,6 +99,13 @@ The application is configured for deployment on Replit with the following setup:
 - **Real-time Updates**: Instant filtering when keywords are added/removed from popup
 - **Storage Integrity**: Implemented verification checks to ensure keywords are never lost
 
+### Community Filtering Feature (June 15, 2025)
+- **Community Name Detection**: Blocks tweets from specific Twitter communities by name or link
+- **Header-Based Filtering**: Detects community names appearing above profile names in tweet headers
+- **Smart URL Processing**: Extracts community IDs from Twitter community links automatically
+- **Real-time Implementation**: Communities are blocked immediately when added to the filter list
+- **Comprehensive Coverage**: Handles various Twitter community display patterns and languages
+
 ### Web Application Demo Features
 - **Content Analyzer**: Real-time OCR and video analysis testing interface
 - **Blocked Content Logs**: Comprehensive tracking of filtered content with detailed analysis

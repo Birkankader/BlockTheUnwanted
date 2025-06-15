@@ -99,47 +99,24 @@
         console.log('[Twitter Filter] Blocked communities:', blockedCommunities);
       }
       
-      // Look for specific community indicators based on Twitter's structure
-      // Check for "Admin" badges and community context
-      const adminElements = tweetElement.querySelectorAll('span, div');
-      for (const element of adminElements) {
-        const text = element.textContent || '';
-        if (text.trim() === 'Admin' || text.includes('Admin')) {
-          if (debugMode) {
-            console.log('[Twitter Filter] Found Admin badge, checking surrounding context');
-          }
-          
-          // Look for community name near the admin badge
-          const parentElement = element.closest('article, [data-testid="tweet"]') || tweetElement;
-          const contextText = parentElement.textContent || '';
-          
-          for (const community of blockedCommunities) {
-            const communityLower = community.toLowerCase();
-            const contextLower = contextText.toLowerCase();
-            
-            if (contextLower.includes(communityLower)) {
-              if (debugMode) {
-                console.log('[Twitter Filter] Found blocked community with Admin badge:', community);
-              }
-              return { blocked: true, reason: `Community Admin: ${community}`, type: 'admin-badge' };
-            }
-          }
-        }
-      }
-      
-      // Check for community name in social context or header area
-      const socialContextSelectors = [
-        '[data-testid="socialContext"]',
-        '[data-testid="User-Name"]', 
-        '[data-testid="User-Names"]',
-        '.css-1dbjc4n', // Common Twitter container class
-        'div[dir="ltr"]'
+      // Look for community name above profile name (like "Oyuncuların Merkezi" in screenshot)
+      // This appears in the header area before the user's display name
+      const headerSelectors = [
+        '[data-testid="socialContext"]',  // Primary social context element
+        '.css-1dbjc4n',                   // Common Twitter container class
+        'div[dir="ltr"]',                 // Left-to-right text containers
+        'span',                           // Text spans that might contain community names
+        '[role="link"]'                   // Clickable community elements
       ];
       
-      for (const selector of socialContextSelectors) {
+      // Check each header area for community names
+      for (const selector of headerSelectors) {
         const elements = tweetElement.querySelectorAll(selector);
         for (const element of elements) {
           const elementText = (element.textContent || '').trim();
+          
+          // Skip empty elements and very long text (likely tweet content)
+          if (!elementText || elementText.length > 100) continue;
           
           for (const community of blockedCommunities) {
             const communityLower = community.toLowerCase();
@@ -150,21 +127,49 @@
               community.substring(10) : community;
             const cleanCommunityLower = cleanCommunity.toLowerCase();
             
-            if (elementLower.includes(communityLower) || 
-                elementLower.includes(cleanCommunityLower) ||
-                elementText === community ||
-                elementText === cleanCommunity) {
+            // Check for exact match or contains match
+            if (elementText === community || 
+                elementText === cleanCommunity ||
+                elementLower.includes(communityLower) || 
+                elementLower.includes(cleanCommunityLower)) {
               
               if (debugMode) {
-                console.log('[Twitter Filter] Found community in social context:', community, 'in element:', elementText);
+                console.log('[Twitter Filter] Found community above profile name:', community, 'in element:', elementText);
               }
-              return { blocked: true, reason: `Community: ${community}`, type: 'social-context' };
+              return { blocked: true, reason: `Community: ${community}`, type: 'header-community' };
             }
           }
         }
       }
       
-      // Check for direct community links
+      // Check specifically for community context elements that appear above username
+      const contextElements = tweetElement.querySelectorAll('*');
+      for (const element of contextElements) {
+        // Look for elements that contain community indicators
+        const elementText = element.textContent || '';
+        const nextElement = element.nextElementSibling;
+        const nextText = nextElement ? nextElement.textContent || '' : '';
+        
+        // Check if this element contains a community name and the next element contains a username pattern
+        if (elementText && nextText && (nextText.includes('@') || nextText.includes('·') || nextText.includes('•'))) {
+          for (const community of blockedCommunities) {
+            const communityLower = community.toLowerCase();
+            const elementLower = elementText.toLowerCase();
+            const cleanCommunity = community.startsWith('Community-') ? 
+              community.substring(10) : community;
+            const cleanCommunityLower = cleanCommunity.toLowerCase();
+            
+            if (elementLower.includes(communityLower) || elementLower.includes(cleanCommunityLower)) {
+              if (debugMode) {
+                console.log('[Twitter Filter] Found community before username:', community, 'in:', elementText, 'before:', nextText);
+              }
+              return { blocked: true, reason: `Community: ${community}`, type: 'community-before-username' };
+            }
+          }
+        }
+      }
+      
+      // Check for direct community links in the tweet
       const linkElements = tweetElement.querySelectorAll('a');
       for (const link of linkElements) {
         const href = link.getAttribute('href') || '';
@@ -179,24 +184,6 @@
               return { blocked: true, reason: `Community ID: ${communityId[1]}`, type: 'community-link' };
             }
           }
-        }
-      }
-      
-      // Fallback: Check entire tweet text content
-      const allTextContent = tweetElement.textContent || '';
-      const lowerText = allTextContent.toLowerCase();
-      
-      for (const community of blockedCommunities) {
-        const communityLower = community.toLowerCase();
-        const cleanCommunity = community.startsWith('Community-') ? 
-          community.substring(10) : community;
-        const cleanCommunityLower = cleanCommunity.toLowerCase();
-        
-        if (lowerText.includes(communityLower) || lowerText.includes(cleanCommunityLower)) {
-          if (debugMode) {
-            console.log('[Twitter Filter] Found blocked community in full text:', community);
-          }
-          return { blocked: true, reason: `Community: ${community}`, type: 'full-text' };
         }
       }
       
