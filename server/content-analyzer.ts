@@ -61,22 +61,28 @@ export class ContentAnalyzer {
         messages: [
           {
             role: "system",
-            content: `You are an OCR and content analysis system. Analyze the image for any text content and determine if it contains any of these keywords: ${keywordList}. 
+            content: `You are an OCR and content analysis system. Analyze the image for text content and determine if it contains any of these EXACT keywords: ${keywordList}. 
+            
+            IMPORTANT RULES:
+            - Only return true if you find EXACT keyword matches in readable text
+            - Ignore partial matches, similar words, or unrelated text
+            - Only consider clear, readable text (not blurry or decorative text)
+            - Confidence should be 0.9+ for positive matches
+            - If no clear text is visible, return containsKeywords: false
+            - Be very conservative - false positives are worse than false negatives
             
             Look for:
-            - Text overlays on images
-            - Screenshots with text
-            - Signs or banners with text
-            - Social media posts in screenshots
-            - Any visible text in any language
+            - Clear text overlays with exact keyword matches
+            - Readable screenshots containing the exact keywords
+            - Signs or captions with precise keyword matches
             
             Respond with JSON in this exact format:
             {
               "containsKeywords": boolean,
-              "detectedKeywords": ["keyword1", "keyword2"],
-              "confidence": number (0-1),
-              "extractedText": "all text found in image",
-              "analysisDetails": "explanation of findings"
+              "detectedKeywords": ["exact_keyword_found"],
+              "confidence": number (0-1, use 0.9+ for matches),
+              "extractedText": "all clear readable text found",
+              "analysisDetails": "brief explanation of what text was found"
             }`
           },
           {
@@ -101,12 +107,16 @@ export class ContentAnalyzer {
 
       const result = JSON.parse(response.choices[0].message.content || '{}');
       
+      // Apply strict confidence filtering
+      const confidence = result.confidence || 0;
+      const hasKeywords = result.containsKeywords && confidence >= 0.85;
+      
       return {
-        containsKeywords: result.containsKeywords || false,
-        detectedKeywords: result.detectedKeywords || [],
-        confidence: result.confidence || 0,
+        containsKeywords: hasKeywords,
+        detectedKeywords: hasKeywords ? (result.detectedKeywords || []) : [],
+        confidence: confidence,
         contentType: 'image',
-        analysisDetails: result.analysisDetails || 'OCR analysis completed'
+        analysisDetails: hasKeywords ? result.analysisDetails : 'No clear keyword matches found in image'
       };
       
     } catch (error) {
@@ -137,13 +147,18 @@ export class ContentAnalyzer {
         messages: [
           {
             role: "system",
-            content: `You are a video content analyzer. Given a video URL, analyze what content might be present and check for keywords: ${keywordList}.
+            content: `You are a video content analyzer. Given a video URL, analyze what content might be present and check for EXACT keywords: ${keywordList}.
             
-            Consider:
-            - Video titles and descriptions
-            - Potential spoken content
-            - Text overlays in videos
-            - Thumbnail content
+            IMPORTANT RULES:
+            - Only return true if you find EXACT keyword matches
+            - Be very conservative - false positives are worse than false negatives
+            - Confidence should be 0.9+ for positive matches
+            - If URL doesn't clearly indicate keyword presence, return false
+            
+            Consider only:
+            - Video titles containing exact keywords
+            - Clear descriptions mentioning exact keywords
+            - Obvious content indicators (channel names, etc.)
             
             Respond with JSON:
             {
@@ -164,12 +179,16 @@ export class ContentAnalyzer {
 
       const result = JSON.parse(response.choices[0].message.content || '{}');
       
+      // Apply strict confidence filtering for video analysis
+      const confidence = (result.confidence || 0) * 0.8; // Conservative for URL-only analysis
+      const hasKeywords = result.containsKeywords && confidence >= 0.8;
+      
       return {
-        containsKeywords: result.containsKeywords || false,
-        detectedKeywords: result.detectedKeywords || [],
-        confidence: (result.confidence || 0) * 0.7, // Lower confidence for URL-only analysis
+        containsKeywords: hasKeywords,
+        detectedKeywords: hasKeywords ? (result.detectedKeywords || []) : [],
+        confidence: confidence,
         contentType: 'video',
-        analysisDetails: result.analysisDetails || 'Video URL analysis completed'
+        analysisDetails: hasKeywords ? result.analysisDetails : 'No clear keyword matches found in video URL'
       };
       
     } catch (error) {

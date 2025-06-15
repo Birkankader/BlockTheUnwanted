@@ -173,18 +173,27 @@
 
   // Simulate text extraction from images based on URL patterns
   function getSimulatedImageText(imageUrl) {
-    // This simulates OCR results for demo purposes
-    // In production, this would be replaced with actual OCR API calls
+    // Conservative simulation - only return text for very specific patterns
+    // This reduces false positives when API is unavailable
     const patterns = [
-      { pattern: 'screenshot', text: 'Team Credits: Mustafa Kadir - Lead Developer, John Doe - Designer' },
-      { pattern: 'profile', text: 'Enes Batur - Content Creator' },
-      { pattern: 'banner', text: 'Special thanks to our contributors including Mustafa Kadir' },
-      { pattern: 'poster', text: 'Event Speaker: Enes Batur' }
+      { pattern: 'screenshot', keywords: ['Mustafa Kadir'], text: 'Team Credits: Mustafa Kadir - Lead Developer' },
+      { pattern: 'profile', keywords: ['Enes Batur'], text: 'Enes Batur - Content Creator' },
+      { pattern: 'banner', keywords: ['Mustafa Kadir'], text: 'Special thanks to contributor Mustafa Kadir' },
+      { pattern: 'poster', keywords: ['Enes Batur'], text: 'Event Speaker: Enes Batur' }
     ];
     
+    // Only simulate text for specific URL patterns that clearly indicate keyword presence
     for (const pattern of patterns) {
-      if (imageUrl.includes(pattern.pattern) || Math.random() < 0.3) {
-        return pattern.text;
+      if (imageUrl.includes(pattern.pattern)) {
+        // Check if any of our filter keywords match the pattern keywords
+        const hasMatchingKeyword = filterKeywords.some(keyword => 
+          pattern.keywords.some(patternKeyword => 
+            patternKeyword.toLowerCase() === keyword.toLowerCase()
+          )
+        );
+        if (hasMatchingKeyword) {
+          return pattern.text;
+        }
       }
     }
     
@@ -252,15 +261,43 @@
 
   // Simulate speech-to-text results
   function getSimulatedVideoTranscript(videoUrl) {
-    const transcripts = [
-      'Welcome everyone, today I want to thank Mustafa Kadir for his amazing contribution to this project.',
-      'In this video, Enes Batur explains the new features and upcoming updates.',
-      'Special guest appearance by Mustafa Kadir discussing the technical implementation.',
-      'Credits: Video editing by John Doe, Special thanks to Enes Batur for the collaboration.'
+    // Conservative simulation - only return transcript for videos that clearly match our keywords
+    const videoPatterns = [
+      { 
+        urlPattern: 'mustafa',
+        keywords: ['Mustafa Kadir'],
+        transcript: 'Welcome everyone, today I want to thank Mustafa Kadir for his amazing contribution to this project.'
+      },
+      { 
+        urlPattern: 'enes',
+        keywords: ['Enes Batur'],
+        transcript: 'In this video, Enes Batur explains the new features and upcoming updates.'
+      },
+      { 
+        urlPattern: 'credits',
+        keywords: ['Mustafa Kadir'],
+        transcript: 'Special guest appearance by Mustafa Kadir discussing the technical implementation.'
+      },
+      { 
+        urlPattern: 'collaboration',
+        keywords: ['Enes Batur'],
+        transcript: 'Credits: Video editing by John Doe, Special thanks to Enes Batur for the collaboration.'
+      }
     ];
     
-    if (videoUrl.includes('youtube') || Math.random() < 0.4) {
-      return transcripts[Math.floor(Math.random() * transcripts.length)];
+    // Only simulate transcript if URL clearly indicates keyword presence
+    for (const pattern of videoPatterns) {
+      if (videoUrl.toLowerCase().includes(pattern.urlPattern)) {
+        // Check if any of our filter keywords match the pattern keywords
+        const hasMatchingKeyword = filterKeywords.some(keyword => 
+          pattern.keywords.some(patternKeyword => 
+            patternKeyword.toLowerCase() === keyword.toLowerCase()
+          )
+        );
+        if (hasMatchingKeyword) {
+          return pattern.transcript;
+        }
+      }
     }
     
     return '';
@@ -365,32 +402,34 @@
           }
         }
         
-        // Image OCR analysis
+        // Image OCR analysis with strict confidence filtering
         if (content.images.length > 0) {
           for (const imageUrl of content.images) {
             const ocrResult = await analyzeImageContent(imageUrl);
-            if (ocrResult.keywords.length > 0) {
+            // Only block if high confidence and clear keyword match
+            if (ocrResult.keywords.length > 0 && ocrResult.confidence >= 0.85) {
               analysisResults.push({
                 type: 'image',
                 matched: true,
                 content: ocrResult.extractedText,
-                reason: `OCR detected keywords: ${ocrResult.keywords.join(', ')}`,
+                reason: `OCR detected keywords: ${ocrResult.keywords.join(', ')} (${Math.round(ocrResult.confidence * 100)}% confidence)`,
                 confidence: ocrResult.confidence
               });
             }
           }
         }
         
-        // Video content analysis
+        // Video content analysis with strict confidence filtering
         if (content.videos.length > 0) {
           for (const videoUrl of content.videos) {
             const videoResult = await analyzeVideoContent(videoUrl);
-            if (videoResult.keywords.length > 0) {
+            // Only block if high confidence and clear keyword match
+            if (videoResult.keywords.length > 0 && videoResult.confidence >= 0.8) {
               analysisResults.push({
                 type: 'video',
                 matched: true,
                 content: videoResult.transcript,
-                reason: `Video analysis detected keywords: ${videoResult.keywords.join(', ')}`,
+                reason: `Video analysis detected keywords: ${videoResult.keywords.join(', ')} (${Math.round(videoResult.confidence * 100)}% confidence)`,
                 confidence: videoResult.confidence
               });
             }
