@@ -3,50 +3,81 @@ document.addEventListener('DOMContentLoaded', function() {
   let settings = {};
   let currentTab = 'filter';
 
-  // Load current settings
+  // Load current settings with enhanced debugging
   async function loadSettings() {
-    const result = await chrome.storage.local.get([
-      'filterKeywords', 
-      'filteringEnabled', 
-      'debugMode',
-      'filteredCount',
-      'performanceStats',
-      'ocrEnabled',
-      'speechToTextEnabled',
-      'confidenceThreshold',
-      'openaiApiKey',
-      'ocrDetections',
-      'videoDetections',
-      'avgConfidence'
-    ]);
-    
-    // Only set default keywords if none exist at all
-    let keywords = result.filterKeywords;
-    if (!keywords || !Array.isArray(keywords)) {
-      keywords = [];
-    }
-    
-    settings = {
-      filterKeywords: keywords,
-      filteringEnabled: result.filteringEnabled !== false,
-      debugMode: result.debugMode || false,
-      filteredCount: result.filteredCount || 0,
-      ocrEnabled: result.ocrEnabled !== false,
-      speechToTextEnabled: result.speechToTextEnabled !== false,
-      confidenceThreshold: result.confidenceThreshold || 0.9,
-      openaiApiKey: result.openaiApiKey || '',
-      ocrDetections: result.ocrDetections || 0,
-      videoDetections: result.videoDetections || 0,
-      avgConfidence: result.avgConfidence || 0,
-      performanceStats: result.performanceStats || {
-        processingTime: '0ms',
-        cpuUsage: '< 1%',
-        performanceScore: 'Excellent'
+    try {
+      // Get all storage data for debugging
+      const allData = await chrome.storage.local.get(null);
+      console.log('All Chrome storage data:', allData);
+      
+      const result = await chrome.storage.local.get([
+        'filterKeywords', 
+        'filteringEnabled', 
+        'debugMode',
+        'filteredCount',
+        'performanceStats',
+        'ocrEnabled',
+        'speechToTextEnabled',
+        'confidenceThreshold',
+        'openaiApiKey',
+        'ocrDetections',
+        'videoDetections',
+        'avgConfidence'
+      ]);
+      
+      // Only set default keywords if none exist at all
+      let keywords = result.filterKeywords;
+      if (!keywords || !Array.isArray(keywords)) {
+        keywords = [];
+        console.log('No keywords found in storage, initializing empty array');
+      } else {
+        console.log('Found keywords in storage:', keywords);
       }
-    };
-    
-    console.log('Loaded settings:', settings);
-    return settings;
+      
+      settings = {
+        filterKeywords: keywords,
+        filteringEnabled: result.filteringEnabled !== false,
+        debugMode: result.debugMode || false,
+        filteredCount: result.filteredCount || 0,
+        ocrEnabled: result.ocrEnabled !== false,
+        speechToTextEnabled: result.speechToTextEnabled !== false,
+        confidenceThreshold: result.confidenceThreshold || 0.9,
+        openaiApiKey: result.openaiApiKey || '',
+        ocrDetections: result.ocrDetections || 0,
+        videoDetections: result.videoDetections || 0,
+        avgConfidence: result.avgConfidence || 0,
+        performanceStats: result.performanceStats || {
+          processingTime: '0ms',
+          cpuUsage: '< 1%',
+          performanceScore: 'Excellent'
+        }
+      };
+      
+      console.log('Final loaded settings:', settings);
+      return settings;
+    } catch (error) {
+      console.error('Error loading settings:', error);
+      // Return default settings on error
+      settings = {
+        filterKeywords: [],
+        filteringEnabled: true,
+        debugMode: false,
+        filteredCount: 0,
+        ocrEnabled: true,
+        speechToTextEnabled: true,
+        confidenceThreshold: 0.9,
+        openaiApiKey: '',
+        ocrDetections: 0,
+        videoDetections: 0,
+        avgConfidence: 0,
+        performanceStats: {
+          processingTime: '0ms',
+          cpuUsage: '< 1%',
+          performanceScore: 'Excellent'
+        }
+      };
+      return settings;
+    }
   }
 
   // Save settings with enhanced error handling
@@ -338,6 +369,40 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
+  // Debug storage function to identify keyword persistence issues
+  async function debugStorage() {
+    try {
+      console.log('=== DEBUG STORAGE START ===');
+      
+      // Get all storage data
+      const allData = await chrome.storage.local.get(null);
+      console.log('All storage data:', allData);
+      
+      // Test saving a simple keyword
+      const testKeywords = ['test-keyword-' + Date.now()];
+      await chrome.storage.local.set({ filterKeywords: testKeywords });
+      console.log('Saved test keywords:', testKeywords);
+      
+      // Immediately read back
+      const readBack = await chrome.storage.local.get(['filterKeywords']);
+      console.log('Read back keywords:', readBack.filterKeywords);
+      
+      // Check if they match
+      const match = JSON.stringify(testKeywords) === JSON.stringify(readBack.filterKeywords);
+      console.log('Storage test passed:', match);
+      
+      // Clean up test data
+      await chrome.storage.local.set({ filterKeywords: settings.filterKeywords });
+      
+      alert(`Storage Debug:\n- Test passed: ${match}\n- Current keywords: ${settings.filterKeywords.length}\n- Check console for details`);
+      
+      console.log('=== DEBUG STORAGE END ===');
+    } catch (error) {
+      console.error('Debug storage error:', error);
+      alert('Debug error: ' + error.message);
+    }
+  }
+
   // Add activity log entry
   function addActivity(action) {
     const log = document.getElementById('activity-log');
@@ -360,6 +425,12 @@ document.addEventListener('DOMContentLoaded', function() {
     try {
       await loadSettings();
       console.log('Popup initialized with settings:', settings);
+      
+      // Initialize empty keywords array if none exist
+      if (!Array.isArray(settings.filterKeywords)) {
+        settings.filterKeywords = [];
+        await saveSettings();
+      }
       
       initializeTabs();
       updateUI();
@@ -397,6 +468,7 @@ document.addEventListener('DOMContentLoaded', function() {
       });
       
       document.getElementById('add-keyword-btn').addEventListener('click', addKeyword);
+      document.getElementById('debug-storage').addEventListener('click', debugStorage);
       document.getElementById('save-api-key').addEventListener('click', saveApiKey);
       document.getElementById('clear-cache').addEventListener('click', clearCache);
       document.getElementById('export-data').addEventListener('click', exportData);
