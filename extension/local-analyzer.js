@@ -63,26 +63,28 @@ class LocalContentAnalyzer {
   async _initializeTesseract() {
     try {
       if (typeof Tesseract === 'undefined') {
-        throw new Error('Tesseract.js not loaded');
+        console.warn('[Local Analyzer] Tesseract.js not available - OCR disabled');
+        return;
       }
 
       console.log('[Local Analyzer] Creating Tesseract worker...');
       
-      this.tesseractWorker = await Tesseract.createWorker('eng', 1, {
+      // Use simpler configuration for better compatibility
+      this.tesseractWorker = await Tesseract.createWorker({
         logger: m => {
           if (m.status === 'recognizing text') {
             console.log(`[Tesseract] OCR Progress: ${Math.round(m.progress * 100)}%`);
           }
-        },
-        errorHandler: err => {
-          console.error('[Tesseract] Worker error:', err);
         }
       });
+      
+      await this.tesseractWorker.loadLanguage('eng');
+      await this.tesseractWorker.initialize('eng');
 
       console.log('[Local Analyzer] Tesseract OCR initialized successfully');
     } catch (error) {
       console.error('[Local Analyzer] Tesseract initialization failed:', error);
-      throw error;
+      this.tesseractWorker = null;
     }
   }
 
