@@ -32,7 +32,12 @@
         'speechToTextEnabled'
       ]);
       
-      filterKeywords = result.filterKeywords || ['Mustafa Kadir', 'Enes Batur'];
+      // Only use saved keywords, no defaults
+      filterKeywords = result.filterKeywords || [];
+      if (!Array.isArray(filterKeywords)) {
+        filterKeywords = [];
+      }
+      
       filteringEnabled = result.filteringEnabled !== false;
       debugMode = result.debugMode || false;
       confidenceThreshold = result.confidenceThreshold || 0.9;
@@ -560,22 +565,22 @@
       case 'updateSettings':
         // Update all settings from popup
         const newSettings = message.settings;
-        filterKeywords = newSettings.filterKeywords || [];
+        
+        // Ensure filterKeywords is always an array
+        filterKeywords = Array.isArray(newSettings.filterKeywords) ? newSettings.filterKeywords : [];
         filteringEnabled = newSettings.filteringEnabled !== false;
         debugMode = newSettings.debugMode || false;
         confidenceThreshold = newSettings.confidenceThreshold || 0.9;
         ocrEnabled = newSettings.ocrEnabled !== false;
         speechToTextEnabled = newSettings.speechToTextEnabled !== false;
         
-        if (debugMode) {
-          console.log('[Twitter Filter] Settings updated instantly:', {
-            filterKeywords,
-            filteringEnabled,
-            confidenceThreshold,
-            ocrEnabled,
-            speechToTextEnabled
-          });
-        }
+        console.log('[Twitter Filter] Settings updated from popup:', {
+          filterKeywords,
+          filteringEnabled,
+          confidenceThreshold,
+          ocrEnabled,
+          speechToTextEnabled
+        });
         
         // Clear processing flags and reset filtered content
         document.querySelectorAll('[data-twitter-filter-processed="true"]').forEach(tweet => {

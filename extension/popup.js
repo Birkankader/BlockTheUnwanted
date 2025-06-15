@@ -20,8 +20,14 @@ document.addEventListener('DOMContentLoaded', function() {
       'avgConfidence'
     ]);
     
+    // Only set default keywords if none exist at all
+    let keywords = result.filterKeywords;
+    if (!keywords || !Array.isArray(keywords)) {
+      keywords = [];
+    }
+    
     settings = {
-      filterKeywords: result.filterKeywords || ['Mustafa Kadir', 'Enes Batur'],
+      filterKeywords: keywords,
       filteringEnabled: result.filteringEnabled !== false,
       debugMode: result.debugMode || false,
       filteredCount: result.filteredCount || 0,
@@ -39,12 +45,37 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     };
     
+    console.log('Loaded settings:', settings);
     return settings;
   }
 
-  // Save settings
+  // Save settings with enhanced error handling
   async function saveSettings() {
-    await chrome.storage.local.set(settings);
+    try {
+      console.log('Saving settings:', settings);
+      
+      // Ensure filterKeywords is properly formatted
+      const dataToSave = {
+        ...settings,
+        filterKeywords: Array.isArray(settings.filterKeywords) ? settings.filterKeywords : []
+      };
+      
+      await chrome.storage.local.set(dataToSave);
+      
+      // Verify the save worked
+      const verification = await chrome.storage.local.get(['filterKeywords']);
+      console.log('Verified saved keywords:', verification.filterKeywords);
+      
+      // Double check that the data persists
+      if (JSON.stringify(verification.filterKeywords) !== JSON.stringify(settings.filterKeywords)) {
+        console.error('Storage verification failed!');
+        throw new Error('Keywords not saved properly');
+      }
+      
+    } catch (error) {
+      console.error('Error saving settings:', error);
+      throw error;
+    }
   }
 
   // Initialize tabs
@@ -173,29 +204,40 @@ document.addEventListener('DOMContentLoaded', function() {
     const input = document.getElementById('new-keyword');
     const keyword = input.value.trim();
     
-    if (keyword && !settings.filterKeywords.includes(keyword)) {
-      settings.filterKeywords.push(keyword);
-      input.value = '';
-      
-      // Save settings and update UI immediately
-      await saveSettings();
-      renderKeywordsList();
-      
-      // Notify content script of keyword changes for instant filtering
-      try {
-        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-        if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
-          chrome.tabs.sendMessage(tab.id, {
-            action: 'updateSettings',
-            settings: settings
-          });
-        }
-      } catch (error) {
-        // Tab might not have content script loaded yet
-        console.log('Could not notify content script:', error);
+    if (keyword) {
+      // Ensure filterKeywords is an array
+      if (!Array.isArray(settings.filterKeywords)) {
+        settings.filterKeywords = [];
       }
       
-      addActivity(`Added keyword: "${keyword}"`);
+      // Check if keyword already exists
+      if (!settings.filterKeywords.includes(keyword)) {
+        settings.filterKeywords.push(keyword);
+        console.log('Added keyword:', keyword, 'Total keywords:', settings.filterKeywords);
+        
+        // Save settings and update UI immediately
+        await saveSettings();
+        renderKeywordsList();
+        
+        // Notify content script of keyword changes for instant filtering
+        try {
+          const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+          if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
+            chrome.tabs.sendMessage(tab.id, {
+              action: 'updateSettings',
+              settings: settings
+            });
+          }
+        } catch (error) {
+          console.log('Could not notify content script:', error);
+        }
+        
+        addActivity(`Added keyword: "${keyword}"`);
+      } else {
+        console.log('Keyword already exists:', keyword);
+      }
+      
+      input.value = '';
     }
   }
 
