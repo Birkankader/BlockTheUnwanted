@@ -1,234 +1,328 @@
-// Twitter Content Filter - Popup Script
-(function() {
-  'use strict';
+// Twitter Content Filter Pro - Popup Script
+document.addEventListener('DOMContentLoaded', function() {
+  let settings = {};
+  let currentTab = 'filter';
 
-  let filterKeywords = [];
-  let filteringEnabled = true;
-  let debugMode = false;
-  let stats = {
-    filteredCount: 0,
-    performanceStats: {
-      processingTime: '0ms',
-      performanceScore: 'Excellent'
-    }
-  };
-
-  // DOM elements
-  const filterToggle = document.getElementById('filterToggle');
-  const keywordInput = document.getElementById('keywordInput');
-  const addKeywordBtn = document.getElementById('addKeyword');
-  const keywordsList = document.getElementById('keywordsList');
-  const clearAllBtn = document.getElementById('clearAll');
-  const debugToggleBtn = document.getElementById('debugToggle');
-  const statusElement = document.getElementById('status');
-  const statusText = document.getElementById('status-text');
-  const filteredCountElement = document.getElementById('filteredCount');
-  const processingTimeElement = document.getElementById('processingTime');
-  const performanceScoreElement = document.getElementById('performanceScore');
-
-  // Load settings from storage
+  // Load current settings
   async function loadSettings() {
-    try {
-      const result = await chrome.storage.local.get([
-        'filterKeywords', 
-        'filteringEnabled', 
-        'debugMode',
-        'filteredCount',
-        'performanceStats'
-      ]);
-      
-      filterKeywords = result.filterKeywords || ['Enes Batur', 'specific_creator'];
-      filteringEnabled = result.filteringEnabled !== false;
-      debugMode = result.debugMode || false;
-      stats.filteredCount = result.filteredCount || 0;
-      stats.performanceStats = result.performanceStats || {
+    const result = await chrome.storage.local.get([
+      'filterKeywords', 
+      'filteringEnabled', 
+      'debugMode',
+      'filteredCount',
+      'performanceStats',
+      'ocrEnabled',
+      'speechToTextEnabled',
+      'confidenceThreshold',
+      'openaiApiKey',
+      'ocrDetections',
+      'videoDetections',
+      'avgConfidence'
+    ]);
+    
+    settings = {
+      filterKeywords: result.filterKeywords || ['Mustafa Kadir', 'Enes Batur'],
+      filteringEnabled: result.filteringEnabled !== false,
+      debugMode: result.debugMode || false,
+      filteredCount: result.filteredCount || 0,
+      ocrEnabled: result.ocrEnabled !== false,
+      speechToTextEnabled: result.speechToTextEnabled !== false,
+      confidenceThreshold: result.confidenceThreshold || 0.7,
+      openaiApiKey: result.openaiApiKey || '',
+      ocrDetections: result.ocrDetections || 0,
+      videoDetections: result.videoDetections || 0,
+      avgConfidence: result.avgConfidence || 0,
+      performanceStats: result.performanceStats || {
         processingTime: '0ms',
+        cpuUsage: '< 1%',
         performanceScore: 'Excellent'
-      };
-      
-      updateUI();
-    } catch (error) {
-      console.error('Error loading settings:', error);
-    }
-  }
-
-  // Save settings to storage
-  async function saveSettings() {
-    try {
-      await chrome.storage.local.set({
-        filterKeywords,
-        filteringEnabled,
-        debugMode,
-        filteredCount: stats.filteredCount,
-        performanceStats: stats.performanceStats
-      });
-      
-      // Notify content script of changes
-      const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
-      if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
-        chrome.tabs.sendMessage(tab.id, {
-          action: 'updateSettings',
-          keywords: filterKeywords,
-          enabled: filteringEnabled,
-          debug: debugMode
-        });
       }
-    } catch (error) {
-      console.error('Error saving settings:', error);
-    }
+    };
+    
+    return settings;
   }
 
-  // Update UI elements
-  function updateUI() {
-    // Update toggle
-    filterToggle.checked = filteringEnabled;
-    
-    // Update status
-    if (filteringEnabled) {
-      statusElement.classList.remove('disabled');
-      statusText.textContent = 'Active';
-    } else {
-      statusElement.classList.add('disabled');
-      statusText.textContent = 'Disabled';
-    }
-    
-    // Update debug button
-    if (debugMode) {
-      debugToggleBtn.classList.add('active');
-    } else {
-      debugToggleBtn.classList.remove('active');
-    }
-    
-    // Update keywords list
-    renderKeywordsList();
-    
-    // Update stats
-    filteredCountElement.textContent = stats.filteredCount;
-    processingTimeElement.textContent = stats.performanceStats.processingTime;
-    performanceScoreElement.textContent = stats.performanceStats.performanceScore;
-    
-    // Update performance score color
-    const score = stats.performanceStats.performanceScore.toLowerCase();
-    performanceScoreElement.className = `stat-value ${score}`;
+  // Save settings
+  async function saveSettings() {
+    await chrome.storage.local.set(settings);
   }
 
-  // Render keywords list
-  function renderKeywordsList() {
-    if (filterKeywords.length === 0) {
-      keywordsList.innerHTML = '<div class="empty-keywords">No keywords blocked</div>';
-      return;
-    }
-    
-    keywordsList.innerHTML = filterKeywords.map((keyword, index) => `
-      <div class="keyword-item">
-        <span class="keyword-text">${keyword}</span>
-        <button class="remove-btn" data-index="${index}">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"/>
-          </svg>
-        </button>
-      </div>
-    `).join('');
-    
-    // Add event listeners for remove buttons
-    keywordsList.querySelectorAll('.remove-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const index = parseInt(e.currentTarget.dataset.index);
-        removeKeyword(index);
+  // Initialize tabs
+  function initializeTabs() {
+    const tabButtons = document.querySelectorAll('.tab-button');
+    const tabContents = document.querySelectorAll('.tab-content');
+
+    tabButtons.forEach(button => {
+      button.addEventListener('click', () => {
+        const tabName = button.dataset.tab;
+        
+        // Update button states
+        tabButtons.forEach(btn => btn.classList.remove('active'));
+        button.classList.add('active');
+        
+        // Update content visibility
+        tabContents.forEach(content => content.classList.remove('active'));
+        document.getElementById(`${tabName}-tab`).classList.add('active');
+        
+        currentTab = tabName;
       });
     });
   }
 
+  // Update UI
+  function updateUI() {
+    // Filter tab
+    document.getElementById('filtering-enabled').checked = settings.filteringEnabled;
+    document.getElementById('processing-time').textContent = settings.performanceStats.processingTime;
+    document.getElementById('performance-score').textContent = settings.performanceStats.performanceScore;
+    
+    // OCR & Video tab
+    document.getElementById('ocr-enabled').checked = settings.ocrEnabled;
+    document.getElementById('speech-enabled').checked = settings.speechToTextEnabled;
+    document.getElementById('confidence-slider').value = settings.confidenceThreshold;
+    document.getElementById('confidence-value').textContent = Math.round(settings.confidenceThreshold * 100) + '%';
+    
+    // Settings tab
+    document.getElementById('debug-mode').checked = settings.debugMode;
+    
+    // Update API status
+    updateApiStatus();
+    
+    // Update status indicator
+    updateStatusIndicator();
+    
+    // Render keywords and stats
+    renderKeywordsList();
+    updateStats();
+  }
+
+  // Update status indicator
+  function updateStatusIndicator() {
+    const statusDot = document.querySelector('.dot');
+    const statusText = document.getElementById('status-text');
+    
+    if (settings.filteringEnabled) {
+      statusDot.classList.add('active');
+      statusText.textContent = 'Active';
+    } else {
+      statusDot.classList.remove('active');
+      statusText.textContent = 'Inactive';
+    }
+  }
+
+  // Update API status
+  function updateApiStatus() {
+    const statusDot = document.querySelector('#api-status .status-dot');
+    const statusText = document.getElementById('api-status-text');
+    
+    if (settings.openaiApiKey) {
+      statusDot.classList.add('connected');
+      statusText.textContent = 'API key configured';
+    } else {
+      statusDot.classList.remove('connected');
+      statusText.textContent = 'API key not configured';
+    }
+  }
+
+  // Render keywords list
+  function renderKeywordsList() {
+    const container = document.getElementById('keywords-list');
+    container.innerHTML = '';
+    
+    settings.filterKeywords.forEach((keyword, index) => {
+      const item = document.createElement('div');
+      item.className = 'keyword-item';
+      item.innerHTML = `
+        <span class="keyword-text">${keyword}</span>
+        <button class="remove-keyword" data-index="${index}">Remove</button>
+      `;
+      container.appendChild(item);
+    });
+    
+    // Add event listeners for remove buttons
+    document.querySelectorAll('.remove-keyword').forEach(button => {
+      button.addEventListener('click', function() {
+        removeKeyword(parseInt(this.dataset.index));
+      });
+    });
+  }
+
+  // Update statistics
+  function updateStats() {
+    document.getElementById('filtered-count').textContent = settings.filteredCount;
+    document.getElementById('ocr-detections').textContent = settings.ocrDetections;
+    document.getElementById('video-detections').textContent = settings.videoDetections;
+    document.getElementById('avg-confidence').textContent = settings.avgConfidence + '%';
+  }
+
   // Add keyword
   function addKeyword() {
-    const keyword = keywordInput.value.trim();
+    const input = document.getElementById('new-keyword');
+    const keyword = input.value.trim();
     
-    if (!keyword) return;
-    
-    // Check if keyword already exists (case insensitive)
-    if (filterKeywords.some(k => k.toLowerCase() === keyword.toLowerCase())) {
-      keywordInput.value = '';
-      return;
+    if (keyword && !settings.filterKeywords.includes(keyword)) {
+      settings.filterKeywords.push(keyword);
+      input.value = '';
+      saveSettings();
+      renderKeywordsList();
     }
-    
-    filterKeywords.push(keyword);
-    keywordInput.value = '';
-    saveSettings();
-    updateUI();
   }
 
   // Remove keyword
   function removeKeyword(index) {
-    filterKeywords.splice(index, 1);
+    settings.filterKeywords.splice(index, 1);
     saveSettings();
-    updateUI();
+    renderKeywordsList();
   }
 
-  // Clear all keywords
-  function clearAllKeywords() {
-    if (filterKeywords.length === 0) return;
+  // Save API key
+  function saveApiKey() {
+    const input = document.getElementById('openai-key');
+    const apiKey = input.value.trim();
     
-    if (confirm('Are you sure you want to remove all blocked keywords?')) {
-      filterKeywords = [];
+    if (apiKey) {
+      settings.openaiApiKey = apiKey;
       saveSettings();
-      updateUI();
+      updateApiStatus();
+      input.value = '';
+      
+      // Test API key
+      testApiKey(apiKey);
     }
   }
 
-  // Toggle filtering
-  function toggleFiltering() {
-    filteringEnabled = filterToggle.checked;
-    saveSettings();
-    updateUI();
-  }
-
-  // Toggle debug mode
-  function toggleDebugMode() {
-    debugMode = !debugMode;
-    saveSettings();
-    updateUI();
-  }
-
-  // Get current stats from content script
-  async function refreshStats() {
+  // Test API key
+  async function testApiKey(apiKey) {
     try {
-      const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
-      if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
-        const response = await chrome.tabs.sendMessage(tab.id, {action: 'getStats'});
-        if (response) {
-          stats.filteredCount = response.filteredCount || 0;
-          stats.performanceStats = response.performanceStats || stats.performanceStats;
-          updateUI();
+      const response = await fetch('https://api.openai.com/v1/models', {
+        headers: {
+          'Authorization': `Bearer ${apiKey}`
         }
+      });
+      
+      const statusText = document.getElementById('api-status-text');
+      if (response.ok) {
+        statusText.textContent = 'API key verified ✓';
+      } else {
+        statusText.textContent = 'API key invalid';
       }
     } catch (error) {
-      // Content script not ready or not on Twitter
-      console.log('Could not get stats from content script');
+      document.getElementById('api-status-text').textContent = 'Connection failed';
     }
   }
 
-  // Event listeners
-  filterToggle.addEventListener('change', toggleFiltering);
-  
-  addKeywordBtn.addEventListener('click', addKeyword);
-  
-  keywordInput.addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') {
-      addKeyword();
+  // Clear cache
+  function clearCache() {
+    if (confirm('Clear analysis cache? This will remove stored OCR and video analysis results.')) {
+      chrome.runtime.sendMessage({ action: 'clearCache' });
+      addActivity('Analysis cache cleared');
     }
-  });
-  
-  clearAllBtn.addEventListener('click', clearAllKeywords);
-  
-  debugToggleBtn.addEventListener('click', toggleDebugMode);
+  }
 
-  // Initialize popup
-  document.addEventListener('DOMContentLoaded', async () => {
+  // Export data
+  function exportData() {
+    const exportData = {
+      settings: settings,
+      exportDate: new Date().toISOString(),
+      version: '2.0.0'
+    };
+    
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'twitter-filter-data.json';
+    a.click();
+    
+    URL.revokeObjectURL(url);
+    addActivity('Filter data exported');
+  }
+
+  // Reset settings
+  function resetSettings() {
+    if (confirm('Reset all settings? This action cannot be undone.')) {
+      chrome.storage.local.clear();
+      location.reload();
+    }
+  }
+
+  // Add activity log entry
+  function addActivity(action) {
+    const log = document.getElementById('activity-log');
+    const item = document.createElement('div');
+    item.className = 'activity-item';
+    item.innerHTML = `
+      <span class="time">${new Date().toLocaleTimeString()}</span>
+      <span class="action">${action}</span>
+    `;
+    log.insertBefore(item, log.firstChild);
+    
+    // Keep only last 10 items
+    while (log.children.length > 10) {
+      log.removeChild(log.lastChild);
+    }
+  }
+
+  // Initialize everything
+  async function initialize() {
     await loadSettings();
-    await refreshStats();
+    initializeTabs();
+    updateUI();
+    
+    // Event listeners
+    document.getElementById('filtering-enabled').addEventListener('change', (e) => {
+      settings.filteringEnabled = e.target.checked;
+      saveSettings();
+      updateStatusIndicator();
+      addActivity(settings.filteringEnabled ? 'Filtering enabled' : 'Filtering disabled');
+    });
+    
+    document.getElementById('ocr-enabled').addEventListener('change', (e) => {
+      settings.ocrEnabled = e.target.checked;
+      saveSettings();
+      addActivity(settings.ocrEnabled ? 'OCR analysis enabled' : 'OCR analysis disabled');
+    });
+    
+    document.getElementById('speech-enabled').addEventListener('change', (e) => {
+      settings.speechToTextEnabled = e.target.checked;
+      saveSettings();
+      addActivity(settings.speechToTextEnabled ? 'Speech-to-text enabled' : 'Speech-to-text disabled');
+    });
+    
+    document.getElementById('confidence-slider').addEventListener('input', (e) => {
+      settings.confidenceThreshold = parseFloat(e.target.value);
+      document.getElementById('confidence-value').textContent = Math.round(settings.confidenceThreshold * 100) + '%';
+      saveSettings();
+    });
+    
+    document.getElementById('debug-mode').addEventListener('change', (e) => {
+      settings.debugMode = e.target.checked;
+      saveSettings();
+      addActivity(settings.debugMode ? 'Debug mode enabled' : 'Debug mode disabled');
+    });
+    
+    document.getElementById('add-keyword-btn').addEventListener('click', addKeyword);
+    document.getElementById('save-api-key').addEventListener('click', saveApiKey);
+    document.getElementById('clear-cache').addEventListener('click', clearCache);
+    document.getElementById('export-data').addEventListener('click', exportData);
+    document.getElementById('reset-settings').addEventListener('click', resetSettings);
+    
+    // Enter key for adding keywords
+    document.getElementById('new-keyword').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        addKeyword();
+      }
+    });
     
     // Refresh stats every 5 seconds
-    setInterval(refreshStats, 5000);
-  });
+    setInterval(async () => {
+      await loadSettings();
+      updateStats();
+    }, 5000);
+    
+    addActivity('Extension popup opened');
+  }
 
-})();
+  initialize();
+});

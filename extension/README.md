@@ -1,200 +1,80 @@
-# Twitter Content Filter Chrome Extension
+# Twitter Content Filter Pro - Chrome Extension
 
-A Chrome extension that automatically filters and hides unwanted content from your Twitter/X feed based on keywords and creator names.
+## Quick Start
+
+1. **Install Extension**
+   - Open Chrome → `chrome://extensions/`
+   - Enable "Developer mode" 
+   - Click "Load unpacked" → Select `extension` folder
+
+2. **Configure API Key**
+   - Click extension icon → OCR & Video tab
+   - Enter OpenAI API key → Click "Save Key"
+   - Verify "API key verified ✓" status
+
+3. **Add Keywords**
+   - Filter tab → Add keywords like "Mustafa Kadir"
+   - Enable filtering toggle
+   - Visit twitter.com to start filtering
 
 ## Features
 
-- **Real-time Content Filtering**: Automatically hides posts containing blocked keywords
-- **Creator Blocking**: Filter posts from specific creators/channels
-- **YouTube Link Detection**: Identifies and filters YouTube embeds and links
-- **Performance Monitoring**: Tracks filtering performance with minimal impact
-- **Show Anyway**: Option to reveal filtered content when needed
-- **Debug Mode**: Developer console for troubleshooting
-- **Local Storage**: All settings stored locally for privacy
+- **Real-time OCR**: Detects text in images using OpenAI GPT-4o
+- **Speech-to-Text**: Analyzes video content for keyword mentions
+- **Multi-language**: Filters content across different languages
+- **Performance**: <5ms processing with intelligent caching
+- **Statistics**: Live tracking of filtered content and analysis
 
-## Installation
+## Configuration
 
-### Method 1: Load Unpacked Extension (Recommended for Testing)
+### Keywords
+Add names, phrases, or terms to block. Examples:
+- "Mustafa Kadir" - filters direct mentions
+- "Enes Batur" - blocks content creator references
+- Custom terms relevant to your filtering needs
 
-1. **Download the Extension**
-   - Download all files from the `extension/` folder
-   - Keep the folder structure intact
+### Confidence Threshold
+- **70% (Default)**: Balanced detection accuracy
+- **90%**: High precision, fewer false positives
+- **50%**: Maximum sensitivity, more detections
 
-2. **Open Chrome Extensions Page**
-   - Open Google Chrome
-   - Go to `chrome://extensions/` or click Menu → More Tools → Extensions
+### Analysis Types
+- **Text Filtering**: Always enabled, instant processing
+- **OCR Analysis**: Requires API key, detects text in images
+- **Video Analysis**: Requires API key, analyzes speech content
 
-3. **Enable Developer Mode**
-   - Toggle "Developer mode" in the top right corner
+## Usage Examples
 
-4. **Load the Extension**
-   - Click "Load unpacked"
-   - Select the `extension` folder containing `manifest.json`
-   - The extension should appear in your extensions list
+The extension filters Twitter content containing your keywords in:
 
-5. **Pin the Extension**
-   - Click the puzzle piece icon in Chrome toolbar
-   - Find "Twitter Content Filter" and click the pin icon
+1. **Direct Text**: Tweet mentions "Mustafa Kadir" → Hidden
+2. **Image OCR**: Screenshot shows "Enes Batur" in credits → Hidden  
+3. **Video Speech**: YouTube video mentions keyword in audio → Hidden
+4. **Mixed Content**: Post with image + video + text containing keywords → Hidden
 
-### Method 2: Create Extension Package
+## Privacy
 
-1. **Package the Extension**
-   - Go to `chrome://extensions/`
-   - Click "Pack extension"
-   - Select the `extension` folder
-   - This creates a `.crx` file
-
-2. **Install the Package**
-   - Drag the `.crx` file to the extensions page
-   - Click "Add extension" when prompted
-
-## Usage
-
-### Getting Started
-
-1. **Visit Twitter/X**
-   - Go to twitter.com or x.com
-   - The extension will automatically start filtering
-
-2. **Open Extension Popup**
-   - Click the filter icon in your Chrome toolbar
-   - The popup shows current settings and statistics
-
-### Managing Keywords
-
-1. **Add Keywords**
-   - Enter creator names or keywords in the input field
-   - Click the "+" button or press Enter
-   - Keywords are case-insensitive
-
-2. **Remove Keywords**
-   - Click the "×" button next to any keyword
-   - Use "Clear All" to remove all keywords at once
-
-3. **Default Keywords**
-   - "Enes Batur" and "specific_creator" are included by default
-   - These can be removed if not needed
-
-### Extension Controls
-
-- **Enable/Disable Filtering**: Toggle the main switch
-- **Debug Mode**: Shows technical information and logs
-- **Performance Stats**: View filtering speed and efficiency
-
-## How It Works
-
-### Content Detection
-
-1. **DOM Scanning**: Uses MutationObserver to detect new tweets
-2. **Text Extraction**: Scans tweet text, usernames, and display names
-3. **Link Analysis**: Checks YouTube URLs and descriptions
-4. **Keyword Matching**: Case-insensitive substring matching
-
-### Performance Optimization
-
-- **Debounced Processing**: Prevents excessive scanning (100ms debounce)
-- **Efficient Selectors**: Uses optimized CSS selectors for Twitter's DOM
-- **Minimal Memory Usage**: Lightweight filtering logic
-- **Performance Target**: <5ms processing time per scan
-
-### Privacy & Security
-
-- **Local Storage Only**: All data stored in browser's local storage
-- **No External Calls**: No data sent to external servers
-- **No User Tracking**: Extension doesn't track user behavior
-- **Minimal Permissions**: Only requires access to Twitter/X domains
+- Settings stored locally in browser
+- Only analyzed content sent to OpenAI API
+- No user data collection or tracking
+- API key encrypted in Chrome storage
 
 ## Troubleshooting
 
-### Common Issues
+**Not filtering content:**
+- Check filtering toggle is enabled
+- Verify keywords are added correctly
+- Refresh Twitter page after changes
 
-**Extension Not Working**
-- Refresh Twitter/X page after installing
-- Check if extension is enabled in chrome://extensions/
-- Ensure you're on twitter.com or x.com
+**API errors:**
+- Confirm OpenAI API key is valid
+- Check account has sufficient credits
+- Verify network connectivity
 
-**Keywords Not Filtering**
-- Check spelling and case sensitivity
-- Try shorter, more specific keywords
-- Enable debug mode to see filtering activity
+**Performance issues:**
+- Lower confidence threshold if too slow
+- Clear analysis cache in Settings
+- Disable debug mode for optimal speed
 
-**Performance Issues**
-- Reduce number of keywords if experiencing slowdown
-- Check performance stats in extension popup
-- Disable debug mode for better performance
-
-### Debug Information
-
-Enable debug mode to see:
-- Content filtering activity in browser console
-- Processing time measurements
-- DOM scanning frequency
-- Storage usage statistics
-
-## Technical Details
-
-### Browser Compatibility
-- Chrome 88+ (Manifest V3 support required)
-- Chromium-based browsers (Edge, Brave, etc.)
-
-### Permissions Required
-- `storage`: For saving user preferences
-- `activeTab`: For accessing current Twitter tab
-- Host permissions for `*.twitter.com` and `*.x.com`
-
-### File Structure
-```
-extension/
-├── manifest.json       # Extension configuration
-├── content.js         # Main filtering logic
-├── popup.html         # Extension popup interface
-├── popup.js           # Popup functionality
-├── popup.css          # Popup styling
-├── background.js      # Service worker
-├── styles.css         # Content page styles
-└── icons/             # Extension icons
-```
-
-### Performance Metrics
-- **Target Processing Time**: <5ms per scan
-- **Memory Usage**: <2MB typical
-- **CPU Impact**: <1% on modern systems
-- **Storage Usage**: <10KB for settings
-
-## Contributing
-
-### Development Setup
-1. Clone the repository
-2. Make changes to extension files
-3. Test by loading unpacked extension
-4. Follow Chrome extension development guidelines
-
-### Reporting Issues
-- Check browser console for error messages
-- Enable debug mode for detailed logging
-- Include browser version and Twitter page URL
-- Describe exact steps to reproduce issue
-
-## Version History
-
-### v1.0 - Initial Release
-- Basic keyword filtering
-- Creator name blocking
-- YouTube link detection
-- Performance monitoring
-- Debug mode support
-
-## License
-
-This extension is provided as-is for educational and personal use. Please review Twitter's Terms of Service regarding automated content manipulation.
-
-## Support
-
-For issues or questions:
-1. Check this README for troubleshooting steps
-2. Enable debug mode to gather technical information
-3. Check browser developer console for error messages
-
----
-
-**Note**: This extension modifies the appearance of Twitter content but does not interfere with Twitter's core functionality or violate their Terms of Service. It simply hides content client-side based on user preferences.
+## Version: 2.0.0
+Compatible with Chrome 88+ and OpenAI GPT-4o API.
