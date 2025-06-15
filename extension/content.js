@@ -655,6 +655,7 @@
         
         // Ensure filterKeywords is always an array
         filterKeywords = Array.isArray(newSettings.filterKeywords) ? newSettings.filterKeywords : [];
+        blockedCommunities = Array.isArray(newSettings.blockedCommunities) ? newSettings.blockedCommunities : [];
         filteringEnabled = newSettings.filteringEnabled !== false;
         debugMode = newSettings.debugMode || false;
         confidenceThreshold = newSettings.confidenceThreshold || 0.9;
@@ -663,6 +664,7 @@
         
         console.log('[Twitter Filter] Settings updated from popup:', {
           filterKeywords,
+          blockedCommunities,
           filteringEnabled,
           confidenceThreshold,
           ocrEnabled,
