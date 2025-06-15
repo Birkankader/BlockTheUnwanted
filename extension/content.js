@@ -1,11 +1,42 @@
 // Twitter Content Filter - Enhanced Content Script with OCR and Speech-to-Text
 (function() {
   'use strict';
+  
+  console.log('[Twitter Filter] Content script starting...');
+
+  // Immediate analyzer availability check
+  setTimeout(() => {
+    console.log('[Twitter Filter] Analyzer availability check:', {
+      localAnalyzer: !!window.localContentAnalyzer,
+      premiumAnalyzer: !!window.premiumContentAnalyzer,
+      tesseract: typeof Tesseract !== 'undefined',
+      faceapi: typeof faceapi !== 'undefined'
+    });
+    
+    if (window.localContentAnalyzer) {
+      console.log('[Twitter Filter] Local analyzer info:', window.localContentAnalyzer.getAnalyzerInfo());
+      
+      // Force initialization test
+      window.localContentAnalyzer.initialize()
+        .then(() => {
+          console.log('[Twitter Filter] Local analyzer force-initialized successfully');
+          
+          // Test image analysis immediately
+          return window.localContentAnalyzer.analyzeImage('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iIzAwMCIvPjx0ZXh0IHg9IjUwIiB5PSI1MCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+Q1JZUFRPPC90ZXh0Pjwvc3ZnPg==', ['crypto']);
+        })
+        .then(result => {
+          console.log('[Twitter Filter] Test image analysis result:', result);
+        })
+        .catch(error => {
+          console.error('[Twitter Filter] Force initialization failed:', error);
+        });
+    }
+  }, 500);
 
   let filterKeywords = [];
   let blockedCommunities = [];
   let filteringEnabled = true;
-  let debugMode = false;
+  let debugMode = true;
   let filteredCount = 0;
   let observer = null;
   let ocrAnalysisCache = new Map();
@@ -822,10 +853,22 @@
         
         // Image OCR analysis with user-configurable confidence filtering
         if (content.images.length > 0 && ocrEnabled) {
+          if (debugMode) {
+            console.log(`[Twitter Filter] Processing ${content.images.length} images with OCR`);
+          }
           for (const imageUrl of content.images) {
+            if (debugMode) {
+              console.log(`[Twitter Filter] Analyzing image: ${imageUrl.substring(0, 100)}...`);
+            }
             const ocrResult = await analyzeImageContent(imageUrl);
+            if (debugMode) {
+              console.log(`[Twitter Filter] OCR result:`, ocrResult);
+            }
             // Use user-defined confidence threshold
             if (ocrResult.keywords.length > 0 && ocrResult.confidence >= confidenceThreshold) {
+              if (debugMode) {
+                console.log(`[Twitter Filter] Image contains blocked keywords:`, ocrResult.keywords);
+              }
               analysisResults.push({
                 type: 'image',
                 matched: true,
@@ -839,11 +882,23 @@
         
         // Video content analysis with user-configurable confidence filtering
         if (content.videos.length > 0 && speechToTextEnabled) {
+          if (debugMode) {
+            console.log(`[Twitter Filter] Processing ${content.videos.length} videos with speech-to-text`);
+          }
           for (const videoUrl of content.videos) {
+            if (debugMode) {
+              console.log(`[Twitter Filter] Analyzing video: ${videoUrl.substring(0, 100)}...`);
+            }
             const videoResult = await analyzeVideoContent(videoUrl);
+            if (debugMode) {
+              console.log(`[Twitter Filter] Video result:`, videoResult);
+            }
             // Use user-defined confidence threshold (slightly lower for video analysis)
             const videoThreshold = Math.max(0.7, confidenceThreshold - 0.1);
             if (videoResult.keywords.length > 0 && videoResult.confidence >= videoThreshold) {
+              if (debugMode) {
+                console.log(`[Twitter Filter] Video contains blocked keywords:`, videoResult.keywords);
+              }
               analysisResults.push({
                 type: 'video',
                 matched: true,
