@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', function() {
       
       const result = await chrome.storage.local.get([
         'filterKeywords', 
+        'blockedCommunities',
         'filteringEnabled', 
         'debugMode',
         'filteredCount',
@@ -33,9 +34,19 @@ document.addEventListener('DOMContentLoaded', function() {
       } else {
         console.log('Found keywords in storage:', keywords);
       }
+
+      // Initialize blocked communities
+      let communities = result.blockedCommunities;
+      if (!communities || !Array.isArray(communities)) {
+        communities = [];
+        console.log('No communities found in storage, initializing empty array');
+      } else {
+        console.log('Found communities in storage:', communities);
+      }
       
       settings = {
         filterKeywords: keywords,
+        blockedCommunities: communities,
         filteringEnabled: result.filteringEnabled !== false,
         debugMode: result.debugMode || false,
         filteredCount: result.filteredCount || 0,
@@ -60,6 +71,7 @@ document.addEventListener('DOMContentLoaded', function() {
       // Return default settings on error
       settings = {
         filterKeywords: [],
+        blockedCommunities: [],
         filteringEnabled: true,
         debugMode: false,
         filteredCount: 0,
@@ -222,6 +234,42 @@ document.addEventListener('DOMContentLoaded', function() {
     console.log('Rendered keywords:', settings.filterKeywords);
   }
 
+  // Render communities list
+  function renderCommunitiesList() {
+    const container = document.getElementById('communities-list');
+    if (!container) {
+      console.error('Communities list container not found');
+      return;
+    }
+    
+    container.innerHTML = '';
+    
+    if (!settings.blockedCommunities || settings.blockedCommunities.length === 0) {
+      container.innerHTML = '<div style="color: #666; font-size: 12px; padding: 8px;">No communities blocked yet</div>';
+      return;
+    }
+    
+    settings.blockedCommunities.forEach((community, index) => {
+      const item = document.createElement('div');
+      item.className = 'keyword-item'; // Reuse same styling as keywords
+      item.innerHTML = `
+        <span class="keyword-text">${community}</span>
+        <button class="remove-keyword" data-index="${index}">Remove</button>
+      `;
+      container.appendChild(item);
+    });
+    
+    // Add event listeners for remove buttons
+    container.querySelectorAll('.remove-keyword').forEach(button => {
+      button.addEventListener('click', function() {
+        const index = parseInt(this.dataset.index);
+        removeCommunity(index);
+      });
+    });
+    
+    console.log('Rendered communities:', settings.blockedCommunities);
+  }
+
   // Update statistics
   function updateStats() {
     document.getElementById('filtered-count').textContent = settings.filteredCount;
@@ -295,6 +343,88 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     addActivity(`Removed keyword: "${removedKeyword}"`);
+  }
+
+  // Add community
+  async function addCommunity() {
+    const input = document.getElementById('new-community');
+    let community = input.value.trim();
+    
+    if (community) {
+      // Ensure blockedCommunities is an array
+      if (!Array.isArray(settings.blockedCommunities)) {
+        settings.blockedCommunities = [];
+      }
+
+      // Extract community name from URL if a link is provided
+      if (community.includes('twitter.com/') || community.includes('x.com/')) {
+        const match = community.match(/(?:twitter\.com|x\.com)\/i\/communities\/(\d+)/);
+        if (match) {
+          // For community links, we'll store the community ID and try to get the name
+          community = `Community-${match[1]}`;
+        } else {
+          // Regular profile link - extract username
+          const usernameMatch = community.match(/(?:twitter\.com|x\.com)\/([^\/\?]+)/);
+          if (usernameMatch) {
+            community = usernameMatch[1];
+          }
+        }
+      }
+      
+      // Check if community already exists
+      if (!settings.blockedCommunities.includes(community)) {
+        settings.blockedCommunities.push(community);
+        console.log('Added community:', community, 'Total communities:', settings.blockedCommunities);
+        
+        // Save settings and update UI immediately
+        await saveSettings();
+        renderCommunitiesList();
+        
+        // Notify content script of community changes for instant filtering
+        try {
+          const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+          if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
+            chrome.tabs.sendMessage(tab.id, {
+              action: 'updateSettings',
+              settings: settings
+            });
+          }
+        } catch (error) {
+          console.log('Could not notify content script:', error);
+        }
+        
+        addActivity(`Added blocked community: "${community}"`);
+      } else {
+        console.log('Community already exists:', community);
+      }
+      
+      input.value = '';
+    }
+  }
+
+  // Remove community
+  async function removeCommunity(index) {
+    const removedCommunity = settings.blockedCommunities[index];
+    settings.blockedCommunities.splice(index, 1);
+    
+    // Save settings and update UI immediately
+    await saveSettings();
+    renderCommunitiesList();
+    
+    // Notify content script of community changes for instant filtering
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
+        chrome.tabs.sendMessage(tab.id, {
+          action: 'updateSettings',
+          settings: settings
+        });
+      }
+    } catch (error) {
+      console.log('Could not notify content script:', error);
+    }
+    
+    addActivity(`Removed blocked community: "${removedCommunity}"`);
   }
 
   // Save API key
@@ -426,9 +556,13 @@ document.addEventListener('DOMContentLoaded', function() {
       await loadSettings();
       console.log('Popup initialized with settings:', settings);
       
-      // Initialize empty keywords array if none exist
+      // Initialize empty arrays if none exist
       if (!Array.isArray(settings.filterKeywords)) {
         settings.filterKeywords = [];
+        await saveSettings();
+      }
+      if (!Array.isArray(settings.blockedCommunities)) {
+        settings.blockedCommunities = [];
         await saveSettings();
       }
       
