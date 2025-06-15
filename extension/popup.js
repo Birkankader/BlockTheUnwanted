@@ -165,8 +165,9 @@ document.addEventListener('DOMContentLoaded', function() {
     // Update status indicator
     updateStatusIndicator();
     
-    // Render keywords and stats
+    // Render keywords, communities and stats
     renderKeywordsList();
+    renderCommunitiesList();
     updateStats();
   }
 
@@ -602,6 +603,7 @@ document.addEventListener('DOMContentLoaded', function() {
       });
       
       document.getElementById('add-keyword-btn').addEventListener('click', addKeyword);
+      document.getElementById('add-community-btn').addEventListener('click', addCommunity);
       document.getElementById('debug-storage').addEventListener('click', debugStorage);
       document.getElementById('save-api-key').addEventListener('click', saveApiKey);
       document.getElementById('clear-cache').addEventListener('click', clearCache);
@@ -612,6 +614,13 @@ document.addEventListener('DOMContentLoaded', function() {
       document.getElementById('new-keyword').addEventListener('keypress', (e) => {
         if (e.key === 'Enter') {
           addKeyword();
+        }
+      });
+
+      // Enter key for adding communities
+      document.getElementById('new-community').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          addCommunity();
         }
       });
       

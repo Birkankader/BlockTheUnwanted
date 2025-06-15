@@ -3,6 +3,7 @@
   'use strict';
 
   let filterKeywords = [];
+  let blockedCommunities = [];
   let filteringEnabled = true;
   let debugMode = false;
   let filteredCount = 0;
@@ -25,6 +26,7 @@
     try {
       const result = await chrome.storage.local.get([
         'filterKeywords', 
+        'blockedCommunities',
         'filteringEnabled', 
         'debugMode',
         'confidenceThreshold',
@@ -37,6 +39,12 @@
       if (!Array.isArray(filterKeywords)) {
         filterKeywords = [];
       }
+
+      // Load blocked communities
+      blockedCommunities = result.blockedCommunities || [];
+      if (!Array.isArray(blockedCommunities)) {
+        blockedCommunities = [];
+      }
       
       filteringEnabled = result.filteringEnabled !== false;
       debugMode = result.debugMode || false;
@@ -47,6 +55,7 @@
       if (debugMode) {
         console.log('[Twitter Filter] Settings loaded:', { 
           filterKeywords, 
+          blockedCommunities,
           filteringEnabled, 
           confidenceThreshold,
           ocrEnabled,
@@ -78,6 +87,69 @@
     return filterKeywords.some(keyword => 
       lowerText.includes(keyword.toLowerCase())
     );
+  }
+
+  // Check if tweet is from a blocked community
+  function isFromBlockedCommunity(tweetElement) {
+    if (!filteringEnabled || blockedCommunities.length === 0) return false;
+    
+    try {
+      // Look for community indicators in the tweet
+      const communityElements = tweetElement.querySelectorAll('[data-testid="socialContext"]');
+      const timeElements = tweetElement.querySelectorAll('time');
+      const linkElements = tweetElement.querySelectorAll('a[href*="/i/communities/"]');
+      const textElements = tweetElement.querySelectorAll('[data-testid="tweetText"]');
+      
+      // Check for direct community links
+      for (const link of linkElements) {
+        const href = link.getAttribute('href');
+        if (href && href.includes('/i/communities/')) {
+          const communityId = href.match(/\/i\/communities\/(\d+)/);
+          if (communityId) {
+            const communityIdentifier = `Community-${communityId[1]}`;
+            if (blockedCommunities.includes(communityIdentifier)) {
+              return { blocked: true, reason: `Community ID: ${communityId[1]}`, type: 'community-link' };
+            }
+          }
+        }
+      }
+      
+      // Check for community name mentions in social context or tweet text
+      const allText = Array.from([...communityElements, ...textElements])
+        .map(el => el.textContent)
+        .join(' ')
+        .toLowerCase();
+      
+      for (const community of blockedCommunities) {
+        const communityLower = community.toLowerCase();
+        if (allText.includes(communityLower)) {
+          return { blocked: true, reason: `Community: ${community}`, type: 'community-name' };
+        }
+      }
+      
+      // Check for community indicators in aria-labels and data attributes
+      const allElements = tweetElement.querySelectorAll('*');
+      for (const element of allElements) {
+        const ariaLabel = element.getAttribute('aria-label');
+        const title = element.getAttribute('title');
+        
+        if (ariaLabel || title) {
+          const text = ((ariaLabel || '') + ' ' + (title || '')).toLowerCase();
+          for (const community of blockedCommunities) {
+            if (text.includes(community.toLowerCase())) {
+              return { blocked: true, reason: `Community: ${community}`, type: 'community-metadata' };
+            }
+          }
+        }
+      }
+      
+      return { blocked: false };
+    } catch (error) {
+      if (debugMode) {
+        console.error('[Twitter Filter] Error checking community:', error);
+      }
+      return { blocked: false };
+    }
   }
 
   // Enhanced content extraction with OCR and video analysis
@@ -413,6 +485,18 @@
       try {
         const content = await extractTweetContent(tweet);
         const analysisResults = [];
+        
+        // Community filtering check (highest priority)
+        const communityCheck = isFromBlockedCommunity(tweet);
+        if (communityCheck.blocked) {
+          analysisResults.push({
+            type: 'community',
+            matched: true,
+            content: communityCheck.reason,
+            reason: `Blocked ${communityCheck.reason}`,
+            communityType: communityCheck.type
+          });
+        }
         
         // Text analysis
         if (content.text) {
