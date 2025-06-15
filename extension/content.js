@@ -4,34 +4,53 @@
   
   console.log('[Twitter Filter] Content script starting...');
 
-  // Immediate analyzer availability check
-  setTimeout(() => {
-    console.log('[Twitter Filter] Analyzer availability check:', {
-      localAnalyzer: !!window.localContentAnalyzer,
-      premiumAnalyzer: !!window.premiumContentAnalyzer,
-      tesseract: typeof Tesseract !== 'undefined',
-      faceapi: typeof faceapi !== 'undefined'
-    });
-    
-    if (window.localContentAnalyzer) {
-      console.log('[Twitter Filter] Local analyzer info:', window.localContentAnalyzer.getAnalyzerInfo());
+  // Wait for all scripts to load, then check analyzers
+  function waitForAnalyzers() {
+    return new Promise((resolve) => {
+      let attempts = 0;
+      const maxAttempts = 50;
       
-      // Force initialization test
-      window.localContentAnalyzer.initialize()
-        .then(() => {
-          console.log('[Twitter Filter] Local analyzer force-initialized successfully');
-          
-          // Test image analysis immediately
-          return window.localContentAnalyzer.analyzeImage('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iIzAwMCIvPjx0ZXh0IHg9IjUwIiB5PSI1MCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+Q1JZUFRPPC90ZXh0Pjwvc3ZnPg==', ['crypto']);
-        })
-        .then(result => {
-          console.log('[Twitter Filter] Test image analysis result:', result);
-        })
-        .catch(error => {
-          console.error('[Twitter Filter] Force initialization failed:', error);
+      function check() {
+        attempts++;
+        console.log(`[Twitter Filter] Checking analyzers (attempt ${attempts}/${maxAttempts})`);
+        
+        const hasLocal = !!window.localContentAnalyzer;
+        const hasPremium = !!window.premiumContentAnalyzer;
+        const hasTesseract = typeof Tesseract !== 'undefined';
+        const hasFaceApi = typeof faceapi !== 'undefined';
+        
+        console.log('[Twitter Filter] Library status:', {
+          localAnalyzer: hasLocal,
+          premiumAnalyzer: hasPremium,
+          tesseract: hasTesseract,
+          faceapi: hasFaceApi
         });
+        
+        if (hasLocal && hasPremium) {
+          console.log('[Twitter Filter] All analyzers loaded successfully');
+          resolve(true);
+        } else if (attempts >= maxAttempts) {
+          console.error('[Twitter Filter] Timeout waiting for analyzers');
+          resolve(false);
+        } else {
+          setTimeout(check, 100);
+        }
+      }
+      
+      check();
+    });
+  }
+
+  // Initialize after analyzers are ready
+  waitForAnalyzers().then((success) => {
+    if (success) {
+      console.log('[Twitter Filter] Starting filter initialization...');
+      initializeFilter();
+    } else {
+      console.error('[Twitter Filter] Failed to load analyzers, starting with text-only mode');
+      initializeFilter();
     }
-  }, 500);
+  });
 
   let filterKeywords = [];
   let blockedCommunities = [];
@@ -984,6 +1003,8 @@
 
   // Initialize content filter
   async function initializeFilter() {
+    console.log('[Twitter Filter] Starting filter initialization...');
+    
     await loadSettings();
     
     // Wait for tier initialization to complete
@@ -993,13 +1014,24 @@
       attempts++;
     }
     
-    if (debugMode) {
-      console.log('[Twitter Filter] Initialization complete:', {
-        tierInitialized,
-        isPremiumTier,
-        hasAnalyzer: !!currentAnalyzer,
-        analyzerType: currentAnalyzer?.getAnalyzerInfo?.()?.type || 'none'
-      });
+    console.log('[Twitter Filter] Initialization complete:', {
+      tierInitialized,
+      isPremiumTier,
+      hasAnalyzer: !!currentAnalyzer,
+      analyzerType: currentAnalyzer?.getAnalyzerInfo?.()?.type || 'none',
+      filterKeywords: filterKeywords.length,
+      ocrEnabled,
+      speechToTextEnabled
+    });
+    
+    // Force a test to verify the analyzer works
+    if (currentAnalyzer && !isPremiumTier) {
+      try {
+        const testResult = await currentAnalyzer.analyzeText('test crypto bitcoin', ['crypto']);
+        console.log('[Twitter Filter] Analyzer test successful:', testResult);
+      } catch (error) {
+        console.error('[Twitter Filter] Analyzer test failed:', error);
+      }
     }
     
     // Process existing tweets
