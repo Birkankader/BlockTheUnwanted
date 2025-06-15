@@ -189,7 +189,7 @@
       }
       
       filteringEnabled = result.filteringEnabled !== false;
-      debugMode = result.debugMode || false;
+      debugMode = result.debugMode || true; // Enable debug for OCR testing
       confidenceThreshold = result.confidenceThreshold || 0.9;
       ocrEnabled = result.ocrEnabled !== false;
       speechToTextEnabled = result.speechToTextEnabled !== false;

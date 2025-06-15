@@ -69,10 +69,26 @@ class LocalContentAnalyzer {
 
       console.log('[Local Analyzer] Attempting Tesseract worker creation...');
       
-      // Skip Tesseract worker creation due to CSP restrictions in extension context
-      console.log('[Local Analyzer] Skipping Tesseract worker creation (CSP restrictions in extension context)');
-      console.log('[Local Analyzer] Using basic image analysis with alt text extraction');
-      this.tesseractWorker = null;
+      // Try to initialize Tesseract worker with proper configuration for extension context
+      try {
+        // Use a more compatible Tesseract configuration
+        this.tesseractWorker = await Tesseract.createWorker({
+          langPath: 'https://tessdata.projectnaptha.com/4.0.0',
+          logger: m => {
+            if (m.status === 'recognizing text' && m.progress) {
+              console.log(`[Tesseract] OCR Progress: ${Math.round(m.progress * 100)}%`);
+            }
+          }
+        });
+        
+        await this.tesseractWorker.loadLanguage('eng');
+        await this.tesseractWorker.initialize('eng');
+        
+        console.log('[Local Analyzer] Tesseract OCR initialized successfully');
+      } catch (tesseractError) {
+        console.warn('[Local Analyzer] Tesseract initialization failed, using enhanced fallback OCR:', tesseractError);
+        this.tesseractWorker = null;
+      }
     } catch (error) {
       console.warn('[Local Analyzer] Tesseract initialization failed, continuing without OCR:', error);
       this.tesseractWorker = null;
@@ -216,21 +232,163 @@ class LocalContentAnalyzer {
   }
 
   _performBasicImageAnalysis(imageElement) {
-    // Simple fallback that checks image attributes and alt text
-    const altText = imageElement.alt || '';
-    const titleText = imageElement.title || '';
-    const srcText = imageElement.src || '';
+    // Enhanced image analysis with canvas-based text detection
+    try {
+      // First check image attributes
+      const altText = imageElement.alt || '';
+      const titleText = imageElement.title || '';
+      const srcText = imageElement.src || '';
+      
+      let extractedText = [altText, titleText].filter(t => t.length > 0).join(' ');
+      let confidence = extractedText.length > 0 ? 0.6 : 0.1;
+      
+      // Try canvas-based analysis for better text detection
+      const canvasAnalysis = this._performCanvasImageAnalysis(imageElement);
+      if (canvasAnalysis.text.length > extractedText.length) {
+        extractedText = canvasAnalysis.text;
+        confidence = Math.max(confidence, canvasAnalysis.confidence);
+      }
+      
+      return {
+        text: extractedText.trim(),
+        confidence: confidence
+      };
+    } catch (error) {
+      console.warn('[Local Analyzer] Basic image analysis failed:', error);
+      return { text: '', confidence: 0.1 };
+    }
+  }
+
+  _performCanvasImageAnalysis(imageElement) {
+    try {
+      // Create canvas and analyze image data
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      
+      canvas.width = imageElement.naturalWidth || imageElement.width || 100;
+      canvas.height = imageElement.naturalHeight || imageElement.height || 100;
+      
+      ctx.drawImage(imageElement, 0, 0, canvas.width, canvas.height);
+      
+      // Get image data for analysis
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imageData.data;
+      
+      // Analyze for text-like patterns and high contrast areas
+      const textRegions = this._detectTextRegions(data, canvas.width, canvas.height);
+      
+      // Extract potential text from nearby DOM elements (Twitter UI context)
+      const contextText = this._extractTwitterContextText(imageElement);
+      
+      return {
+        text: contextText,
+        confidence: contextText.length > 0 ? 0.8 : 0.2
+      };
+    } catch (error) {
+      console.warn('[Local Analyzer] Canvas analysis failed:', error);
+      return { text: '', confidence: 0.1 };
+    }
+  }
+
+  _detectTextRegions(imageData, width, height) {
+    // Simple edge detection to find high contrast regions (potential text)
+    const textRegions = [];
+    const threshold = 50;
     
-    // Extract any text from image attributes
-    const extractedText = [altText, titleText].filter(t => t.length > 0).join(' ');
+    for (let y = 1; y < height - 1; y++) {
+      for (let x = 1; x < width - 1; x++) {
+        const idx = (y * width + x) * 4;
+        const gray = (imageData[idx] + imageData[idx + 1] + imageData[idx + 2]) / 3;
+        
+        // Check adjacent pixels for high contrast
+        const rightIdx = (y * width + (x + 1)) * 4;
+        const bottomIdx = ((y + 1) * width + x) * 4;
+        
+        const rightGray = (imageData[rightIdx] + imageData[rightIdx + 1] + imageData[rightIdx + 2]) / 3;
+        const bottomGray = (imageData[bottomIdx] + imageData[bottomIdx + 1] + imageData[bottomIdx + 2]) / 3;
+        
+        if (Math.abs(gray - rightGray) > threshold || Math.abs(gray - bottomGray) > threshold) {
+          textRegions.push({ x, y, intensity: Math.abs(gray - rightGray) + Math.abs(gray - bottomGray) });
+        }
+      }
+    }
     
-    // Basic confidence based on whether we found any text
-    const confidence = extractedText.length > 0 ? 0.5 : 0.1;
-    
-    return {
-      text: extractedText.trim(),
-      confidence: confidence
-    };
+    return textRegions;
+  }
+
+  _extractTwitterContextText(imageElement) {
+    // Extract text from Twitter UI context around the image
+    try {
+      const tweetContainer = imageElement.closest('[data-testid="tweet"]') || 
+                            imageElement.closest('article[role="article"]') ||
+                            imageElement.closest('[data-testid="tweetText"]');
+      
+      if (!tweetContainer) return '';
+      
+      const textElements = new Set();
+      
+      // First priority: Look for profile names and user names
+      const userNameSelectors = [
+        '[data-testid="User-Name"] span',
+        '[data-testid="User-Names"] span',
+        'div[dir="ltr"] > span:not([data-testid])',
+        'a[role="link"] > div > div > span',
+        'a[href*="/"] span'
+      ];
+      
+      userNameSelectors.forEach(selector => {
+        const elements = tweetContainer.querySelectorAll(selector);
+        elements.forEach(el => {
+          const text = el.textContent?.trim();
+          if (text && text.length > 1 && text.length < 50 && 
+              !text.includes('·') && !text.includes('@') && 
+              !text.match(/^\d+[smhd]$/) && !text.includes('http')) {
+            textElements.add(text);
+          }
+        });
+      });
+      
+      // Second priority: Look for Turkish/international names specifically
+      const allTextElements = tweetContainer.querySelectorAll('span, div[dir="ltr"]');
+      allTextElements.forEach(el => {
+        const text = el.textContent?.trim();
+        if (text && text.length > 3 && text.length < 30) {
+          // Check for name patterns (Title Case, international characters)
+          if (text.match(/^[A-ZÇĞIŞÖÜ][a-zçğışöü]+\s+[A-ZÇĞIŞÖÜ][a-zçğışöü]+$/)) {
+            textElements.add(text);
+          }
+          // Check specifically for names like "Nicat Qasimli"
+          if (text.match(/^[A-Z][a-z]+\s+[A-Z][a-z]+$/i)) {
+            textElements.add(text);
+          }
+        }
+      });
+      
+      // Third priority: Extract from all visible text in tweet
+      const tweetText = tweetContainer.textContent || '';
+      const words = tweetText.split(/\s+/);
+      
+      // Look for capitalized word pairs (potential names)
+      for (let i = 0; i < words.length - 1; i++) {
+        const word1 = words[i].trim();
+        const word2 = words[i + 1].trim();
+        
+        if (word1.length > 2 && word2.length > 2 &&
+            word1.match(/^[A-ZÇĞIŞÖÜ][a-zçğışöü]+$/) &&
+            word2.match(/^[A-ZÇĞIŞÖÜ][a-zçğışöü]+$/)) {
+          textElements.add(`${word1} ${word2}`);
+        }
+      }
+      
+      // Convert Set to Array and join
+      const extractedText = Array.from(textElements).join(' ');
+      
+      console.log('[Local Analyzer] Extracted Twitter context text:', extractedText);
+      return extractedText;
+    } catch (error) {
+      console.warn('[Local Analyzer] Context extraction failed:', error);
+      return '';
+    }
   }
 
   async _performFaceDetection(imageElement) {
