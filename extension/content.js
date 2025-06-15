@@ -5,7 +5,7 @@
   let filterKeywords = [];
   let blockedCommunities = [];
   let filteringEnabled = true;
-  let debugMode = false;
+  let debugMode = true; // Force debug mode for troubleshooting
   let filteredCount = 0;
   let observer = null;
   let ocrAnalysisCache = new Map();
@@ -29,6 +29,15 @@
   // Initialize analyzer based on user tier
   async function initializeAnalyzer(settings) {
     try {
+      console.log('[Twitter Filter] Starting analyzer initialization:', {
+        hasLocalAnalyzer: !!window.localContentAnalyzer,
+        hasPremiumAnalyzer: !!window.premiumContentAnalyzer,
+        tesseractAvailable: typeof Tesseract !== 'undefined',
+        faceApiAvailable: typeof faceapi !== 'undefined',
+        settingsPremiumTier: settings.premiumTier,
+        hasApiKey: !!(settings.openaiApiKey && settings.openaiApiKey.trim().length > 0)
+      });
+      
       const hasApiKey = settings.openaiApiKey && settings.openaiApiKey.trim().length > 0;
       const userWantsPremium = settings.premiumTier === true;
       
@@ -43,25 +52,43 @@
         
         await currentAnalyzer.initialize(settings.openaiApiKey);
         
-        if (debugMode) {
-          console.log('[Twitter Filter] Premium tier initialized');
-        }
+        console.log('[Twitter Filter] Premium tier initialized successfully');
       } else {
         // Initialize free tier with local models
         isPremiumTier = false;
+        
+        if (!window.localContentAnalyzer) {
+          console.error('[Twitter Filter] Local analyzer not available on window object!');
+          currentAnalyzer = null;
+          tierInitialized = true;
+          return;
+        }
+        
         currentAnalyzer = window.localContentAnalyzer;
         
-        // Initialize local models (async, non-blocking)
-        currentAnalyzer.initialize().catch(error => {
-          console.warn('[Twitter Filter] Local model initialization failed, using text-only filtering:', error);
-        });
+        console.log('[Twitter Filter] Starting local model initialization...');
         
-        if (debugMode) {
-          console.log('[Twitter Filter] Free tier initialized - using local models');
+        // Initialize local models with better error handling
+        try {
+          await currentAnalyzer.initialize();
+          console.log('[Twitter Filter] Free tier initialized successfully with local models');
+        } catch (error) {
+          console.warn('[Twitter Filter] Local model initialization failed, using text-only filtering:', error);
+          // Keep the analyzer but it will work in text-only mode
         }
       }
       
       tierInitialized = true;
+      
+      // Log final status
+      const analyzerInfo = currentAnalyzer?.getAnalyzerInfo() || { type: 'none', status: 'unavailable' };
+      console.log('[Twitter Filter] Analyzer initialization complete:', {
+        tier: isPremiumTier ? 'premium' : 'free',
+        analyzerType: analyzerInfo.type,
+        status: analyzerInfo.status,
+        capabilities: analyzerInfo.capabilities
+      });
+      
     } catch (error) {
       console.error('[Twitter Filter] Analyzer initialization failed:', error);
       // Fallback to basic text filtering
@@ -105,6 +132,15 @@
       ocrEnabled = result.ocrEnabled !== false;
       speechToTextEnabled = result.speechToTextEnabled !== false;
       
+      if (debugMode) {
+        console.log('[Twitter Filter] Available analyzers check:', {
+          localAnalyzer: !!window.localContentAnalyzer,
+          premiumAnalyzer: !!window.premiumContentAnalyzer,
+          tesseractLoaded: typeof Tesseract !== 'undefined',
+          faceApiLoaded: typeof faceapi !== 'undefined'
+        });
+      }
+      
       // Initialize appropriate analyzer tier
       await initializeAnalyzer(result);
       
@@ -118,6 +154,7 @@
           ocrEnabled,
           speechToTextEnabled,
           tier: analyzerInfo.tier,
+          analyzerStatus: analyzerInfo.status,
           analyzer: analyzerInfo.type
         });
       }
