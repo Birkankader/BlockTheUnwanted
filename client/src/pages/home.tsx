@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Filter, Code, Loader2, Eye, EyeOff } from 'lucide-react';
+import { Filter, Code, Loader2, Eye, EyeOff, Search, Activity } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { FilterSidebar } from '@/components/filter-sidebar';
 import { PerformanceMonitor } from '@/components/performance-monitor';
 import { FeedPost } from '@/components/feed-post';
+import { ContentAnalyzer } from '@/components/content-analyzer';
+import { BlockedContentLogs } from '@/components/blocked-content-logs';
 import { useContentFilter } from '@/hooks/use-content-filter';
 import { mockPosts } from '@/lib/mock-data';
 
@@ -70,17 +73,39 @@ export default function Home() {
       </header>
 
       <div className="max-w-7xl mx-auto px-6 py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-          
-          {/* Sidebar */}
-          <div className="lg:col-span-1 space-y-6">
-            <FilterSidebar />
-            <PerformanceMonitor />
-          </div>
+        <Tabs defaultValue="demo" className="w-full">
+          <TabsList className="grid w-full grid-cols-4">
+            <TabsTrigger value="demo" className="flex items-center gap-2">
+              <Filter className="w-4 h-4" />
+              Live Demo
+            </TabsTrigger>
+            <TabsTrigger value="analyzer" className="flex items-center gap-2">
+              <Search className="w-4 h-4" />
+              Content Analyzer
+            </TabsTrigger>
+            <TabsTrigger value="logs" className="flex items-center gap-2">
+              <Activity className="w-4 h-4" />
+              Blocked Logs
+            </TabsTrigger>
+            <TabsTrigger value="extension" className="flex items-center gap-2">
+              <Code className="w-4 h-4" />
+              Extension
+            </TabsTrigger>
+          </TabsList>
 
-          {/* Main Feed */}
-          <div className="lg:col-span-3">
-            <Card>
+          {/* Live Demo Tab */}
+          <TabsContent value="demo" className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+              
+              {/* Sidebar */}
+              <div className="lg:col-span-1 space-y-6">
+                <FilterSidebar />
+                <PerformanceMonitor />
+              </div>
+
+              {/* Main Feed */}
+              <div className="lg:col-span-3">
+                <Card>
               {/* Feed Header */}
               <CardHeader className="px-6 py-4 border-b border-gray-200">
                 <div className="flex items-center justify-between">
@@ -159,8 +184,65 @@ export default function Home() {
                 </div>
               </CardContent>
             </Card>
-          </div>
-        </div>
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* Content Analyzer Tab */}
+          <TabsContent value="analyzer" className="space-y-6">
+            <ContentAnalyzer />
+          </TabsContent>
+
+          {/* Blocked Logs Tab */}
+          <TabsContent value="logs" className="space-y-6">
+            <BlockedContentLogs />
+          </TabsContent>
+
+          {/* Extension Tab */}
+          <TabsContent value="extension" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Code className="w-5 h-5 text-blue-600" />
+                  Chrome Extension Installation
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <h4 className="font-medium text-blue-900 mb-2">Quick Installation Steps:</h4>
+                  <ol className="text-sm text-blue-800 space-y-2 list-decimal list-inside">
+                    <li>Download all files from the extension folder</li>
+                    <li>Open Chrome and go to chrome://extensions/</li>
+                    <li>Enable "Developer mode" (toggle in top-right)</li>
+                    <li>Click "Load unpacked" and select the extension folder</li>
+                    <li>Visit twitter.com or x.com to start filtering</li>
+                  </ol>
+                </div>
+                
+                <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                  <h4 className="font-medium text-green-900 mb-2">Enhanced Features:</h4>
+                  <ul className="text-sm text-green-800 space-y-1 list-disc list-inside">
+                    <li>Real-time OCR analysis for images containing text</li>
+                    <li>Speech-to-text processing for video content</li>
+                    <li>Multi-language keyword detection</li>
+                    <li>Performance monitoring with sub-5ms processing</li>
+                    <li>Comprehensive logging of blocked content</li>
+                  </ul>
+                </div>
+
+                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                  <h4 className="font-medium text-yellow-900 mb-2">Example Use Cases:</h4>
+                  <div className="text-sm text-yellow-800 space-y-2">
+                    <p><strong>Text Filtering:</strong> Direct mentions of "Mustafa Kadir" in tweets</p>
+                    <p><strong>Image OCR:</strong> Screenshots containing the blocked keyword</p>
+                    <p><strong>Video Analysis:</strong> YouTube videos where the name appears in title/description</p>
+                    <p><strong>Mixed Content:</strong> Posts combining text, images, and videos</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
 
       {/* Debug Panel */}

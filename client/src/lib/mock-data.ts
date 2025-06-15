@@ -14,10 +14,12 @@ export interface MockPost {
     likes: number;
   };
   media?: {
-    type: 'youtube' | 'image';
+    type: 'youtube' | 'image' | 'video';
     url: string;
     title?: string;
     description?: string;
+    hasTextOverlay?: boolean;
+    containsKeywords?: boolean;
   };
 }
 
