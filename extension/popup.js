@@ -27,7 +27,7 @@ document.addEventListener('DOMContentLoaded', function() {
       filteredCount: result.filteredCount || 0,
       ocrEnabled: result.ocrEnabled !== false,
       speechToTextEnabled: result.speechToTextEnabled !== false,
-      confidenceThreshold: result.confidenceThreshold || 0.7,
+      confidenceThreshold: result.confidenceThreshold || 0.9,
       openaiApiKey: result.openaiApiKey || '',
       ocrDetections: result.ocrDetections || 0,
       videoDetections: result.videoDetections || 0,

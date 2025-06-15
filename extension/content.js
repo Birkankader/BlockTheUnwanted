@@ -9,6 +9,9 @@
   let observer = null;
   let ocrAnalysisCache = new Map();
   let videoAnalysisCache = new Map();
+  let confidenceThreshold = 0.9;
+  let ocrEnabled = true;
+  let speechToTextEnabled = true;
 
   // Performance tracking
   let performanceStats = {
@@ -20,13 +23,30 @@
   // Load settings from chrome storage
   async function loadSettings() {
     try {
-      const result = await chrome.storage.local.get(['filterKeywords', 'filteringEnabled', 'debugMode']);
-      filterKeywords = result.filterKeywords || ['Enes Batur', 'specific_creator'];
+      const result = await chrome.storage.local.get([
+        'filterKeywords', 
+        'filteringEnabled', 
+        'debugMode',
+        'confidenceThreshold',
+        'ocrEnabled',
+        'speechToTextEnabled'
+      ]);
+      
+      filterKeywords = result.filterKeywords || ['Mustafa Kadir', 'Enes Batur'];
       filteringEnabled = result.filteringEnabled !== false;
       debugMode = result.debugMode || false;
+      confidenceThreshold = result.confidenceThreshold || 0.9;
+      ocrEnabled = result.ocrEnabled !== false;
+      speechToTextEnabled = result.speechToTextEnabled !== false;
       
       if (debugMode) {
-        console.log('[Twitter Filter] Settings loaded:', { filterKeywords, filteringEnabled });
+        console.log('[Twitter Filter] Settings loaded:', { 
+          filterKeywords, 
+          filteringEnabled, 
+          confidenceThreshold,
+          ocrEnabled,
+          speechToTextEnabled
+        });
       }
     } catch (error) {
       console.error('[Twitter Filter] Error loading settings:', error);
@@ -402,12 +422,12 @@
           }
         }
         
-        // Image OCR analysis with strict confidence filtering
-        if (content.images.length > 0) {
+        // Image OCR analysis with user-configurable confidence filtering
+        if (content.images.length > 0 && ocrEnabled) {
           for (const imageUrl of content.images) {
             const ocrResult = await analyzeImageContent(imageUrl);
-            // Only block if high confidence and clear keyword match
-            if (ocrResult.keywords.length > 0 && ocrResult.confidence >= 0.85) {
+            // Use user-defined confidence threshold
+            if (ocrResult.keywords.length > 0 && ocrResult.confidence >= confidenceThreshold) {
               analysisResults.push({
                 type: 'image',
                 matched: true,
@@ -419,12 +439,13 @@
           }
         }
         
-        // Video content analysis with strict confidence filtering
-        if (content.videos.length > 0) {
+        // Video content analysis with user-configurable confidence filtering
+        if (content.videos.length > 0 && speechToTextEnabled) {
           for (const videoUrl of content.videos) {
             const videoResult = await analyzeVideoContent(videoUrl);
-            // Only block if high confidence and clear keyword match
-            if (videoResult.keywords.length > 0 && videoResult.confidence >= 0.8) {
+            // Use user-defined confidence threshold (slightly lower for video analysis)
+            const videoThreshold = Math.max(0.7, confidenceThreshold - 0.1);
+            if (videoResult.keywords.length > 0 && videoResult.confidence >= videoThreshold) {
               analysisResults.push({
                 type: 'video',
                 matched: true,
