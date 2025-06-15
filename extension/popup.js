@@ -329,51 +329,54 @@ document.addEventListener('DOMContentLoaded', function() {
         updateStatusIndicator();
         addActivity(settings.filteringEnabled ? 'Filtering enabled' : 'Filtering disabled');
       });
-    
-    document.getElementById('ocr-enabled').addEventListener('change', (e) => {
-      settings.ocrEnabled = e.target.checked;
-      saveSettings();
-      addActivity(settings.ocrEnabled ? 'OCR analysis enabled' : 'OCR analysis disabled');
-    });
-    
-    document.getElementById('speech-enabled').addEventListener('change', (e) => {
-      settings.speechToTextEnabled = e.target.checked;
-      saveSettings();
-      addActivity(settings.speechToTextEnabled ? 'Speech-to-text enabled' : 'Speech-to-text disabled');
-    });
-    
-    document.getElementById('confidence-slider').addEventListener('input', (e) => {
-      settings.confidenceThreshold = parseFloat(e.target.value);
-      document.getElementById('confidence-value').textContent = Math.round(settings.confidenceThreshold * 100) + '%';
-      saveSettings();
-    });
-    
-    document.getElementById('debug-mode').addEventListener('change', (e) => {
-      settings.debugMode = e.target.checked;
-      saveSettings();
-      addActivity(settings.debugMode ? 'Debug mode enabled' : 'Debug mode disabled');
-    });
-    
-    document.getElementById('add-keyword-btn').addEventListener('click', addKeyword);
-    document.getElementById('save-api-key').addEventListener('click', saveApiKey);
-    document.getElementById('clear-cache').addEventListener('click', clearCache);
-    document.getElementById('export-data').addEventListener('click', exportData);
-    document.getElementById('reset-settings').addEventListener('click', resetSettings);
-    
-    // Enter key for adding keywords
-    document.getElementById('new-keyword').addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') {
-        addKeyword();
-      }
-    });
-    
-    // Refresh stats every 5 seconds
-    setInterval(async () => {
-      await loadSettings();
-      updateStats();
-    }, 5000);
-    
-    addActivity('Extension popup opened');
+      
+      document.getElementById('ocr-enabled').addEventListener('change', (e) => {
+        settings.ocrEnabled = e.target.checked;
+        saveSettings();
+        addActivity(settings.ocrEnabled ? 'OCR analysis enabled' : 'OCR analysis disabled');
+      });
+      
+      document.getElementById('speech-enabled').addEventListener('change', (e) => {
+        settings.speechToTextEnabled = e.target.checked;
+        saveSettings();
+        addActivity(settings.speechToTextEnabled ? 'Speech-to-text enabled' : 'Speech-to-text disabled');
+      });
+      
+      document.getElementById('confidence-slider').addEventListener('input', (e) => {
+        settings.confidenceThreshold = parseFloat(e.target.value);
+        document.getElementById('confidence-value').textContent = Math.round(settings.confidenceThreshold * 100) + '%';
+        saveSettings();
+      });
+      
+      document.getElementById('debug-mode').addEventListener('change', (e) => {
+        settings.debugMode = e.target.checked;
+        saveSettings();
+        addActivity(settings.debugMode ? 'Debug mode enabled' : 'Debug mode disabled');
+      });
+      
+      document.getElementById('add-keyword-btn').addEventListener('click', addKeyword);
+      document.getElementById('save-api-key').addEventListener('click', saveApiKey);
+      document.getElementById('clear-cache').addEventListener('click', clearCache);
+      document.getElementById('export-data').addEventListener('click', exportData);
+      document.getElementById('reset-settings').addEventListener('click', resetSettings);
+      
+      // Enter key for adding keywords
+      document.getElementById('new-keyword').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          addKeyword();
+        }
+      });
+      
+      // Refresh stats every 5 seconds
+      setInterval(async () => {
+        await loadSettings();
+        updateStats();
+      }, 5000);
+      
+      addActivity('Extension popup opened');
+    } catch (error) {
+      console.error('Error initializing popup:', error);
+    }
   }
 
   initialize();
