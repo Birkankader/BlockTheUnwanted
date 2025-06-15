@@ -17,6 +17,7 @@
 
   <div class="tabs">
     <button class="tab-button active" data-tab="filter">Filter</button>
+    <button class="tab-button" data-tab="tier">Tier</button>
     <button class="tab-button" data-tab="ocr">OCR & Video</button>
     <button class="tab-button" data-tab="stats">Stats</button>
     <button class="tab-button" data-tab="settings">Settings</button>
@@ -62,6 +63,56 @@
         <div class="stat">
           <span class="label">Performance:</span>
           <span id="performance-score">Excellent</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tier Selection Tab -->
+  <div class="tab-content" id="tier-tab">
+    <div class="section">
+      <h3>🆓 Free Tier</h3>
+      <div class="tier-card">
+        <div class="tier-features">
+          <div class="feature">✅ Text keyword filtering</div>
+          <div class="feature">✅ Community blocking</div>
+          <div class="feature">✅ Local OCR (Tesseract.js)</div>
+          <div class="feature">✅ Face detection (face-api.js)</div>
+          <div class="feature">❌ Video speech-to-text</div>
+          <div class="feature">❌ Advanced AI analysis</div>
+        </div>
+        <button id="select-free-tier" class="tier-button">Use Free Tier</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>🔥 Premium Tier</h3>
+      <div class="tier-card premium">
+        <div class="tier-features">
+          <div class="feature">✅ All Free features</div>
+          <div class="feature">✅ Advanced OCR (OpenAI GPT-4o)</div>
+          <div class="feature">✅ Video speech-to-text analysis</div>
+          <div class="feature">✅ AI-powered content understanding</div>
+          <div class="feature">✅ Batch processing</div>
+          <div class="feature">✅ Higher accuracy</div>
+        </div>
+        <div class="api-config">
+          <input type="password" id="premium-api-key" placeholder="Enter OpenAI API key...">
+          <button id="select-premium-tier" class="tier-button premium">Activate Premium</button>
+        </div>
+        <div class="api-status" id="premium-status">
+          <span class="status-dot"></span>
+          <span id="premium-status-text">API key required</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Current Tier</h3>
+      <div class="current-tier" id="current-tier-display">
+        <div class="tier-info">
+          <span class="tier-name" id="current-tier-name">Free</span>
+          <span class="tier-status" id="current-tier-status">Local models ready</span>
         </div>
       </div>
     </div>

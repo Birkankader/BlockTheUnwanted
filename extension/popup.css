@@ -425,3 +425,85 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #5a5a5a;
 }
+
+/* Tier Selection Styles */
+.tier-card {
+  border: 2px solid #3a3a3a;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 12px;
+  background: #2a2a2a;
+}
+
+.tier-card.premium {
+  border-color: #ff6b35;
+  background: linear-gradient(135deg, #3a2418 0%, #2a2a2a 100%);
+}
+
+.tier-features {
+  margin-bottom: 12px;
+}
+
+.feature {
+  padding: 4px 0;
+  font-size: 12px;
+  color: #cccccc;
+}
+
+.tier-button {
+  width: 100%;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 4px;
+  background: #667eea;
+  color: white;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  transition: background 0.2s;
+}
+
+.tier-button.premium {
+  background: #ff6b35;
+}
+
+.tier-button:hover {
+  opacity: 0.9;
+}
+
+.tier-button:disabled {
+  background: #4a4a4a;
+  cursor: not-allowed;
+}
+
+.current-tier {
+  padding: 12px;
+  background: #1a3a1a;
+  border-radius: 6px;
+  border-left: 4px solid #4CAF50;
+}
+
+.current-tier.premium {
+  background: #3a1a1a;
+  border-left-color: #ff6b35;
+}
+
+.tier-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.tier-name {
+  font-weight: 600;
+  color: #4CAF50;
+}
+
+.tier-name.premium {
+  color: #ff6b35;
+}
+
+.tier-status {
+  font-size: 11px;
+  color: #aaaaaa;
+}
