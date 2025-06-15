@@ -169,117 +169,105 @@
         }
       }
       
-      // Check if this tweet is part of a community thread or conversation
-      // Look for thread indicators (replies, conversations, or connected tweets)
-      const isThreadTweet = tweetElement.querySelector('[data-testid="reply"]') || 
-                           tweetElement.textContent?.includes('Replying to') ||
-                           tweetElement.querySelector('[aria-label*="Reply"]');
+      // Simple check for tweets that appear after community posts
+      // This handles reply threads and member posts following filtered community content
+      const allTweets = document.querySelectorAll('[data-testid="tweet"]');
+      const currentIndex = Array.from(allTweets).indexOf(tweetElement);
       
-      if (isThreadTweet || tweetElement.querySelector('[role="link"]')) {
-        // Check all tweets in the current page to find community context
-        const allTweets = document.querySelectorAll('[data-testid="tweet"]');
-        const currentTweetIndex = Array.from(allTweets).indexOf(tweetElement);
-        
-        // Check tweets before and after current tweet for community context
-        for (let i = Math.max(0, currentTweetIndex - 3); i < Math.min(allTweets.length, currentTweetIndex + 3); i++) {
-          if (i === currentTweetIndex) continue;
+      if (currentIndex > 0) {
+        // Check the immediately previous tweet for community content
+        const prevTweet = allTweets[currentIndex - 1];
+        if (prevTweet) {
+          const prevText = prevTweet.textContent || '';
           
-          const contextTweet = allTweets[i];
-          const contextText = contextTweet.textContent || '';
-          
-          // Check if nearby tweet contains blocked community
+          // Check if previous tweet contains blocked community
           for (const community of blockedCommunities) {
             const communityLower = community.toLowerCase();
             const cleanCommunity = community.startsWith('Community-') ? 
               community.substring(10) : community;
             const cleanCommunityLower = cleanCommunity.toLowerCase();
             
-            if (contextText.toLowerCase().includes(communityLower) || 
-                contextText.toLowerCase().includes(cleanCommunityLower)) {
+            if (prevText.toLowerCase().includes(communityLower) || 
+                prevText.toLowerCase().includes(cleanCommunityLower)) {
               
-              // Additional check: see if this tweet appears to be connected
+              // Check if current tweet has connection indicators
               const currentText = tweetElement.textContent || '';
-              const hasConnectionIndicators = 
-                currentText.includes('Member') ||
-                currentText.includes('@') ||
-                tweetElement.querySelector('[data-testid="reply"]') ||
-                Math.abs(i - currentTweetIndex) <= 1; // Adjacent tweets
-              
-              if (hasConnectionIndicators) {
+              if (currentText.includes('Member') || 
+                  currentText.includes('@') ||
+                  currentText.length < 500) { // Likely a reply/short response
+                
                 if (debugMode) {
-                  console.log('[Twitter Filter] Found connected tweet to blocked community:', community, 'at position', i, 'current', currentTweetIndex);
+                  console.log('[Twitter Filter] Found tweet after community post:', community);
+                  console.log('[Twitter Filter] Previous tweet:', prevText.substring(0, 100));
+                  console.log('[Twitter Filter] Current tweet:', currentText.substring(0, 100));
                 }
-                return { blocked: true, reason: `Connected to Community: ${community}`, type: 'community-thread' };
+                return { blocked: true, reason: `Following Community: ${community}`, type: 'after-community' };
               }
             }
           }
         }
       }
       
-      // Check for "Member" badge which indicates community membership
-      const memberElements = tweetElement.querySelectorAll('*');
-      for (const element of memberElements) {
-        const text = element.textContent || '';
-        if (text.trim() === 'Member' || text.includes('Member')) {
+      // Enhanced Member tweet detection with aggressive filtering
+      const tweetText = tweetElement.textContent || '';
+      if (tweetText.includes('Member')) {
+        if (debugMode) {
+          console.log('[Twitter Filter] 🔍 MEMBER BADGE DETECTED - Analyzing tweet:', tweetText.substring(0, 150));
+        }
+        
+        // Get all tweets on the page
+        const allTweets = document.querySelectorAll('[data-testid="tweet"]');
+        const currentIndex = Array.from(allTweets).indexOf(tweetElement);
+        
+        if (debugMode) {
+          console.log('[Twitter Filter] Tweet position:', currentIndex, 'of', allTweets.length);
+        }
+        
+        // Check all previous tweets (up to 5) for community content
+        for (let i = Math.max(0, currentIndex - 5); i < currentIndex; i++) {
+          const prevTweet = allTweets[i];
+          if (!prevTweet) continue;
+          
+          const prevText = prevTweet.textContent || '';
+          
           if (debugMode) {
-            console.log('[Twitter Filter] Found Member badge, checking for community context');
+            console.log(`[Twitter Filter] Checking previous tweet ${i}:`, prevText.substring(0, 100));
           }
           
-          // Check if this member tweet appears right after a blocked community tweet
-          const allTweets = document.querySelectorAll('[data-testid="tweet"]');
-          const currentIndex = Array.from(allTweets).indexOf(tweetElement);
-          
-          // Check the previous tweets for blocked communities
-          for (let i = Math.max(0, currentIndex - 2); i < currentIndex; i++) {
-            const prevTweet = allTweets[i];
-            if (prevTweet) {
-              // Check if previous tweet was hidden/filtered or contains blocked community
-              const isHidden = prevTweet.style.display === 'none' || 
-                             prevTweet.classList.contains('twitter-filter-hidden') ||
-                             prevTweet.querySelector('.twitter-filter-overlay');
-              
-              if (isHidden) {
-                if (debugMode) {
-                  console.log('[Twitter Filter] Found Member tweet after filtered community tweet');
-                }
-                return { blocked: true, reason: 'Member reply to blocked community', type: 'member-after-community' };
-              }
-              
-              // Also check if previous tweet contains community name
-              const prevText = prevTweet.textContent || '';
-              for (const community of blockedCommunities) {
-                const communityLower = community.toLowerCase();
-                const cleanCommunity = community.startsWith('Community-') ? 
-                  community.substring(10) : community;
-                const cleanCommunityLower = cleanCommunity.toLowerCase();
-                
-                if (prevText.toLowerCase().includes(communityLower) || 
-                    prevText.toLowerCase().includes(cleanCommunityLower)) {
-                  if (debugMode) {
-                    console.log('[Twitter Filter] Found Member tweet after community tweet:', community);
-                  }
-                  return { blocked: true, reason: `Member reply to ${community}`, type: 'member-reply' };
-                }
-              }
-            }
-          }
-          
-          // Also check if this member post mentions any blocked community
-          const allText = tweetElement.textContent || '';
+          // Check if any previous tweet contains blocked community
           for (const community of blockedCommunities) {
             const communityLower = community.toLowerCase();
             const cleanCommunity = community.startsWith('Community-') ? 
               community.substring(10) : community;
             const cleanCommunityLower = cleanCommunity.toLowerCase();
             
-            if (allText.toLowerCase().includes(communityLower) || 
-                allText.toLowerCase().includes(cleanCommunityLower)) {
+            if (prevText.toLowerCase().includes(communityLower) || 
+                prevText.toLowerCase().includes(cleanCommunityLower)) {
+              
               if (debugMode) {
-                console.log('[Twitter Filter] Found community member post:', community);
+                console.log('[Twitter Filter] 🎯 FOUND COMMUNITY IN PREVIOUS TWEET:', community);
+                console.log('[Twitter Filter] 🚫 BLOCKING MEMBER TWEET');
               }
-              return { blocked: true, reason: `Community Member: ${community}`, type: 'community-member' };
+              
+              return { blocked: true, reason: `Member following ${community}`, type: 'member-after-community' };
             }
           }
+          
+          // Also check if previous tweet has filter overlay (was already filtered)
+          const hasFilterOverlay = prevTweet.querySelector('.twitter-filter-overlay') ||
+                                  prevTweet.classList.contains('twitter-filter-hidden') ||
+                                  prevTweet.style.display === 'none';
+          
+          if (hasFilterOverlay && i === currentIndex - 1) {
+            if (debugMode) {
+              console.log('[Twitter Filter] 🚫 BLOCKING MEMBER TWEET - Previous tweet was filtered');
+            }
+            return { blocked: true, reason: 'Member following filtered content', type: 'member-after-filtered' };
+          }
+        }
+        
+        if (debugMode) {
+          console.log('[Twitter Filter] ✅ Member tweet passed - no community context found');
         }
       }
       
@@ -298,6 +286,19 @@
               return { blocked: true, reason: `Community ID: ${communityId[1]}`, type: 'community-link' };
             }
           }
+        }
+      }
+      
+      // Final fallback: If this tweet has "Member" and there are blocked communities, 
+      // check if it's likely a community member post
+      const fullText = tweetElement.textContent || '';
+      if (fullText.includes('Member') && blockedCommunities.length > 0) {
+        // Simple heuristic: if it's a short tweet with Member badge, likely a community reply
+        if (fullText.length < 300) {
+          if (debugMode) {
+            console.log('[Twitter Filter] 🔍 FALLBACK: Short Member tweet detected, blocking as precaution');
+          }
+          return { blocked: true, reason: 'Member post (precautionary block)', type: 'member-fallback' };
         }
       }
       
@@ -655,9 +656,13 @@
           
           if (debugMode) {
             console.log('[Twitter Filter] 🔴 BLOCKING TWEET - Community match:', communityCheck);
+            console.log('[Twitter Filter] Tweet element:', tweet);
+            console.log('[Twitter Filter] Tweet text:', tweet.textContent?.substring(0, 200));
           }
         } else if (debugMode && blockedCommunities.length > 0) {
           console.log('[Twitter Filter] ✅ Tweet passed community check');
+          console.log('[Twitter Filter] Tweet text:', tweet.textContent?.substring(0, 100));
+          console.log('[Twitter Filter] Blocked communities:', blockedCommunities);
         }
         
         // Text analysis
