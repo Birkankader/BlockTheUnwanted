@@ -1,0 +1,88 @@
+# Content Filter Application
+
+## Overview
+
+This is a full-stack web application that demonstrates content filtering functionality for social media posts. The application allows users to manage filter keywords and view performance statistics. It's built as a modern React application with a Node.js backend, designed to showcase the core filtering logic that could later be adapted for a browser extension.
+
+## System Architecture
+
+The application follows a full-stack architecture with clear separation between frontend and backend components:
+
+- **Frontend**: React-based SPA with TypeScript, using Vite for bundling and development
+- **Backend**: Express.js server with RESTful API endpoints
+- **Database**: PostgreSQL with Drizzle ORM for type-safe database operations
+- **UI Framework**: Tailwind CSS with shadcn/ui components for consistent styling
+- **State Management**: TanStack Query for server state management
+
+## Key Components
+
+### Frontend Architecture
+- **React 18** with TypeScript for type safety
+- **Vite** as the build tool and development server
+- **Wouter** for lightweight client-side routing
+- **TanStack Query** for efficient data fetching and caching
+- **shadcn/ui** component library built on Radix UI primitives
+- **Tailwind CSS** for utility-first styling
+
+### Backend Architecture
+- **Express.js** server with TypeScript
+- **RESTful API** design with proper HTTP status codes
+- **Drizzle ORM** for database operations with schema validation
+- **Zod** for runtime type validation
+- **Memory storage fallback** for development/testing
+
+### Database Schema
+The application uses PostgreSQL with three main tables:
+- **users**: User authentication and management
+- **filter_keywords**: Stores filtering keywords with user associations
+- **filter_stats**: Performance metrics and statistics
+
+## Data Flow
+
+1. **Client Requests**: React frontend makes API calls through TanStack Query
+2. **API Processing**: Express server validates requests using Zod schemas
+3. **Database Operations**: Drizzle ORM handles database interactions with type safety
+4. **Response Handling**: Server returns JSON responses with appropriate status codes
+5. **State Updates**: TanStack Query manages cache invalidation and UI updates
+
+## External Dependencies
+
+### Core Dependencies
+- **@neondatabase/serverless**: PostgreSQL database connection for serverless environments
+- **drizzle-orm**: Type-safe database ORM with PostgreSQL dialect
+- **@tanstack/react-query**: Data fetching and state management
+- **@radix-ui/react-**: Comprehensive set of accessible UI primitives
+- **tailwindcss**: Utility-first CSS framework
+
+### Development Tools
+- **Vite**: Fast build tool with HMR support
+- **TypeScript**: Type safety across the entire stack
+- **ESBuild**: Fast JavaScript bundler for production builds
+
+## Deployment Strategy
+
+The application is configured for deployment on Replit with the following setup:
+
+### Development Environment
+- **Node.js 20** runtime environment
+- **PostgreSQL 16** database instance
+- **Auto-scaling deployment** target for production
+- **Port 5000** for local development, mapped to port 80 externally
+
+### Build Process
+1. **Development**: `npm run dev` - Runs both frontend and backend with hot reloading
+2. **Production Build**: `npm run build` - Creates optimized production bundles
+3. **Production Start**: `npm run start` - Serves the built application
+
+### Environment Configuration
+- **DATABASE_URL**: PostgreSQL connection string (required)
+- **NODE_ENV**: Environment flag (development/production)
+- **REPL_ID**: Replit-specific configuration for development tools
+
+## Changelog
+
+- June 15, 2025. Initial setup
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
