@@ -81,15 +81,15 @@ The application is configured for deployment on Replit with the following setup:
 
 ## Recent Changes
 
-### Chrome Extension Pro v2.0 Implementation (June 15, 2025)
-- **Real OCR Analysis**: Direct OpenAI GPT-4o integration for image text detection
-- **Speech-to-Text Processing**: Video content analysis using OpenAI API
-- **Advanced Popup Interface**: 4-tab management system (Filter, OCR & Video, Stats, Settings)
-- **API Key Management**: Secure OpenAI API key storage and validation
-- **Comprehensive Statistics**: Real-time tracking of OCR detections, video analysis, and confidence scores
-- **Performance Optimization**: Intelligent caching system with <5ms processing targets
-- **Fallback Protection**: Local simulation when API unavailable
-- **Multi-Content Analysis**: Simultaneous text, image, and video filtering
+### Two-Tier System Implementation (June 15, 2025)
+- **Free Tier**: Local processing with Tesseract.js OCR and face-api.js face detection
+- **Premium Tier**: Server-based OpenAI GPT-4o integration for advanced analysis
+- **Tier Management UI**: New popup tab for seamless switching between tiers
+- **Local Model Integration**: WebAssembly models packaged with extension for offline processing
+- **Dynamic Content Processing**: Automatic analyzer selection based on user tier
+- **Zero API Dependencies**: Free tier operates completely offline with no external calls
+- **Premium Features**: Advanced OCR, video speech-to-text, and AI-powered content understanding
+- **Comprehensive Statistics**: Real-time tracking across both tiers with performance metrics
 
 ### Keyword Persistence Critical Fix (June 15, 2025)
 - **Root Cause Identified**: Content script was overwriting keyword storage when updating stats
