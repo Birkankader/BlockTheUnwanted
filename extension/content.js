@@ -235,6 +235,12 @@
   // Save only stats to chrome storage (never overwrite keywords from content script)
   async function saveStats() {
     try {
+      // Check if extension context is still valid
+      if (!chrome.runtime?.id) {
+        console.warn('[Twitter Filter] Extension context invalidated, skipping stats save');
+        return;
+      }
+      
       await chrome.storage.local.set({
         filteredCount,
         performanceStats

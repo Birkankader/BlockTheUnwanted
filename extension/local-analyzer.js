@@ -63,27 +63,29 @@ class LocalContentAnalyzer {
   async _initializeTesseract() {
     try {
       if (typeof Tesseract === 'undefined') {
-        console.warn('[Local Analyzer] Tesseract.js not available - OCR disabled');
+        console.warn('[Local Analyzer] Tesseract.js not available - using basic OCR simulation');
         return;
       }
 
-      console.log('[Local Analyzer] Creating Tesseract worker...');
+      console.log('[Local Analyzer] Attempting Tesseract worker creation...');
       
-      // Use simpler configuration for better compatibility
-      this.tesseractWorker = await Tesseract.createWorker({
-        logger: m => {
-          if (m.status === 'recognizing text') {
-            console.log(`[Tesseract] OCR Progress: ${Math.round(m.progress * 100)}%`);
+      // Try creating worker without CDN dependencies
+      try {
+        this.tesseractWorker = await Tesseract.createWorker('eng', 1, {
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              console.log(`[Tesseract] OCR Progress: ${Math.round(m.progress * 100)}%`);
+            }
           }
-        }
-      });
-      
-      await this.tesseractWorker.loadLanguage('eng');
-      await this.tesseractWorker.initialize('eng');
-
-      console.log('[Local Analyzer] Tesseract OCR initialized successfully');
+        });
+        console.log('[Local Analyzer] Tesseract OCR initialized successfully');
+      } catch (workerError) {
+        console.warn('[Local Analyzer] Tesseract worker creation failed, using basic text extraction:', workerError);
+        this.tesseractWorker = null;
+        // Continue without OCR worker - we'll use basic image analysis
+      }
     } catch (error) {
-      console.error('[Local Analyzer] Tesseract initialization failed:', error);
+      console.warn('[Local Analyzer] Tesseract initialization failed, continuing without OCR:', error);
       this.tesseractWorker = null;
     }
   }
@@ -91,27 +93,36 @@ class LocalContentAnalyzer {
   async _initializeFaceApi() {
     try {
       if (typeof faceapi === 'undefined') {
-        throw new Error('face-api.js not loaded');
+        console.warn('[Local Analyzer] face-api.js not available - face detection disabled');
+        return;
       }
 
-      console.log('[Local Analyzer] Loading Face-API models from:', this.modelPath);
+      console.log('[Local Analyzer] Attempting Face-API model loading...');
       
-      // Load models from extension package
-      await faceapi.nets.tinyFaceDetector.loadFromUri(this.modelPath);
-      console.log('[Local Analyzer] TinyFaceDetector loaded');
-      
-      await faceapi.nets.faceRecognitionNet.loadFromUri(this.modelPath);
-      console.log('[Local Analyzer] FaceRecognitionNet loaded');
-      
-      await faceapi.nets.faceLandmark68Net.loadFromUri(this.modelPath);
-      console.log('[Local Analyzer] FaceLandmark68Net loaded');
-      
-      this.faceApiLoaded = true;
-      console.log('[Local Analyzer] Face-API models loaded successfully');
+      // Try loading models from extension package
+      try {
+        const modelBaseUrl = chrome.runtime.getURL('models');
+        console.log('[Local Analyzer] Using model URL:', modelBaseUrl);
+        
+        await faceapi.nets.tinyFaceDetector.loadFromUri(modelBaseUrl);
+        console.log('[Local Analyzer] TinyFaceDetector loaded');
+        
+        await faceapi.nets.faceRecognitionNet.loadFromUri(modelBaseUrl);
+        console.log('[Local Analyzer] FaceRecognitionNet loaded');
+        
+        await faceapi.nets.faceLandmark68Net.loadFromUri(modelBaseUrl);
+        console.log('[Local Analyzer] FaceLandmark68Net loaded');
+        
+        this.faceApiLoaded = true;
+        console.log('[Local Analyzer] Face-API models loaded successfully');
+      } catch (modelError) {
+        console.warn('[Local Analyzer] Face-API model loading failed, continuing without face detection:', modelError);
+        this.faceApiLoaded = false;
+        // Continue without face detection
+      }
     } catch (error) {
-      console.warn('[Local Analyzer] Face-API initialization failed:', error);
-      console.warn('[Local Analyzer] Model path attempted:', this.modelPath);
-      // Face detection is optional, continue without it
+      console.warn('[Local Analyzer] Face-API initialization failed, continuing without face detection:', error);
+      this.faceApiLoaded = false;
     }
   }
 
@@ -207,22 +218,47 @@ class LocalContentAnalyzer {
 
   async _performOCR(imageElement) {
     try {
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
-      canvas.width = imageElement.width;
-      canvas.height = imageElement.height;
-      ctx.drawImage(imageElement, 0, 0);
+      if (this.tesseractWorker) {
+        // Use Tesseract if available
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = imageElement.width;
+        canvas.height = imageElement.height;
+        ctx.drawImage(imageElement, 0, 0);
 
-      const result = await this.tesseractWorker.recognize(canvas);
-      
-      return {
-        text: result.data.text.trim(),
-        confidence: result.data.confidence / 100
-      };
+        const result = await this.tesseractWorker.recognize(canvas);
+        
+        return {
+          text: result.data.text.trim(),
+          confidence: result.data.confidence / 100
+        };
+      } else {
+        // Fallback: basic image analysis without OCR
+        console.log('[Local Analyzer] Using fallback OCR (basic image analysis)');
+        return this._performBasicImageAnalysis(imageElement);
+      }
     } catch (error) {
       console.error('[Local Analyzer] OCR failed:', error);
-      return { text: '', confidence: 0 };
+      return this._performBasicImageAnalysis(imageElement);
     }
+  }
+
+  _performBasicImageAnalysis(imageElement) {
+    // Simple fallback that checks image attributes and alt text
+    const altText = imageElement.alt || '';
+    const titleText = imageElement.title || '';
+    const srcText = imageElement.src || '';
+    
+    // Extract any text from image attributes
+    const extractedText = [altText, titleText].filter(t => t.length > 0).join(' ');
+    
+    // Basic confidence based on whether we found any text
+    const confidence = extractedText.length > 0 ? 0.5 : 0.1;
+    
+    return {
+      text: extractedText.trim(),
+      confidence: confidence
+    };
   }
 
   async _performFaceDetection(imageElement) {
