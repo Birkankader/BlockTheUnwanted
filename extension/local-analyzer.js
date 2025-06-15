@@ -69,21 +69,10 @@ class LocalContentAnalyzer {
 
       console.log('[Local Analyzer] Attempting Tesseract worker creation...');
       
-      // Try creating worker without CDN dependencies
-      try {
-        this.tesseractWorker = await Tesseract.createWorker('eng', 1, {
-          logger: m => {
-            if (m.status === 'recognizing text') {
-              console.log(`[Tesseract] OCR Progress: ${Math.round(m.progress * 100)}%`);
-            }
-          }
-        });
-        console.log('[Local Analyzer] Tesseract OCR initialized successfully');
-      } catch (workerError) {
-        console.warn('[Local Analyzer] Tesseract worker creation failed, using basic text extraction:', workerError);
-        this.tesseractWorker = null;
-        // Continue without OCR worker - we'll use basic image analysis
-      }
+      // Skip Tesseract worker creation due to CSP restrictions in extension context
+      console.log('[Local Analyzer] Skipping Tesseract worker creation (CSP restrictions in extension context)');
+      console.log('[Local Analyzer] Using basic image analysis with alt text extraction');
+      this.tesseractWorker = null;
     } catch (error) {
       console.warn('[Local Analyzer] Tesseract initialization failed, continuing without OCR:', error);
       this.tesseractWorker = null;
@@ -99,27 +88,10 @@ class LocalContentAnalyzer {
 
       console.log('[Local Analyzer] Attempting Face-API model loading...');
       
-      // Try loading models from extension package
-      try {
-        const modelBaseUrl = chrome.runtime.getURL('models');
-        console.log('[Local Analyzer] Using model URL:', modelBaseUrl);
-        
-        await faceapi.nets.tinyFaceDetector.loadFromUri(modelBaseUrl);
-        console.log('[Local Analyzer] TinyFaceDetector loaded');
-        
-        await faceapi.nets.faceRecognitionNet.loadFromUri(modelBaseUrl);
-        console.log('[Local Analyzer] FaceRecognitionNet loaded');
-        
-        await faceapi.nets.faceLandmark68Net.loadFromUri(modelBaseUrl);
-        console.log('[Local Analyzer] FaceLandmark68Net loaded');
-        
-        this.faceApiLoaded = true;
-        console.log('[Local Analyzer] Face-API models loaded successfully');
-      } catch (modelError) {
-        console.warn('[Local Analyzer] Face-API model loading failed, continuing without face detection:', modelError);
-        this.faceApiLoaded = false;
-        // Continue without face detection
-      }
+      // Skip Face-API model loading due to CSP restrictions in extension context
+      console.log('[Local Analyzer] Skipping Face-API model loading (CSP restrictions in extension context)');
+      console.log('[Local Analyzer] Face detection disabled - using text and basic image analysis only');
+      this.faceApiLoaded = false;
     } catch (error) {
       console.warn('[Local Analyzer] Face-API initialization failed, continuing without face detection:', error);
       this.faceApiLoaded = false;

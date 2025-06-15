@@ -189,7 +189,7 @@
       }
       
       filteringEnabled = result.filteringEnabled !== false;
-      debugMode = result.debugMode || true; // Force debug mode for troubleshooting
+      debugMode = result.debugMode || false;
       confidenceThreshold = result.confidenceThreshold || 0.9;
       ocrEnabled = result.ocrEnabled !== false;
       speechToTextEnabled = result.speechToTextEnabled !== false;
