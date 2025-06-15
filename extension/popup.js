@@ -127,7 +127,17 @@ document.addEventListener('DOMContentLoaded', function() {
   // Render keywords list
   function renderKeywordsList() {
     const container = document.getElementById('keywords-list');
+    if (!container) {
+      console.error('Keywords list container not found');
+      return;
+    }
+    
     container.innerHTML = '';
+    
+    if (!settings.filterKeywords || settings.filterKeywords.length === 0) {
+      container.innerHTML = '<div style="color: #666; font-size: 12px; padding: 8px;">No keywords added yet</div>';
+      return;
+    }
     
     settings.filterKeywords.forEach((keyword, index) => {
       const item = document.createElement('div');
@@ -142,9 +152,12 @@ document.addEventListener('DOMContentLoaded', function() {
     // Add event listeners for remove buttons
     document.querySelectorAll('.remove-keyword').forEach(button => {
       button.addEventListener('click', function() {
-        removeKeyword(parseInt(this.dataset.index));
+        const index = parseInt(this.dataset.index);
+        removeKeyword(index);
       });
     });
+    
+    console.log('Rendered keywords:', settings.filterKeywords);
   }
 
   // Update statistics
@@ -156,23 +169,59 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   // Add keyword
-  function addKeyword() {
+  async function addKeyword() {
     const input = document.getElementById('new-keyword');
     const keyword = input.value.trim();
     
     if (keyword && !settings.filterKeywords.includes(keyword)) {
       settings.filterKeywords.push(keyword);
       input.value = '';
-      saveSettings();
+      
+      // Save settings and update UI immediately
+      await saveSettings();
       renderKeywordsList();
+      
+      // Notify content script of keyword changes for instant filtering
+      try {
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
+          chrome.tabs.sendMessage(tab.id, {
+            action: 'updateSettings',
+            settings: settings
+          });
+        }
+      } catch (error) {
+        // Tab might not have content script loaded yet
+        console.log('Could not notify content script:', error);
+      }
+      
+      addActivity(`Added keyword: "${keyword}"`);
     }
   }
 
   // Remove keyword
-  function removeKeyword(index) {
+  async function removeKeyword(index) {
+    const removedKeyword = settings.filterKeywords[index];
     settings.filterKeywords.splice(index, 1);
-    saveSettings();
+    
+    // Save settings and update UI immediately
+    await saveSettings();
     renderKeywordsList();
+    
+    // Notify content script of keyword changes for instant filtering
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
+        chrome.tabs.sendMessage(tab.id, {
+          action: 'updateSettings',
+          settings: settings
+        });
+      }
+    } catch (error) {
+      console.log('Could not notify content script:', error);
+    }
+    
+    addActivity(`Removed keyword: "${removedKeyword}"`);
   }
 
   // Save API key
@@ -266,17 +315,20 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Initialize everything
   async function initialize() {
-    await loadSettings();
-    initializeTabs();
-    updateUI();
-    
-    // Event listeners
-    document.getElementById('filtering-enabled').addEventListener('change', (e) => {
-      settings.filteringEnabled = e.target.checked;
-      saveSettings();
-      updateStatusIndicator();
-      addActivity(settings.filteringEnabled ? 'Filtering enabled' : 'Filtering disabled');
-    });
+    try {
+      await loadSettings();
+      console.log('Popup initialized with settings:', settings);
+      
+      initializeTabs();
+      updateUI();
+      
+      // Event listeners
+      document.getElementById('filtering-enabled').addEventListener('change', (e) => {
+        settings.filteringEnabled = e.target.checked;
+        saveSettings();
+        updateStatusIndicator();
+        addActivity(settings.filteringEnabled ? 'Filtering enabled' : 'Filtering disabled');
+      });
     
     document.getElementById('ocr-enabled').addEventListener('change', (e) => {
       settings.ocrEnabled = e.target.checked;

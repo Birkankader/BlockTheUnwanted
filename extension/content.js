@@ -558,12 +558,26 @@
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     switch (message.action) {
       case 'updateSettings':
-        filterKeywords = message.keywords || [];
-        filteringEnabled = message.enabled !== false;
-        debugMode = message.debug || false;
-        saveSettings();
+        // Update all settings from popup
+        const newSettings = message.settings;
+        filterKeywords = newSettings.filterKeywords || [];
+        filteringEnabled = newSettings.filteringEnabled !== false;
+        debugMode = newSettings.debugMode || false;
+        confidenceThreshold = newSettings.confidenceThreshold || 0.9;
+        ocrEnabled = newSettings.ocrEnabled !== false;
+        speechToTextEnabled = newSettings.speechToTextEnabled !== false;
         
-        // Refresh all tweets
+        if (debugMode) {
+          console.log('[Twitter Filter] Settings updated instantly:', {
+            filterKeywords,
+            filteringEnabled,
+            confidenceThreshold,
+            ocrEnabled,
+            speechToTextEnabled
+          });
+        }
+        
+        // Clear processing flags and reset filtered content
         document.querySelectorAll('[data-twitter-filter-processed="true"]').forEach(tweet => {
           tweet.dataset.twitterFilterProcessed = 'false';
         });
@@ -573,8 +587,11 @@
           tweet.dataset.twitterFilterHidden = 'false';
         });
         
+        // Process all tweets immediately with new settings
         filteredCount = 0;
         processTweets();
+        
+        sendResponse({ success: true });
         break;
         
       case 'getStats':
