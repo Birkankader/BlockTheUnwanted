@@ -23,17 +23,40 @@ class LocalContentAnalyzer {
     try {
       console.log('[Local Analyzer] Initializing local models...');
       
-      // Initialize Tesseract.js for OCR
-      await this._initializeTesseract();
+      let tesseractInitialized = false;
+      let faceApiInitialized = false;
       
-      // Initialize face-api.js for face detection
-      await this._initializeFaceApi();
+      // Initialize Tesseract.js for OCR (graceful failure)
+      try {
+        await this._initializeTesseract();
+        tesseractInitialized = true;
+      } catch (error) {
+        console.warn('[Local Analyzer] Tesseract initialization failed, continuing without OCR:', error);
+      }
+      
+      // Initialize face-api.js for face detection (graceful failure)
+      try {
+        await this._initializeFaceApi();
+        faceApiInitialized = true;
+      } catch (error) {
+        console.warn('[Local Analyzer] Face-API initialization failed, continuing without face detection:', error);
+      }
       
       this.initialized = true;
-      console.log('[Local Analyzer] ✅ All models initialized successfully');
+      console.log('[Local Analyzer] Local analyzer initialized with capabilities:', {
+        ocr: tesseractInitialized,
+        faceDetection: faceApiInitialized,
+        textAnalysis: true
+      });
+      
+      if (!tesseractInitialized && !faceApiInitialized) {
+        console.log('[Local Analyzer] Running in text-only mode');
+      }
+      
     } catch (error) {
-      console.error('[Local Analyzer] ❌ Failed to initialize models:', error);
-      throw error;
+      console.error('[Local Analyzer] Critical initialization failure:', error);
+      // Still mark as initialized for text-only analysis
+      this.initialized = true;
     }
   }
 
@@ -43,17 +66,22 @@ class LocalContentAnalyzer {
         throw new Error('Tesseract.js not loaded');
       }
 
+      console.log('[Local Analyzer] Creating Tesseract worker...');
+      
       this.tesseractWorker = await Tesseract.createWorker('eng', 1, {
         logger: m => {
           if (m.status === 'recognizing text') {
             console.log(`[Tesseract] OCR Progress: ${Math.round(m.progress * 100)}%`);
           }
+        },
+        errorHandler: err => {
+          console.error('[Tesseract] Worker error:', err);
         }
       });
 
-      console.log('[Local Analyzer] ✅ Tesseract OCR initialized');
+      console.log('[Local Analyzer] Tesseract OCR initialized successfully');
     } catch (error) {
-      console.error('[Local Analyzer] ❌ Tesseract initialization failed:', error);
+      console.error('[Local Analyzer] Tesseract initialization failed:', error);
       throw error;
     }
   }
@@ -64,15 +92,23 @@ class LocalContentAnalyzer {
         throw new Error('face-api.js not loaded');
       }
 
+      console.log('[Local Analyzer] Loading Face-API models from:', this.modelPath);
+      
       // Load models from extension package
       await faceapi.nets.tinyFaceDetector.loadFromUri(this.modelPath);
+      console.log('[Local Analyzer] TinyFaceDetector loaded');
+      
       await faceapi.nets.faceRecognitionNet.loadFromUri(this.modelPath);
+      console.log('[Local Analyzer] FaceRecognitionNet loaded');
+      
       await faceapi.nets.faceLandmark68Net.loadFromUri(this.modelPath);
+      console.log('[Local Analyzer] FaceLandmark68Net loaded');
       
       this.faceApiLoaded = true;
-      console.log('[Local Analyzer] ✅ Face-API models loaded');
+      console.log('[Local Analyzer] Face-API models loaded successfully');
     } catch (error) {
-      console.warn('[Local Analyzer] ⚠️ Face-API initialization failed:', error);
+      console.warn('[Local Analyzer] Face-API initialization failed:', error);
+      console.warn('[Local Analyzer] Model path attempted:', this.modelPath);
       // Face detection is optional, continue without it
     }
   }
@@ -96,20 +132,34 @@ class LocalContentAnalyzer {
 
       const startTime = Date.now();
 
+      // If no advanced analysis available, return basic result
+      if (!this.tesseractWorker && !this.faceApiLoaded) {
+        results.analysisDetails = 'Text-only mode: Image analysis not available';
+        results.processingTime = Date.now() - startTime;
+        return results;
+      }
+
       // Create image element
       const img = await this._loadImage(imageUrl);
       
-      // Perform OCR analysis
-      const ocrResult = await this._performOCR(img);
-      results.ocrText = ocrResult.text;
-      results.analysisDetails += `OCR extracted: "${ocrResult.text.substring(0, 100)}..." `;
+      // Perform OCR analysis if available
+      if (this.tesseractWorker) {
+        try {
+          const ocrResult = await this._performOCR(img);
+          results.ocrText = ocrResult.text;
+          results.analysisDetails += `OCR extracted: "${ocrResult.text.substring(0, 100)}..." `;
 
-      // Check for keywords in OCR text
-      if (ocrResult.text && keywords.length > 0) {
-        const foundKeywords = this._findKeywordsInText(ocrResult.text, keywords);
-        results.detectedKeywords = foundKeywords;
-        results.containsKeywords = foundKeywords.length > 0;
-        results.confidence = ocrResult.confidence * (foundKeywords.length / keywords.length);
+          // Check for keywords in OCR text
+          if (ocrResult.text && keywords.length > 0) {
+            const foundKeywords = this._findKeywordsInText(ocrResult.text, keywords);
+            results.detectedKeywords = foundKeywords;
+            results.containsKeywords = foundKeywords.length > 0;
+            results.confidence = ocrResult.confidence * (foundKeywords.length / keywords.length);
+          }
+        } catch (error) {
+          console.warn('[Local Analyzer] OCR analysis failed:', error);
+          results.analysisDetails += 'OCR failed. ';
+        }
       }
 
       // Perform face detection if available
@@ -118,8 +168,9 @@ class LocalContentAnalyzer {
           const faceResult = await this._performFaceDetection(img);
           results.faceCount = faceResult.faceCount;
           results.analysisDetails += `Faces detected: ${faceResult.faceCount}. `;
-        } catch (faceError) {
-          console.warn('[Local Analyzer] Face detection failed:', faceError);
+        } catch (error) {
+          console.warn('[Local Analyzer] Face detection failed:', error);
+          results.analysisDetails += 'Face detection failed. ';
         }
       }
 

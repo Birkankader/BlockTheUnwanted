@@ -5,7 +5,7 @@
   let filterKeywords = [];
   let blockedCommunities = [];
   let filteringEnabled = true;
-  let debugMode = true; // Force debug mode for troubleshooting
+  let debugMode = false;
   let filteredCount = 0;
   let observer = null;
   let ocrAnalysisCache = new Map();
