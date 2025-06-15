@@ -44,7 +44,7 @@
         await currentAnalyzer.initialize(settings.openaiApiKey);
         
         if (debugMode) {
-          console.log('[Twitter Filter] 🔥 Premium tier initialized');
+          console.log('[Twitter Filter] Premium tier initialized');
         }
       } else {
         // Initialize free tier with local models
@@ -53,11 +53,11 @@
         
         // Initialize local models (async, non-blocking)
         currentAnalyzer.initialize().catch(error => {
-          console.warn('[Twitter Filter] Local model initialization failed:', error);
+          console.warn('[Twitter Filter] Local model initialization failed, using text-only filtering:', error);
         });
         
         if (debugMode) {
-          console.log('[Twitter Filter] 🆓 Free tier initialized');
+          console.log('[Twitter Filter] Free tier initialized - using local models');
         }
       }
       
@@ -426,8 +426,22 @@
       return ocrAnalysisCache.get(imageUrl);
     }
 
-    if (!tierInitialized || !currentAnalyzer) {
-      // Fallback to basic text checking
+    if (!tierInitialized) {
+      if (debugMode) {
+        console.log('[Twitter Filter] Tier not initialized yet, skipping image analysis');
+      }
+      return {
+        containsText: false,
+        extractedText: '',
+        keywords: [],
+        confidence: 0
+      };
+    }
+
+    if (!currentAnalyzer) {
+      if (debugMode) {
+        console.log('[Twitter Filter] No analyzer available, using text-only mode');
+      }
       return {
         containsText: false,
         extractedText: '',
@@ -525,7 +539,22 @@
       return videoAnalysisCache.get(videoUrl);
     }
 
-    if (!tierInitialized || !currentAnalyzer) {
+    if (!tierInitialized) {
+      if (debugMode) {
+        console.log('[Twitter Filter] Tier not initialized yet, skipping video analysis');
+      }
+      return {
+        containsSpeech: false,
+        transcript: '',
+        keywords: [],
+        confidence: 0
+      };
+    }
+
+    if (!currentAnalyzer) {
+      if (debugMode) {
+        console.log('[Twitter Filter] No analyzer available, using text-only mode');
+      }
       return {
         containsSpeech: false,
         transcript: '',
@@ -846,6 +875,22 @@
   async function initializeFilter() {
     await loadSettings();
     
+    // Wait for tier initialization to complete
+    let attempts = 0;
+    while (!tierInitialized && attempts < 30) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      attempts++;
+    }
+    
+    if (debugMode) {
+      console.log('[Twitter Filter] Initialization complete:', {
+        tierInitialized,
+        isPremiumTier,
+        hasAnalyzer: !!currentAnalyzer,
+        analyzerType: currentAnalyzer?.getAnalyzerInfo?.()?.type || 'none'
+      });
+    }
+    
     // Process existing tweets
     processTweets();
     
@@ -928,6 +973,25 @@
         filteredCount = 0;
         processTweets();
         
+        sendResponse({ success: true });
+        break;
+        
+      case 'tierChanged':
+        // Handle tier change from popup
+        const tier = message.tier;
+        const apiKey = message.apiKey;
+        
+        if (debugMode) {
+          console.log('[Twitter Filter] Tier changed to:', tier);
+        }
+        
+        // Reinitialize analyzer with new tier
+        const tierSettings = {
+          premiumTier: tier === 'premium',
+          openaiApiKey: apiKey || ''
+        };
+        
+        initializeAnalyzer(tierSettings);
         sendResponse({ success: true });
         break;
         
