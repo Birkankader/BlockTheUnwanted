@@ -23,7 +23,9 @@ document.addEventListener('DOMContentLoaded', function() {
         'openaiApiKey',
         'ocrDetections',
         'videoDetections',
-        'avgConfidence'
+        'avgConfidence',
+        'premiumTier',
+        'serverUrl'
       ]);
       
       // Only set default keywords if none exist at all
@@ -57,6 +59,8 @@ document.addEventListener('DOMContentLoaded', function() {
         ocrDetections: result.ocrDetections || 0,
         videoDetections: result.videoDetections || 0,
         avgConfidence: result.avgConfidence || 0,
+        premiumTier: result.premiumTier || false,
+        serverUrl: result.serverUrl || 'http://localhost:5000',
         performanceStats: result.performanceStats || {
           processingTime: '0ms',
           cpuUsage: '< 1%',
@@ -674,9 +678,109 @@ document.addEventListener('DOMContentLoaded', function() {
         updateStats();
       }, 5000);
       
+      // Tier management event listeners
+      document.getElementById('select-free-tier').addEventListener('click', selectFreeTier);
+      document.getElementById('select-premium-tier').addEventListener('click', selectPremiumTier);
+      document.getElementById('premium-api-key').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          selectPremiumTier();
+        }
+      });
+      
       addActivity('Extension popup opened');
     } catch (error) {
       console.error('Error initializing popup:', error);
+    }
+  }
+
+  // Tier management functions
+  async function selectFreeTier() {
+    try {
+      await chrome.storage.local.set({
+        premiumTier: false,
+        openaiApiKey: ''
+      });
+      
+      settings.premiumTier = false;
+      settings.openaiApiKey = '';
+      
+      updateTierDisplay();
+      addActivity('Switched to Free tier');
+      
+      // Notify content script of tier change
+      chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
+        if (tabs[0]) {
+          chrome.tabs.sendMessage(tabs[0].id, {
+            action: 'tierChanged',
+            tier: 'free'
+          });
+        }
+      });
+    } catch (error) {
+      console.error('Error selecting free tier:', error);
+    }
+  }
+
+  async function selectPremiumTier() {
+    try {
+      const apiKey = document.getElementById('premium-api-key').value.trim();
+      
+      if (!apiKey) {
+        alert('Please enter your OpenAI API key');
+        return;
+      }
+      
+      // Test API key
+      document.getElementById('premium-status-text').textContent = 'Testing API key...';
+      
+      const isValid = await testApiKey(apiKey);
+      
+      if (isValid) {
+        await chrome.storage.local.set({
+          premiumTier: true,
+          openaiApiKey: apiKey
+        });
+        
+        settings.premiumTier = true;
+        settings.openaiApiKey = apiKey;
+        
+        updateTierDisplay();
+        addActivity('Switched to Premium tier');
+        
+        // Notify content script of tier change
+        chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
+          if (tabs[0]) {
+            chrome.tabs.sendMessage(tabs[0].id, {
+              action: 'tierChanged',
+              tier: 'premium',
+              apiKey: apiKey
+            });
+          }
+        });
+      } else {
+        document.getElementById('premium-status-text').textContent = 'Invalid API key';
+      }
+    } catch (error) {
+      console.error('Error selecting premium tier:', error);
+      document.getElementById('premium-status-text').textContent = 'Error validating API key';
+    }
+  }
+
+  function updateTierDisplay() {
+    const currentTierDiv = document.getElementById('current-tier-display');
+    const tierName = document.getElementById('current-tier-name');
+    const tierStatus = document.getElementById('current-tier-status');
+    
+    if (settings.premiumTier && settings.openaiApiKey) {
+      currentTierDiv.classList.add('premium');
+      tierName.textContent = 'Premium';
+      tierName.classList.add('premium');
+      tierStatus.textContent = 'OpenAI API connected';
+    } else {
+      currentTierDiv.classList.remove('premium');
+      tierName.textContent = 'Free';
+      tierName.classList.remove('premium');
+      tierStatus.textContent = 'Local models ready';
     }
   }
 
