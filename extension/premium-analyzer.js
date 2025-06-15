@@ -210,4 +210,10 @@ class PremiumContentAnalyzer {
 }
 
 // Global instance
-window.premiumContentAnalyzer = new PremiumContentAnalyzer();
+try {
+  console.log('[Premium Analyzer] Creating global instance...');
+  window.premiumContentAnalyzer = new PremiumContentAnalyzer();
+  console.log('[Premium Analyzer] Global instance created successfully');
+} catch (error) {
+  console.error('[Premium Analyzer] Failed to create global instance:', error);
+}

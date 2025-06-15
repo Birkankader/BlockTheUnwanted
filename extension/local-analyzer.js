@@ -322,4 +322,10 @@ class LocalContentAnalyzer {
 }
 
 // Global instance
-window.localContentAnalyzer = new LocalContentAnalyzer();
+try {
+  console.log('[Local Analyzer] Creating global instance...');
+  window.localContentAnalyzer = new LocalContentAnalyzer();
+  console.log('[Local Analyzer] Global instance created successfully');
+} catch (error) {
+  console.error('[Local Analyzer] Failed to create global instance:', error);
+}

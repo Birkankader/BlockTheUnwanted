@@ -69,6 +69,13 @@
         hasApiKey: !!(settings.openaiApiKey && settings.openaiApiKey.trim().length > 0)
       });
       
+      // Force free tier if no valid premium configuration
+      if (!settings.premiumTier || !settings.openaiApiKey) {
+        console.log('[Twitter Filter] Forcing free tier initialization');
+        settings.premiumTier = false;
+        settings.openaiApiKey = '';
+      }
+      
       const hasApiKey = settings.openaiApiKey && settings.openaiApiKey.trim().length > 0;
       const userWantsPremium = settings.premiumTier === true;
       
@@ -90,6 +97,7 @@
         
         if (!window.localContentAnalyzer) {
           console.error('[Twitter Filter] Local analyzer not available on window object!');
+          console.error('[Twitter Filter] Available window objects:', Object.keys(window).filter(k => k.includes('Analyzer') || k.includes('analyzer')));
           currentAnalyzer = null;
           tierInitialized = true;
           return;
@@ -103,6 +111,10 @@
         try {
           await currentAnalyzer.initialize();
           console.log('[Twitter Filter] Free tier initialized successfully with local models');
+          
+          // Test the analyzer immediately
+          const testResult = await currentAnalyzer.analyzeText('test crypto', ['crypto']);
+          console.log('[Twitter Filter] Test analyzer result:', testResult);
         } catch (error) {
           console.warn('[Twitter Filter] Local model initialization failed, using text-only filtering:', error);
           // Keep the analyzer but it will work in text-only mode
@@ -158,7 +170,7 @@
       }
       
       filteringEnabled = result.filteringEnabled !== false;
-      debugMode = result.debugMode || false;
+      debugMode = result.debugMode || true; // Force debug mode for troubleshooting
       confidenceThreshold = result.confidenceThreshold || 0.9;
       ocrEnabled = result.ocrEnabled !== false;
       speechToTextEnabled = result.speechToTextEnabled !== false;
@@ -172,8 +184,15 @@
         });
       }
       
+      // Force free tier initialization if no premium settings
+      const forcedSettings = {
+        ...result,
+        premiumTier: result.premiumTier || false,
+        openaiApiKey: result.openaiApiKey || ''
+      };
+      
       // Initialize appropriate analyzer tier
-      await initializeAnalyzer(result);
+      await initializeAnalyzer(forcedSettings);
       
       if (debugMode) {
         const analyzerInfo = currentAnalyzer?.getAnalyzerInfo() || { type: 'none', tier: 'text-only' };
