@@ -13,6 +13,11 @@
   let confidenceThreshold = 0.9;
   let ocrEnabled = true;
   let speechToTextEnabled = true;
+  
+  // Tier system variables
+  let currentAnalyzer = null;
+  let isPremiumTier = false;
+  let tierInitialized = false;
 
   // Performance tracking
   let performanceStats = {

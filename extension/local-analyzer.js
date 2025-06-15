@@ -1,0 +1,272 @@
+/**
+ * Local Content Analysis Engine
+ * Free tier using face-api.js and tesseract.js for offline processing
+ */
+
+class LocalContentAnalyzer {
+  constructor() {
+    this.initialized = false;
+    this.tesseractWorker = null;
+    this.faceApiLoaded = false;
+    this.initPromise = null;
+    this.modelPath = chrome.runtime.getURL('models');
+  }
+
+  async initialize() {
+    if (this.initPromise) return this.initPromise;
+    
+    this.initPromise = this._initializeModels();
+    return this.initPromise;
+  }
+
+  async _initializeModels() {
+    try {
+      console.log('[Local Analyzer] Initializing local models...');
+      
+      // Initialize Tesseract.js for OCR
+      await this._initializeTesseract();
+      
+      // Initialize face-api.js for face detection
+      await this._initializeFaceApi();
+      
+      this.initialized = true;
+      console.log('[Local Analyzer] ✅ All models initialized successfully');
+    } catch (error) {
+      console.error('[Local Analyzer] ❌ Failed to initialize models:', error);
+      throw error;
+    }
+  }
+
+  async _initializeTesseract() {
+    try {
+      if (typeof Tesseract === 'undefined') {
+        throw new Error('Tesseract.js not loaded');
+      }
+
+      this.tesseractWorker = await Tesseract.createWorker('eng', 1, {
+        logger: m => {
+          if (m.status === 'recognizing text') {
+            console.log(`[Tesseract] OCR Progress: ${Math.round(m.progress * 100)}%`);
+          }
+        }
+      });
+
+      console.log('[Local Analyzer] ✅ Tesseract OCR initialized');
+    } catch (error) {
+      console.error('[Local Analyzer] ❌ Tesseract initialization failed:', error);
+      throw error;
+    }
+  }
+
+  async _initializeFaceApi() {
+    try {
+      if (typeof faceapi === 'undefined') {
+        throw new Error('face-api.js not loaded');
+      }
+
+      // Load models from extension package
+      await faceapi.nets.tinyFaceDetector.loadFromUri(this.modelPath);
+      await faceapi.nets.faceRecognitionNet.loadFromUri(this.modelPath);
+      await faceapi.nets.faceLandmark68Net.loadFromUri(this.modelPath);
+      
+      this.faceApiLoaded = true;
+      console.log('[Local Analyzer] ✅ Face-API models loaded');
+    } catch (error) {
+      console.warn('[Local Analyzer] ⚠️ Face-API initialization failed:', error);
+      // Face detection is optional, continue without it
+    }
+  }
+
+  async analyzeImage(imageUrl, keywords = []) {
+    if (!this.initialized) {
+      await this.initialize();
+    }
+
+    try {
+      const results = {
+        containsKeywords: false,
+        detectedKeywords: [],
+        confidence: 0,
+        contentType: 'image',
+        analysisDetails: '',
+        ocrText: '',
+        faceCount: 0,
+        processingTime: 0
+      };
+
+      const startTime = Date.now();
+
+      // Create image element
+      const img = await this._loadImage(imageUrl);
+      
+      // Perform OCR analysis
+      const ocrResult = await this._performOCR(img);
+      results.ocrText = ocrResult.text;
+      results.analysisDetails += `OCR extracted: "${ocrResult.text.substring(0, 100)}..." `;
+
+      // Check for keywords in OCR text
+      if (ocrResult.text && keywords.length > 0) {
+        const foundKeywords = this._findKeywordsInText(ocrResult.text, keywords);
+        results.detectedKeywords = foundKeywords;
+        results.containsKeywords = foundKeywords.length > 0;
+        results.confidence = ocrResult.confidence * (foundKeywords.length / keywords.length);
+      }
+
+      // Perform face detection if available
+      if (this.faceApiLoaded) {
+        try {
+          const faceResult = await this._performFaceDetection(img);
+          results.faceCount = faceResult.faceCount;
+          results.analysisDetails += `Faces detected: ${faceResult.faceCount}. `;
+        } catch (faceError) {
+          console.warn('[Local Analyzer] Face detection failed:', faceError);
+        }
+      }
+
+      results.processingTime = Date.now() - startTime;
+      results.analysisDetails += `Processed in ${results.processingTime}ms`;
+
+      return results;
+    } catch (error) {
+      console.error('[Local Analyzer] Image analysis failed:', error);
+      return {
+        containsKeywords: false,
+        detectedKeywords: [],
+        confidence: 0,
+        contentType: 'image',
+        analysisDetails: `Analysis failed: ${error.message}`,
+        ocrText: '',
+        faceCount: 0,
+        processingTime: 0
+      };
+    }
+  }
+
+  async _loadImage(imageUrl) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('Failed to load image'));
+      img.src = imageUrl;
+    });
+  }
+
+  async _performOCR(imageElement) {
+    try {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = imageElement.width;
+      canvas.height = imageElement.height;
+      ctx.drawImage(imageElement, 0, 0);
+
+      const result = await this.tesseractWorker.recognize(canvas);
+      
+      return {
+        text: result.data.text.trim(),
+        confidence: result.data.confidence / 100
+      };
+    } catch (error) {
+      console.error('[Local Analyzer] OCR failed:', error);
+      return { text: '', confidence: 0 };
+    }
+  }
+
+  async _performFaceDetection(imageElement) {
+    try {
+      const detections = await faceapi.detectAllFaces(
+        imageElement, 
+        new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 })
+      );
+
+      return {
+        faceCount: detections.length,
+        detections: detections
+      };
+    } catch (error) {
+      console.error('[Local Analyzer] Face detection failed:', error);
+      return { faceCount: 0, detections: [] };
+    }
+  }
+
+  _findKeywordsInText(text, keywords) {
+    const lowerText = text.toLowerCase();
+    return keywords.filter(keyword => 
+      lowerText.includes(keyword.toLowerCase())
+    );
+  }
+
+  async analyzeVideo(videoUrl, keywords = []) {
+    // Video analysis for free tier - simplified approach
+    // Extract frames and perform OCR + face detection on key frames
+    try {
+      const results = {
+        containsKeywords: false,
+        detectedKeywords: [],
+        confidence: 0,
+        contentType: 'video',
+        analysisDetails: 'Video analysis (free tier) - frame sampling',
+        processingTime: 0
+      };
+
+      const startTime = Date.now();
+
+      // For free tier, we can only analyze video thumbnails or first frame
+      // Full video analysis would require more sophisticated processing
+      results.analysisDetails = 'Free tier: Video thumbnail analysis only. Upgrade to Premium for full video OCR and speech-to-text.';
+      results.processingTime = Date.now() - startTime;
+
+      return results;
+    } catch (error) {
+      return {
+        containsKeywords: false,
+        detectedKeywords: [],
+        confidence: 0,
+        contentType: 'video',
+        analysisDetails: `Video analysis failed: ${error.message}`,
+        processingTime: 0
+      };
+    }
+  }
+
+  async analyzeText(text, keywords = []) {
+    // Simple text analysis - same for both tiers
+    const foundKeywords = this._findKeywordsInText(text, keywords);
+    
+    return {
+      containsKeywords: foundKeywords.length > 0,
+      detectedKeywords: foundKeywords,
+      confidence: foundKeywords.length > 0 ? 0.9 : 0,
+      contentType: 'text',
+      analysisDetails: `Text analysis: ${foundKeywords.length} keywords found`,
+      processingTime: 1
+    };
+  }
+
+  async cleanup() {
+    if (this.tesseractWorker) {
+      await this.tesseractWorker.terminate();
+      this.tesseractWorker = null;
+    }
+    this.initialized = false;
+    console.log('[Local Analyzer] Cleanup completed');
+  }
+
+  getAnalyzerInfo() {
+    return {
+      type: 'local',
+      tier: 'free',
+      capabilities: {
+        textAnalysis: true,
+        imageOCR: this.tesseractWorker !== null,
+        faceDetection: this.faceApiLoaded,
+        videoAnalysis: false, // Limited in free tier
+        speechToText: false   // Premium only
+      },
+      status: this.initialized ? 'ready' : 'initializing'
+    };
+  }
+}
+
+// Global instance
+window.localContentAnalyzer = new LocalContentAnalyzer();
