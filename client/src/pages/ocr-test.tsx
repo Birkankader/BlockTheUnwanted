@@ -46,51 +46,74 @@ export default function OCRTest() {
     reader.readAsDataURL(file);
   };
 
-  const simulateTwitterOCR = async (imageUrl: string, testKeywords: string[]): Promise<OCRResult> => {
-    // Simulate the enhanced OCR analysis that would happen in the extension
-    log('🔍 Starting OCR analysis...');
+  const performRealOCR = async (imageUrl: string, testKeywords: string[]): Promise<OCRResult> => {
+    log('Starting real OCR analysis with Tesseract.js...');
     
-    // Create a temporary image element for analysis
-    const img = new Image();
-    
-    return new Promise((resolve) => {
-      img.onload = () => {
-        log('🖼️ Image loaded for analysis');
-        
-        // Simulate Twitter context text extraction
-        const extractedText = simulateTwitterContextExtraction(imageUrl);
-        log(`📝 Extracted text: "${extractedText}"`);
-        
-        // Check for keyword matches
-        const detectedKeywords: string[] = [];
-        let containsKeywords = false;
-        
-        testKeywords.forEach(keyword => {
-          if (extractedText.toLowerCase().includes(keyword.toLowerCase())) {
-            detectedKeywords.push(keyword);
-            containsKeywords = true;
+    try {
+      // Import Tesseract.js dynamically
+      const Tesseract = await import('tesseract.js');
+      
+      log('Initializing Tesseract worker...');
+      const worker = await Tesseract.createWorker({
+        logger: (m: any) => {
+          if (m.status === 'recognizing text' && m.progress) {
+            log(`OCR Progress: ${Math.round(m.progress * 100)}%`);
           }
-        });
-        
-        // Calculate confidence based on matches and text quality
-        let confidence = 0.1;
-        if (extractedText.length > 0) confidence = 0.6;
-        if (detectedKeywords.length > 0) confidence = 0.9;
-        if (extractedText.match(/^[A-Z][a-z]+\s+[A-Z][a-z]+$/)) confidence = 0.95;
-        
-        log(`✅ Analysis complete: ${detectedKeywords.length} keywords detected`);
-        
-        resolve({
-          text: extractedText,
-          confidence,
-          detectedKeywords,
-          containsKeywords,
-          contentType: 'image'
-        });
+        }
+      });
+      
+      log('Loading language data...');
+      await worker.loadLanguage('eng+tur');
+      await worker.initialize('eng+tur');
+      
+      log('Processing image for text extraction...');
+      
+      // Perform OCR on the image
+      const { data } = await worker.recognize(imageUrl);
+      const extractedText = data.text.trim();
+      
+      log(`Raw OCR text: "${extractedText}"`);
+      
+      // Clean up the worker
+      await worker.terminate();
+      
+      // Process the extracted text
+      const cleanedText = extractedText
+        .replace(/\n/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      
+      log(`Cleaned text: "${cleanedText}"`);
+      
+      // Check for keyword matches
+      const detectedKeywords: string[] = [];
+      let containsKeywords = false;
+      
+      testKeywords.forEach(keyword => {
+        if (cleanedText.toLowerCase().includes(keyword.toLowerCase())) {
+          detectedKeywords.push(keyword);
+          containsKeywords = true;
+        }
+      });
+      
+      // Calculate confidence based on OCR confidence and text quality
+      const confidence = Math.min(0.95, data.confidence / 100);
+      
+      log(`OCR complete: Found "${cleanedText}" with ${Math.round(confidence * 100)}% confidence`);
+      log(`Keyword matches: ${detectedKeywords.join(', ') || 'none'}`);
+      
+      return {
+        text: cleanedText,
+        confidence,
+        detectedKeywords,
+        containsKeywords,
+        contentType: 'image'
       };
       
-      img.src = imageUrl;
-    });
+    } catch (error) {
+      log(`OCR failed: ${error}`);
+      throw error;
+    }
   };
 
   const simulateTwitterContextExtraction = (imageUrl: string): string => {
@@ -139,7 +162,7 @@ export default function OCRTest() {
 
       log(`🔍 Testing with keywords: ${testKeywords.join(', ')}`);
       
-      const result = await simulateTwitterOCR(selectedImage, testKeywords);
+      const result = await performRealOCR(selectedImage, testKeywords);
       setResults(result);
       
       log(`📊 Results: ${result.detectedKeywords.length} keywords detected with ${Math.round(result.confidence * 100)}% confidence`);
