@@ -11,6 +11,7 @@ import { ContentAnalyzer } from '@/components/content-analyzer';
 import { BlockedContentLogs } from '@/components/blocked-content-logs';
 import { useContentFilter } from '@/hooks/use-content-filter';
 import { mockPosts } from '@/lib/mock-data';
+import OCRTest from './ocr-test';
 
 export default function Home() {
   const [showTemporaryContent, setShowTemporaryContent] = useState<string[]>([]);
@@ -74,7 +75,7 @@ export default function Home() {
 
       <div className="max-w-7xl mx-auto px-6 py-6">
         <Tabs defaultValue="demo" className="w-full">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="demo" className="flex items-center gap-2">
               <Filter className="w-4 h-4" />
               Live Demo
@@ -82,6 +83,10 @@ export default function Home() {
             <TabsTrigger value="analyzer" className="flex items-center gap-2">
               <Search className="w-4 h-4" />
               Content Analyzer
+            </TabsTrigger>
+            <TabsTrigger value="ocr-test" className="flex items-center gap-2">
+              <Eye className="w-4 h-4" />
+              OCR Test
             </TabsTrigger>
             <TabsTrigger value="logs" className="flex items-center gap-2">
               <Activity className="w-4 h-4" />
@@ -191,6 +196,11 @@ export default function Home() {
           {/* Content Analyzer Tab */}
           <TabsContent value="analyzer" className="space-y-6">
             <ContentAnalyzer />
+          </TabsContent>
+
+          {/* OCR Test Tab */}
+          <TabsContent value="ocr-test" className="space-y-6">
+            <OCRTest />
           </TabsContent>
 
           {/* Blocked Logs Tab */}
