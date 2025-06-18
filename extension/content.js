@@ -31,16 +31,21 @@
           console.log('[Twitter Filter] Analyzer classes loaded, initializing...');
           
           // Initialize the analyzers
-          window.localContentAnalyzer = new LocalContentAnalyzer();
-          window.premiumContentAnalyzer = new PremiumContentAnalyzer();
-          
-          console.log('[Twitter Filter] Analyzers instantiated successfully');
-          resolve(true);
+          try {
+            window.localContentAnalyzer = new window.LocalContentAnalyzer();
+            window.premiumContentAnalyzer = new window.PremiumContentAnalyzer();
+            console.log('[Twitter Filter] Analyzers instantiated successfully');
+            resolve(true);
+          } catch (error) {
+            console.error('[Twitter Filter] Failed to instantiate analyzers:', error);
+            resolve(false);
+          }
         } else if (attempts >= maxAttempts) {
           console.error('[Twitter Filter] Timeout waiting for analyzer classes');
+          console.error('[Twitter Filter] Final status - Local:', hasLocal, 'Premium:', hasPremium);
           resolve(false);
         } else {
-          setTimeout(check, 200); // Increased interval
+          setTimeout(check, 200);
         }
       }
       

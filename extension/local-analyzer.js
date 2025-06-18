@@ -3,7 +3,7 @@
  * Free tier using face-api.js and tesseract.js for offline processing
  */
 
-class LocalContentAnalyzer {
+window.LocalContentAnalyzer = class LocalContentAnalyzer {
   constructor() {
     this.initialized = false;
     this.tesseractWorker = null;
@@ -495,11 +495,8 @@ class LocalContentAnalyzer {
   }
 }
 
-// Global instance
-try {
-  console.log('[Local Analyzer] Creating global instance...');
-  window.localContentAnalyzer = new LocalContentAnalyzer();
-  console.log('[Local Analyzer] Global instance created successfully');
-} catch (error) {
-  console.error('[Local Analyzer] Failed to create global instance:', error);
-}
+// Ensure the class is available
+console.log('[Local Analyzer] LocalContentAnalyzer class loaded');
+console.log('[Local Analyzer] Available on window:', !!window.LocalContentAnalyzer);
+
+// Class is now available for manual instantiation

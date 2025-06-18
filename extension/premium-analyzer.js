@@ -3,7 +3,7 @@
  * Server-based OpenAI integration for advanced analysis
  */
 
-class PremiumContentAnalyzer {
+window.PremiumContentAnalyzer = class PremiumContentAnalyzer {
   constructor() {
     this.serverUrl = 'http://localhost:5000'; // Will be configurable
     this.apiKey = null;
@@ -209,11 +209,8 @@ class PremiumContentAnalyzer {
   }
 }
 
-// Global instance
-try {
-  console.log('[Premium Analyzer] Creating global instance...');
-  window.premiumContentAnalyzer = new PremiumContentAnalyzer();
-  console.log('[Premium Analyzer] Global instance created successfully');
-} catch (error) {
-  console.error('[Premium Analyzer] Failed to create global instance:', error);
-}
+// Ensure the class is available
+console.log('[Premium Analyzer] PremiumContentAnalyzer class loaded');
+console.log('[Premium Analyzer] Available on window:', !!window.PremiumContentAnalyzer);
+
+// Class is now available for manual instantiation
