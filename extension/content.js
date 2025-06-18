@@ -8,32 +8,39 @@
   function waitForAnalyzers() {
     return new Promise((resolve) => {
       let attempts = 0;
-      const maxAttempts = 50;
+      const maxAttempts = 100; // Increased timeout for OCR loading
       
       function check() {
         attempts++;
         console.log(`[Twitter Filter] Checking analyzers (attempt ${attempts}/${maxAttempts})`);
         
-        const hasLocal = !!window.localContentAnalyzer;
-        const hasPremium = !!window.premiumContentAnalyzer;
+        const hasLocal = !!window.LocalContentAnalyzer;
+        const hasPremium = !!window.PremiumContentAnalyzer;
         const hasTesseract = typeof Tesseract !== 'undefined';
         const hasFaceApi = typeof faceapi !== 'undefined';
         
         console.log('[Twitter Filter] Library status:', {
-          localAnalyzer: hasLocal,
-          premiumAnalyzer: hasPremium,
-          tesseract: hasTesseract,
+          LocalContentAnalyzer: hasLocal,
+          PremiumContentAnalyzer: hasPremium,
+          Tesseract: hasTesseract,
           faceapi: hasFaceApi
         });
         
+        // Only require the analyzer classes to be loaded
         if (hasLocal && hasPremium) {
-          console.log('[Twitter Filter] All analyzers loaded successfully');
+          console.log('[Twitter Filter] Analyzer classes loaded, initializing...');
+          
+          // Initialize the analyzers
+          window.localContentAnalyzer = new LocalContentAnalyzer();
+          window.premiumContentAnalyzer = new PremiumContentAnalyzer();
+          
+          console.log('[Twitter Filter] Analyzers instantiated successfully');
           resolve(true);
         } else if (attempts >= maxAttempts) {
-          console.error('[Twitter Filter] Timeout waiting for analyzers');
+          console.error('[Twitter Filter] Timeout waiting for analyzer classes');
           resolve(false);
         } else {
-          setTimeout(check, 100);
+          setTimeout(check, 200); // Increased interval
         }
       }
       
@@ -131,9 +138,17 @@
           await currentAnalyzer.initialize();
           console.log('[Twitter Filter] Free tier initialized successfully with local models');
           
-          // Test the analyzer immediately
-          const testResult = await currentAnalyzer.analyzeText('test crypto', ['crypto']);
-          console.log('[Twitter Filter] Test analyzer result:', testResult);
+          // Test the analyzer
+          console.log('[Twitter Filter] Testing analyzer with sample text...');
+          const testResult = await currentAnalyzer.analyzeText('test Nicat Qasimli content', ['Nicat Qasimli']);
+          console.log('[Twitter Filter] Analyzer test result:', testResult);
+          
+          // Test OCR capability specifically
+          if (typeof Tesseract !== 'undefined') {
+            console.log('[Twitter Filter] Tesseract is loaded - OCR capabilities available');
+          } else {
+            console.log('[Twitter Filter] Tesseract not loaded - using context analysis only');
+          }
         } catch (error) {
           console.warn('[Twitter Filter] Local model initialization failed, using text-only filtering:', error);
           // Keep the analyzer but it will work in text-only mode

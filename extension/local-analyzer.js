@@ -63,20 +63,39 @@ class LocalContentAnalyzer {
   async _initializeTesseract() {
     try {
       if (typeof Tesseract === 'undefined') {
-        console.warn('[Local Analyzer] Tesseract.js not available - using basic OCR simulation');
-        return;
+        console.warn('[Local Analyzer] Tesseract.js not available - checking script loading');
+        throw new Error('Tesseract not loaded');
       }
 
-      console.log('[Local Analyzer] Tesseract.js is available - OCR ready');
+      console.log('[Local Analyzer] Tesseract.js detected, testing OCR functionality...');
       
-      // Skip worker creation - we'll use Tesseract.recognize directly in _performOCR
-      // This avoids worker issues in extension context while still enabling OCR
-      this.tesseractWorker = null; // Not using worker pattern
+      // Test OCR with a simple image to verify it works
+      const testCanvas = document.createElement('canvas');
+      testCanvas.width = 100;
+      testCanvas.height = 50;
+      const ctx = testCanvas.getContext('2d');
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, 100, 50);
+      ctx.fillStyle = 'black';
+      ctx.font = '20px Arial';
+      ctx.fillText('TEST', 10, 30);
       
-      console.log('[Local Analyzer] Using direct Tesseract.recognize for OCR processing');
+      console.log('[Local Analyzer] Testing OCR functionality...');
+      try {
+        const testResult = await Tesseract.recognize(testCanvas, 'eng', {
+          logger: () => {} // Disable logging for test
+        });
+        console.log('[Local Analyzer] OCR test successful:', testResult.data.text.trim());
+        this.tesseractReady = true;
+      } catch (testError) {
+        console.warn('[Local Analyzer] OCR test failed, will use fallback:', testError);
+        this.tesseractReady = false;
+      }
+      
     } catch (error) {
-      console.warn('[Local Analyzer] Tesseract initialization failed, continuing without OCR:', error);
-      this.tesseractWorker = null;
+      console.warn('[Local Analyzer] Tesseract test failed:', error);
+      this.tesseractReady = false;
+      throw error;
     }
   }
 
@@ -191,8 +210,8 @@ class LocalContentAnalyzer {
 
   async _performOCR(imageElement) {
     try {
-      if (typeof Tesseract !== 'undefined') {
-        console.log('[Local Analyzer] Running Tesseract OCR...');
+      if (this.tesseractReady && typeof Tesseract !== 'undefined') {
+        console.log('[Local Analyzer] Running Tesseract OCR with Turkish support...');
         
         // Use direct Tesseract.recognize to avoid worker issues
         const { data } = await Tesseract.recognize(imageElement, 'eng+tur', {
@@ -211,11 +230,11 @@ class LocalContentAnalyzer {
           confidence: Math.min(0.95, (data.confidence || 50) / 100)
         };
       } else {
-        console.log('[Local Analyzer] Tesseract not available, using enhanced fallback');
+        console.log('[Local Analyzer] Tesseract not ready, using enhanced Twitter context analysis');
         return this._performBasicImageAnalysis(imageElement);
       }
     } catch (error) {
-      console.warn('[Local Analyzer] OCR failed, falling back to enhanced analysis:', error);
+      console.warn('[Local Analyzer] OCR failed, falling back to Twitter context analysis:', error);
       return this._performBasicImageAnalysis(imageElement);
     }
   }
