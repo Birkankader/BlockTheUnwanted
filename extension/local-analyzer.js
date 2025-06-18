@@ -67,28 +67,13 @@ class LocalContentAnalyzer {
         return;
       }
 
-      console.log('[Local Analyzer] Attempting Tesseract worker creation...');
+      console.log('[Local Analyzer] Tesseract.js is available - OCR ready');
       
-      // Try to initialize Tesseract worker with proper configuration for extension context
-      try {
-        // Use a more compatible Tesseract configuration
-        this.tesseractWorker = await Tesseract.createWorker({
-          langPath: 'https://tessdata.projectnaptha.com/4.0.0',
-          logger: m => {
-            if (m.status === 'recognizing text' && m.progress) {
-              console.log(`[Tesseract] OCR Progress: ${Math.round(m.progress * 100)}%`);
-            }
-          }
-        });
-        
-        await this.tesseractWorker.loadLanguage('eng');
-        await this.tesseractWorker.initialize('eng');
-        
-        console.log('[Local Analyzer] Tesseract OCR initialized successfully');
-      } catch (tesseractError) {
-        console.warn('[Local Analyzer] Tesseract initialization failed, using enhanced fallback OCR:', tesseractError);
-        this.tesseractWorker = null;
-      }
+      // Skip worker creation - we'll use Tesseract.recognize directly in _performOCR
+      // This avoids worker issues in extension context while still enabling OCR
+      this.tesseractWorker = null; // Not using worker pattern
+      
+      console.log('[Local Analyzer] Using direct Tesseract.recognize for OCR processing');
     } catch (error) {
       console.warn('[Local Analyzer] Tesseract initialization failed, continuing without OCR:', error);
       this.tesseractWorker = null;
@@ -206,27 +191,31 @@ class LocalContentAnalyzer {
 
   async _performOCR(imageElement) {
     try {
-      if (this.tesseractWorker) {
-        // Use Tesseract if available
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        canvas.width = imageElement.width;
-        canvas.height = imageElement.height;
-        ctx.drawImage(imageElement, 0, 0);
-
-        const result = await this.tesseractWorker.recognize(canvas);
+      if (typeof Tesseract !== 'undefined') {
+        console.log('[Local Analyzer] Running Tesseract OCR...');
+        
+        // Use direct Tesseract.recognize to avoid worker issues
+        const { data } = await Tesseract.recognize(imageElement, 'eng+tur', {
+          logger: m => {
+            if (m.status === 'recognizing text' && m.progress && m.progress > 0) {
+              console.log(`[Tesseract] OCR Progress: ${Math.round(m.progress * 100)}%`);
+            }
+          }
+        });
+        
+        const extractedText = data.text.trim();
+        console.log('[Local Analyzer] OCR extracted text:', extractedText);
         
         return {
-          text: result.data.text.trim(),
-          confidence: result.data.confidence / 100
+          text: extractedText,
+          confidence: Math.min(0.95, (data.confidence || 50) / 100)
         };
       } else {
-        // Fallback: basic image analysis without OCR
-        console.log('[Local Analyzer] Using fallback OCR (basic image analysis)');
+        console.log('[Local Analyzer] Tesseract not available, using enhanced fallback');
         return this._performBasicImageAnalysis(imageElement);
       }
     } catch (error) {
-      console.error('[Local Analyzer] OCR failed:', error);
+      console.warn('[Local Analyzer] OCR failed, falling back to enhanced analysis:', error);
       return this._performBasicImageAnalysis(imageElement);
     }
   }
