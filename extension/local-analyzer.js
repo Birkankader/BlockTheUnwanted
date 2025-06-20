@@ -117,7 +117,7 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
       const startTime = Date.now();
 
       // If no advanced analysis available, return basic result
-      if (!this.tesseractWorker && !this.faceApiLoaded) {
+      if (!this.tesseractReady && !this.faceApiLoaded) {
         results.analysisDetails = 'Text-only mode: Image analysis not available';
         results.processingTime = Date.now() - startTime;
         return results;
@@ -468,10 +468,7 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
   }
 
   async cleanup() {
-    if (this.tesseractWorker) {
-      await this.tesseractWorker.terminate();
-      this.tesseractWorker = null;
-    }
+    // Tesseract cleanup handled automatically in current implementation
     this.initialized = false;
     console.log('[Local Analyzer] Cleanup completed');
   }
@@ -482,7 +479,7 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
       tier: 'free',
       capabilities: {
         textAnalysis: true,
-        imageOCR: this.tesseractWorker !== null,
+        imageOCR: this.tesseractReady,
         faceDetection: this.faceApiLoaded,
         videoAnalysis: false, // Limited in free tier
         speechToText: false   // Premium only
