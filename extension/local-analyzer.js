@@ -78,8 +78,13 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
         ctx.font = '16px Arial';
         ctx.fillText('TEST', 10, 30);
         
+        // Try to configure Tesseract for extension context
         const result = await Tesseract.recognize(testCanvas, 'eng+tur', {
-          logger: () => {} // Disable verbose logging
+          logger: () => {}, // Disable verbose logging
+          workerBlobURL: false, // Prevent blob URL creation
+          workerPath: 'https://unpkg.com/tesseract.js@v4.1.1/dist/worker.min.js',
+          langPath: 'https://tessdata.projectnaptha.com/4.0.0',
+          corePath: 'https://unpkg.com/tesseract.js-core@v4.0.3/tesseract-core.wasm.js'
         });
         
         if (result && result.data && result.data.text) {
@@ -217,7 +222,7 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
 
       console.log('[Local Analyzer] Starting OCR with Tesseract...');
       
-      // Direct Tesseract.recognize call matching client-side approach
+      // Direct Tesseract.recognize call with CSP-safe configuration
       const result = await Tesseract.recognize(imageElement, 'eng+tur', {
         logger: (m) => {
           if (m.status === 'recognizing text' && m.progress) {
@@ -226,7 +231,9 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
               console.log(`[Local Analyzer] OCR Progress: ${progress}%`);
             }
           }
-        }
+        },
+        workerPath: false, // Disable worker to avoid CSP issues in extension
+        corePath: false    // Use bundled core instead of CDN
       });
 
       if (!result || !result.data) {
