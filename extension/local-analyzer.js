@@ -6,8 +6,8 @@
 window.LocalContentAnalyzer = class LocalContentAnalyzer {
   constructor() {
     this.initialized = false;
-    this.tesseractWorker = null;
     this.faceApiLoaded = false;
+    this.tesseractReady = false;
     this.initPromise = null;
     this.modelPath = chrome.runtime.getURL('models');
   }
@@ -62,40 +62,40 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
 
   async _initializeTesseract() {
     try {
-      if (typeof Tesseract === 'undefined') {
-        console.warn('[Local Analyzer] Tesseract.js not available - checking script loading');
-        throw new Error('Tesseract not loaded');
-      }
-
-      console.log('[Local Analyzer] Tesseract.js detected, testing OCR functionality...');
+      console.log('[Local Analyzer] Checking Tesseract availability...');
       
-      // Test OCR with a simple image to verify it works
-      const testCanvas = document.createElement('canvas');
-      testCanvas.width = 100;
-      testCanvas.height = 50;
-      const ctx = testCanvas.getContext('2d');
-      ctx.fillStyle = 'white';
-      ctx.fillRect(0, 0, 100, 50);
-      ctx.fillStyle = 'black';
-      ctx.font = '20px Arial';
-      ctx.fillText('TEST', 10, 30);
-      
-      console.log('[Local Analyzer] Testing OCR functionality...');
-      try {
-        const testResult = await Tesseract.recognize(testCanvas, 'eng', {
-          logger: () => {} // Disable logging for test
+      if (typeof Tesseract !== 'undefined') {
+        console.log('[Local Analyzer] Tesseract is available, testing functionality...');
+        
+        // Simple test to verify Tesseract works - exactly like client-side
+        const testCanvas = document.createElement('canvas');
+        testCanvas.width = 100;
+        testCanvas.height = 50;
+        const ctx = testCanvas.getContext('2d');
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, 100, 50);
+        ctx.fillStyle = 'black';
+        ctx.font = '16px Arial';
+        ctx.fillText('TEST', 10, 30);
+        
+        const result = await Tesseract.recognize(testCanvas, 'eng+tur', {
+          logger: () => {} // Disable verbose logging
         });
-        console.log('[Local Analyzer] OCR test successful:', testResult.data.text.trim());
-        this.tesseractReady = true;
-      } catch (testError) {
-        console.warn('[Local Analyzer] OCR test failed, will use fallback:', testError);
+        
+        if (result && result.data && result.data.text) {
+          console.log('[Local Analyzer] Tesseract test successful:', result.data.text.trim());
+          this.tesseractReady = true;
+        } else {
+          console.warn('[Local Analyzer] Tesseract test returned invalid result');
+          this.tesseractReady = false;
+        }
+      } else {
+        console.warn('[Local Analyzer] Tesseract library not available');
         this.tesseractReady = false;
       }
-      
     } catch (error) {
-      console.warn('[Local Analyzer] Tesseract test failed:', error);
+      console.warn('[Local Analyzer] Tesseract initialization failed:', error);
       this.tesseractReady = false;
-      throw error;
     }
   }
 
@@ -148,7 +148,7 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
       const img = await this._loadImage(imageUrl);
       
       // Perform OCR analysis if available
-      if (this.tesseractWorker) {
+      if (this.tesseractReady) {
         try {
           const ocrResult = await this._performOCR(img);
           results.ocrText = ocrResult.text;
@@ -159,7 +159,7 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
             const foundKeywords = this._findKeywordsInText(ocrResult.text, keywords);
             results.detectedKeywords = foundKeywords;
             results.containsKeywords = foundKeywords.length > 0;
-            results.confidence = ocrResult.confidence * (foundKeywords.length / keywords.length);
+            results.confidence = Math.max(results.confidence, ocrResult.confidence);
           }
         } catch (error) {
           console.warn('[Local Analyzer] OCR analysis failed:', error);
@@ -210,31 +210,43 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
 
   async _performOCR(imageElement) {
     try {
-      if (this.tesseractReady && typeof Tesseract !== 'undefined') {
-        console.log('[Local Analyzer] Running Tesseract OCR with Turkish support...');
-        
-        // Use direct Tesseract.recognize to avoid worker issues
-        const { data } = await Tesseract.recognize(imageElement, 'eng+tur', {
-          logger: m => {
-            if (m.status === 'recognizing text' && m.progress && m.progress > 0) {
-              console.log(`[Tesseract] OCR Progress: ${Math.round(m.progress * 100)}%`);
-            }
-          }
-        });
-        
-        const extractedText = data.text.trim();
-        console.log('[Local Analyzer] OCR extracted text:', extractedText);
-        
-        return {
-          text: extractedText,
-          confidence: Math.min(0.95, (data.confidence || 50) / 100)
-        };
-      } else {
-        console.log('[Local Analyzer] Tesseract not ready, using enhanced Twitter context analysis');
+      if (!this.tesseractReady || typeof Tesseract === 'undefined') {
+        console.log('[Local Analyzer] Tesseract not ready, using fallback analysis');
         return this._performBasicImageAnalysis(imageElement);
       }
+
+      console.log('[Local Analyzer] Starting OCR with Tesseract...');
+      
+      // Direct Tesseract.recognize call matching client-side approach
+      const result = await Tesseract.recognize(imageElement, 'eng+tur', {
+        logger: (m) => {
+          if (m.status === 'recognizing text' && m.progress) {
+            const progress = Math.round(m.progress * 100);
+            if (progress % 10 === 0) { // Log every 10%
+              console.log(`[Local Analyzer] OCR Progress: ${progress}%`);
+            }
+          }
+        }
+      });
+
+      if (!result || !result.data) {
+        throw new Error('Invalid OCR result structure');
+      }
+
+      const extractedText = result.data.text.trim();
+      const confidence = Math.min(0.95, Math.max(0.1, (result.data.confidence || 50) / 100));
+      
+      console.log('[Local Analyzer] OCR completed successfully');
+      console.log('[Local Analyzer] Extracted text:', extractedText.substring(0, 100) + (extractedText.length > 100 ? '...' : ''));
+      console.log('[Local Analyzer] Confidence:', confidence);
+      
+      return {
+        text: extractedText,
+        confidence: confidence
+      };
+      
     } catch (error) {
-      console.warn('[Local Analyzer] OCR failed, falling back to Twitter context analysis:', error);
+      console.warn('[Local Analyzer] OCR failed, using fallback:', error.message);
       return this._performBasicImageAnalysis(imageElement);
     }
   }
@@ -248,6 +260,12 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
       const srcText = imageElement.src || '';
       
       let extractedText = [altText, titleText].filter(t => t.length > 0).join(' ');
+      
+      // Look for Twitter context text (enhanced fallback)
+      const twitterContext = this._extractTwitterContextText(imageElement);
+      if (twitterContext) {
+        extractedText += ' ' + twitterContext;
+      }
       let confidence = extractedText.length > 0 ? 0.6 : 0.1;
       
       // Try canvas-based analysis for better text detection
