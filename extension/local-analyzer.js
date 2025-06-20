@@ -65,35 +65,9 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
       console.log('[Local Analyzer] Checking Tesseract availability...');
       
       if (typeof Tesseract !== 'undefined') {
-        console.log('[Local Analyzer] Tesseract is available, testing functionality...');
-        
-        // Simple test to verify Tesseract works - exactly like client-side
-        const testCanvas = document.createElement('canvas');
-        testCanvas.width = 100;
-        testCanvas.height = 50;
-        const ctx = testCanvas.getContext('2d');
-        ctx.fillStyle = 'white';
-        ctx.fillRect(0, 0, 100, 50);
-        ctx.fillStyle = 'black';
-        ctx.font = '16px Arial';
-        ctx.fillText('TEST', 10, 30);
-        
-        // Try to configure Tesseract for extension context
-        const result = await Tesseract.recognize(testCanvas, 'eng+tur', {
-          logger: () => {}, // Disable verbose logging
-          workerBlobURL: false, // Prevent blob URL creation
-          workerPath: 'https://unpkg.com/tesseract.js@v4.1.1/dist/worker.min.js',
-          langPath: 'https://tessdata.projectnaptha.com/4.0.0',
-          corePath: 'https://unpkg.com/tesseract.js-core@v4.0.3/tesseract-core.wasm.js'
-        });
-        
-        if (result && result.data && result.data.text) {
-          console.log('[Local Analyzer] Tesseract test successful:', result.data.text.trim());
-          this.tesseractReady = true;
-        } else {
-          console.warn('[Local Analyzer] Tesseract test returned invalid result');
-          this.tesseractReady = false;
-        }
+        console.log('[Local Analyzer] Tesseract detected, skipping test to avoid CSP issues');
+        console.log('[Local Analyzer] OCR will be tested during actual usage');
+        this.tesseractReady = true;
       } else {
         console.warn('[Local Analyzer] Tesseract library not available');
         this.tesseractReady = false;
@@ -222,18 +196,16 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
 
       console.log('[Local Analyzer] Starting OCR with Tesseract...');
       
-      // Direct Tesseract.recognize call with CSP-safe configuration
+      // Use simple Tesseract.recognize without complex worker configuration
       const result = await Tesseract.recognize(imageElement, 'eng+tur', {
         logger: (m) => {
           if (m.status === 'recognizing text' && m.progress) {
             const progress = Math.round(m.progress * 100);
-            if (progress % 10 === 0) { // Log every 10%
+            if (progress % 20 === 0) { // Log every 20% to reduce noise
               console.log(`[Local Analyzer] OCR Progress: ${progress}%`);
             }
           }
-        },
-        workerPath: false, // Disable worker to avoid CSP issues in extension
-        corePath: false    // Use bundled core instead of CDN
+        }
       });
 
       if (!result || !result.data) {

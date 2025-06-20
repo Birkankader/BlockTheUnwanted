@@ -58,7 +58,8 @@
         "popup.html", 
         "popup.css",
         "models/*",
-        "lib/*"
+        "lib/*",
+        "lib/tesseract.min.js"
       ],
       "matches": ["https://twitter.com/*", "https://x.com/*"]
     }
