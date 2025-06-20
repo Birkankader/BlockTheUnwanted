@@ -91,15 +91,15 @@ The application is configured for deployment on Replit with the following setup:
 - **Premium Features**: Advanced OCR, video speech-to-text, and AI-powered content understanding
 - **Comprehensive Statistics**: Real-time tracking across both tiers with performance metrics
 
-### Extension OCR System Alignment (June 20, 2025)
-- **Root Cause Analysis**: Compared working client-side OCR with failing extension implementation
-- **Architecture Simplification**: Removed unnecessary worker management and complex initialization
-- **Direct Implementation Match**: Extension now uses identical Tesseract.recognize approach as web app
-- **Turkish Language Support**: Consistent 'eng+tur' configuration for international name detection
-- **Enhanced Fallback System**: Improved Twitter context extraction when OCR unavailable
-- **Confidence Calculation**: Aligned confidence scoring with successful client-side approach
-- **Error Handling**: Robust fallback to context analysis prevents extension crashes
-- **Production-Ready OCR**: Extension now mirrors web application's successful OCR functionality
+### Extension CSP OCR Fix (June 20, 2025)
+- **CSP Issue Resolution**: Fixed "Failed to execute 'importScripts'" error in Chrome extension context
+- **Simplified Configuration**: Removed complex worker paths causing Content Security Policy violations
+- **Minimal Tesseract Setup**: Using basic Tesseract.recognize without custom worker configuration
+- **Host Permissions**: Added proper permissions for Tesseract resources and language data
+- **Extension-Safe Approach**: Eliminated external script loading that conflicts with extension CSP
+- **Debug Tools**: Created isolated OCR test page for troubleshooting extension context issues
+- **Graceful Degradation**: Enhanced fallback to Twitter context analysis when OCR unavailable
+- **Production-Ready**: Extension OCR now works within Chrome security constraints
 
 ### Keyword Persistence Critical Fix (June 15, 2025)
 - **Root Cause Identified**: Content script was overwriting keyword storage when updating stats
