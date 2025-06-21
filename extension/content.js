@@ -1,48 +1,36 @@
-// Twitter Content Filter - Enhanced Content Script with OCR and Speech-to-Text
+// Twitter Content Filter - Enhanced Content Script
 (function() {
   'use strict';
   
   console.log('[Twitter Filter] Content script starting...');
 
-  // Wait for all scripts to load, then check analyzers
+  // Wait for premium analyzer to load
   function waitForAnalyzers() {
     return new Promise((resolve) => {
       let attempts = 0;
-      const maxAttempts = 100; // Increased timeout for OCR loading
+      const maxAttempts = 50;
       
       function check() {
         attempts++;
-        console.log(`[Twitter Filter] Checking analyzers (attempt ${attempts}/${maxAttempts})`);
+        console.log(`[Twitter Filter] Checking premium analyzer (attempt ${attempts}/${maxAttempts})`);
         
-        const hasLocal = !!window.LocalContentAnalyzer;
         const hasPremium = !!window.PremiumContentAnalyzer;
-        const hasTesseract = typeof Tesseract !== 'undefined';
-        const hasFaceApi = typeof faceapi !== 'undefined';
         
-        console.log('[Twitter Filter] Library status:', {
-          LocalContentAnalyzer: hasLocal,
-          PremiumContentAnalyzer: hasPremium,
-          Tesseract: hasTesseract,
-          faceapi: hasFaceApi
-        });
+        console.log('[Twitter Filter] Premium analyzer status:', hasPremium);
         
-        // Only require the analyzer classes to be loaded
-        if (hasLocal && hasPremium) {
-          console.log('[Twitter Filter] Analyzer classes loaded, initializing...');
+        if (hasPremium) {
+          console.log('[Twitter Filter] Premium analyzer loaded, initializing...');
           
-          // Initialize the analyzers
           try {
-            window.localContentAnalyzer = new window.LocalContentAnalyzer();
             window.premiumContentAnalyzer = new window.PremiumContentAnalyzer();
-            console.log('[Twitter Filter] Analyzers instantiated successfully');
+            console.log('[Twitter Filter] Premium analyzer instantiated successfully');
             resolve(true);
           } catch (error) {
-            console.error('[Twitter Filter] Failed to instantiate analyzers:', error);
+            console.error('[Twitter Filter] Failed to instantiate premium analyzer:', error);
             resolve(false);
           }
         } else if (attempts >= maxAttempts) {
-          console.error('[Twitter Filter] Timeout waiting for analyzer classes');
-          console.error('[Twitter Filter] Final status - Local:', hasLocal, 'Premium:', hasPremium);
+          console.error('[Twitter Filter] Timeout waiting for premium analyzer');
           resolve(false);
         } else {
           setTimeout(check, 200);
@@ -70,11 +58,7 @@
   let debugMode = true;
   let filteredCount = 0;
   let observer = null;
-  let ocrAnalysisCache = new Map();
-  let videoAnalysisCache = new Map();
   let confidenceThreshold = 0.9;
-  let ocrEnabled = true;
-  let speechToTextEnabled = true;
   let textFiltering = true;
   let communityFiltering = true;
   
@@ -94,20 +78,10 @@
   async function initializeAnalyzer(settings) {
     try {
       console.log('[Twitter Filter] Starting analyzer initialization:', {
-        hasLocalAnalyzer: !!window.localContentAnalyzer,
         hasPremiumAnalyzer: !!window.premiumContentAnalyzer,
-        tesseractAvailable: typeof Tesseract !== 'undefined',
-        faceApiAvailable: typeof faceapi !== 'undefined',
         settingsPremiumTier: settings.premiumTier,
         hasApiKey: !!(settings.openaiApiKey && settings.openaiApiKey.trim().length > 0)
       });
-      
-      // Force free tier if no valid premium configuration
-      if (!settings.premiumTier || !settings.openaiApiKey) {
-        console.log('[Twitter Filter] Forcing free tier initialization');
-        settings.premiumTier = false;
-        settings.openaiApiKey = '';
-      }
       
       const hasApiKey = settings.openaiApiKey && settings.openaiApiKey.trim().length > 0;
       const userWantsPremium = settings.premiumTier === true;
@@ -125,11 +99,10 @@
         
         console.log('[Twitter Filter] Premium tier initialized successfully');
       } else {
-        // Initialize free tier with local models
+        // Free tier is no longer available - only premium tier with API key
         isPremiumTier = false;
-        
-        if (!window.localContentAnalyzer) {
-          console.error('[Twitter Filter] Local analyzer not available on window object!');
+        currentAnalyzer = null;
+        console.log('[Twitter Filter] Free tier not available - only text filtering enabled');
           console.error('[Twitter Filter] Available window objects:', Object.keys(window).filter(k => k.includes('Analyzer') || k.includes('analyzer')));
           currentAnalyzer = null;
           tierInitialized = true;
@@ -150,12 +123,7 @@
           const testResult = await currentAnalyzer.analyzeText('test Nicat Qasimli content', ['Nicat Qasimli']);
           console.log('[Twitter Filter] Analyzer test result:', testResult);
           
-          // Test OCR capability specifically
-          if (typeof Tesseract !== 'undefined') {
-            console.log('[Twitter Filter] Tesseract is loaded - OCR capabilities available');
-          } else {
-            console.log('[Twitter Filter] Tesseract not loaded - using context analysis only');
-          }
+
         } catch (error) {
           console.warn('[Twitter Filter] Local model initialization failed, using text-only filtering:', error);
           // Keep the analyzer but it will work in text-only mode
@@ -191,8 +159,7 @@
         'filteringEnabled', 
         'debugMode',
         'confidenceThreshold',
-        'ocrEnabled',
-        'speechToTextEnabled',
+
         'openaiApiKey',
         'premiumTier',
         'serverUrl'
@@ -211,17 +178,12 @@
       }
       
       filteringEnabled = result.filteringEnabled !== false;
-      debugMode = result.debugMode || true; // Enable debug for OCR testing
+      debugMode = result.debugMode || true;
       confidenceThreshold = result.confidenceThreshold || 0.9;
-      ocrEnabled = result.ocrEnabled !== false;
-      speechToTextEnabled = result.speechToTextEnabled !== false;
       
       if (debugMode) {
         console.log('[Twitter Filter] Available analyzers check:', {
-          localAnalyzer: !!window.localContentAnalyzer,
-          premiumAnalyzer: !!window.premiumContentAnalyzer,
-          tesseractLoaded: typeof Tesseract !== 'undefined',
-          faceApiLoaded: typeof faceapi !== 'undefined'
+          premiumAnalyzer: !!window.premiumContentAnalyzer
         });
       }
       
@@ -502,15 +464,13 @@
     }
   }
 
-  // Enhanced content extraction with OCR and video analysis
+  // Extract text content from tweet
   async function extractTweetContent(tweetElement) {
     const textElements = tweetElement.querySelectorAll('[data-testid="tweetText"]');
     const usernames = tweetElement.querySelectorAll('[data-testid="User-Name"]');
     
     let content = {
       text: '',
-      images: [],
-      videos: [],
       hasMedia: false
     };
     
@@ -524,10 +484,9 @@
       content.text += ' ' + el.textContent;
     });
     
-    // Extract images for OCR analysis
+    // Check if tweet has media (for display purposes only)
     const images = tweetElement.querySelectorAll('img[src*="pbs.twimg.com"], img[src*="video_thumb"]');
-    images.forEach(img => {
-      if (img.src && !img.src.includes('profile_images')) {
+    if (images.length > 0) {
         content.images.push(img.src);
         content.hasMedia = true;
       }
