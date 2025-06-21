@@ -102,8 +102,19 @@
           
           <div class="filter-option">
             <div class="option-info">
+              <div class="option-title">Community Blocking</div>
+              <div class="option-desc">Block specific communities</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="community-filtering" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+          
+          <div class="filter-option">
+            <div class="option-info">
               <div class="option-title">Image OCR</div>
-              <div class="option-desc">Extract text from images</div>
+              <div class="option-desc" id="ocr-desc">Extract text from images locally</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="ocr-filtering">
@@ -111,24 +122,13 @@
             </label>
           </div>
           
-          <div class="filter-option">
+          <div class="filter-option" id="video-filter-option">
             <div class="option-info">
-              <div class="option-title">Video Analysis</div>
-              <div class="option-desc">Speech-to-text processing</div>
+              <div class="option-title" id="video-title">Video Analysis</div>
+              <div class="option-desc" id="video-desc">Speech-to-text processing</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="video-filtering">
-              <span class="slider"></span>
-            </label>
-          </div>
-          
-          <div class="filter-option">
-            <div class="option-info">
-              <div class="option-title">Community Blocking</div>
-              <div class="option-desc">Block specific communities</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="community-filtering" checked>
               <span class="slider"></span>
             </label>
           </div>
@@ -164,13 +164,18 @@
       </div>
 
       <div class="section">
-        <h2>Sensitivity</h2>
+        <h2>Detection Sensitivity</h2>
         <div class="sensitivity-control">
+          <div class="sensitivity-description">
+            <p>Controls how strict the filtering is when detecting keywords in images and videos.</p>
+            <p><strong>Lower values</strong> = More sensitive (may catch more content but with false positives)</p>
+            <p><strong>Higher values</strong> = More precise (only catches clear matches)</p>
+          </div>
           <input type="range" id="confidence-slider" min="50" max="95" value="80" class="slider-range">
           <div class="sensitivity-labels">
-            <span>Lenient</span>
+            <span>More Sensitive</span>
             <span id="confidence-value">80%</span>
-            <span>Strict</span>
+            <span>More Precise</span>
           </div>
         </div>
       </div>

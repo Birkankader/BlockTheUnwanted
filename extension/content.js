@@ -64,7 +64,7 @@
     }
   });
 
-  let filterKeywords = [];
+  let filterKeywords = []; // Start with empty keywords list
   let blockedCommunities = [];
   let filteringEnabled = true;
   let debugMode = true;

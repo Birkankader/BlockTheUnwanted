@@ -36,7 +36,7 @@ document.addEventListener('DOMContentLoaded', function() {
       ]);
       
       settings = {
-        filterKeywords: result.filterKeywords || [],
+        filterKeywords: result.filterKeywords || [], // Start with empty keywords list
         blockedCommunities: result.blockedCommunities || [],
         filteringEnabled: result.filteringEnabled !== false,
         textFiltering: result.textFiltering !== false,
@@ -334,6 +334,9 @@ document.addEventListener('DOMContentLoaded', function() {
       freeStatus.textContent = 'Active';
       premiumStatus.textContent = 'Setup Required';
     }
+    
+    // Update free tier UI restrictions
+    updateFreeTierUI();
   }
 
   // Update UI elements
@@ -355,8 +358,42 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('confidence-slider').value = settings.confidenceThreshold;
     document.getElementById('confidence-value').textContent = settings.confidenceThreshold + '%';
     
-    // Update tier display
+    // Update tier display and free tier restrictions
     updateTierDisplay();
+    updateFreeTierUI();
+  }
+  
+  // Update UI for free tier restrictions
+  function updateFreeTierUI() {
+    const isFreeTier = !settings.premiumTier;
+    const videoOption = document.getElementById('video-filter-option');
+    const videoTitle = document.getElementById('video-title');
+    const videoDesc = document.getElementById('video-desc');
+    const videoToggle = document.getElementById('video-filtering');
+    const ocrDesc = document.getElementById('ocr-desc');
+    
+    if (isFreeTier) {
+      // Disable video analysis for free tier
+      videoOption.classList.add('disabled');
+      videoTitle.style.color = '#555';
+      videoDesc.style.color = '#555';
+      videoDesc.textContent = 'Speech-to-text processing (Premium only)';
+      videoToggle.disabled = true;
+      videoToggle.checked = false;
+      
+      // Update OCR description to show it's local
+      ocrDesc.textContent = 'Extract text from images locally (no internet required)';
+    } else {
+      // Enable all features for premium tier
+      videoOption.classList.remove('disabled');
+      videoTitle.style.color = '#fff';
+      videoDesc.style.color = '#888';
+      videoDesc.textContent = 'Speech-to-text processing with AI';
+      videoToggle.disabled = false;
+      
+      // Update OCR description for premium
+      ocrDesc.textContent = 'Advanced text extraction with AI processing';
+    }
   }
 
   // Update statistics
