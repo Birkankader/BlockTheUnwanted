@@ -37,7 +37,7 @@ document.addEventListener('DOMContentLoaded', function() {
       
       settings = {
         filterKeywords: result.filterKeywords,
-        blockedCommunities: result.blockedCommunities,
+        blockedCommunities: result.blockedCommunities , 
         filteringEnabled: result.filteringEnabled !== false,
         textFiltering: result.textFiltering !== false,
         ocrEnabled: result.ocrEnabled !== false,
@@ -244,7 +244,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const container = document.getElementById('keywords-list');
     
     if (settings.filterKeywords.length === 0) {
-      container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔍</div>No keywords added yet</div>';
+      container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔍</div>No keywords added yet<br><small>Add keywords to start filtering content</small></div>';
       return;
     }
     
@@ -314,17 +314,19 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   async function deleteCommunity(community) {
-    settings.blockedCommunities = settings.blockedCommunities.filter(c => c !== community);
-    await saveSettings();
-    renderCommunities();
-    notifyContentScript();
+    if (confirm(`Are you sure you want to remove "${community}" from your blocked communities?`)) {
+      settings.blockedCommunities = settings.blockedCommunities.filter(c => c !== community);
+      await saveSettings();
+      renderCommunities();
+      notifyContentScript();
+    }
   }
 
   function renderCommunities() {
     const container = document.getElementById('communities-list');
     
     if (settings.blockedCommunities.length === 0) {
-      container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">👥</div>No communities blocked yet</div>';
+      container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">👥</div>No communities blocked yet<br><small>Add communities to block their content</small></div>';
       return;
     }
     
@@ -352,7 +354,7 @@ document.addEventListener('DOMContentLoaded', function() {
   function selectTier(tier) {
     if (tier === 'premium') {
       // Premium tier is coming soon
-      alert('AI-Powered features are coming soon! Currently only Free tier is available.');
+      alert('🚀 AI-Powered features are coming soon! Currently only Free tier is available with local processing.');
       return;
     } else {
       settings.premiumTier = false;
@@ -435,8 +437,8 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Disable video analysis for free tier
     videoOption.classList.add('disabled');
-    videoTitle.style.color = 'rgba(255, 255, 255, 0.4)';
-    videoDesc.style.color = 'rgba(255, 255, 255, 0.4)';
+    videoTitle.style.color = 'rgba(255, 255, 255, 0.3)';
+    videoDesc.style.color = 'rgba(255, 255, 255, 0.3)';
     videoDesc.textContent = 'Speech-to-text processing (Coming Soon)';
     videoToggle.disabled = true;
     videoToggle.checked = false;
@@ -459,14 +461,22 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Action functions
   async function clearStats() {
-    if (confirm('Are you sure you want to clear all statistics?')) {
-      settings.filteredCount = 0;
-      settings.todayCount = 0;
-      settings.ocrDetections = 0;
-      settings.avgConfidence = 0;
-      await saveSettings();
-      updateStats();
-    }
+    settings.filteredCount = 0;
+    settings.todayCount = 0;
+    settings.ocrDetections = 0;
+    settings.avgConfidence = 0;
+    await saveSettings();
+    updateStats();
+    
+    // Show success feedback
+    const btn = document.getElementById('clear-stats');
+    const originalText = btn.textContent;
+    btn.textContent = '✓ Cleared!';
+    btn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+    setTimeout(() => {
+      btn.textContent = originalText;
+      btn.style.background = '';
+    }, 2000);
   }
 
   function exportData() {
@@ -485,22 +495,41 @@ document.addEventListener('DOMContentLoaded', function() {
         todayCount: settings.todayCount,
         ocrDetections: settings.ocrDetections,
         avgConfidence: settings.avgConfidence
-      }
+      },
+      exportDate: new Date().toISOString()
     };
     
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'twitter-filter-data.json';
+    a.download = `twitter-filter-data-${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    
+    // Show success feedback
+    const btn = document.getElementById('export-data');
+    const originalText = btn.textContent;
+    btn.textContent = '✓ Exported!';
+    btn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+    setTimeout(() => {
+      btn.textContent = originalText;
+      btn.style.background = '';
+    }, 2000);
   }
 
   async function resetAllSettings() {
-    if (confirm('Are you sure you want to reset all settings? This cannot be undone.')) {
+    if (confirm('⚠️ Are you sure you want to reset ALL settings and data? This will:\n\n• Clear all keywords and communities\n• Reset all filter settings\n• Clear all statistics\n\nThis action cannot be undone!')) {
       await chrome.storage.local.clear();
-      location.reload();
+      
+      // Show feedback before reload
+      const btn = document.getElementById('reset-all');
+      btn.textContent = '🔄 Resetting...';
+      btn.disabled = true;
+      
+      setTimeout(() => {
+        location.reload();
+      }, 1000);
     }
   }
 
