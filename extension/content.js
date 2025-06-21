@@ -75,6 +75,8 @@
   let confidenceThreshold = 0.9;
   let ocrEnabled = true;
   let speechToTextEnabled = true;
+  let textFiltering = true;
+  let communityFiltering = true;
   
   // Tier system variables
   let currentAnalyzer = null;
@@ -880,9 +882,10 @@
         const content = await extractTweetContent(tweet);
         const analysisResults = [];
         
-        // Community filtering check (highest priority)
-        const communityCheck = isFromBlockedCommunity(tweet);
-        if (communityCheck.blocked) {
+        // Community filtering check (highest priority) - only if enabled
+        if (communityFiltering !== false) {
+          const communityCheck = isFromBlockedCommunity(tweet);
+          if (communityCheck.blocked) {
           analysisResults.push({
             type: 'community',
             matched: true,
@@ -891,19 +894,20 @@
             communityType: communityCheck.type
           });
           
-          if (debugMode) {
-            console.log('[Twitter Filter] 🔴 BLOCKING TWEET - Community match:', communityCheck);
-            console.log('[Twitter Filter] Tweet element:', tweet);
-            console.log('[Twitter Filter] Tweet text:', tweet.textContent?.substring(0, 200));
+            if (debugMode) {
+              console.log('[Twitter Filter] 🔴 BLOCKING TWEET - Community match:', communityCheck);
+              console.log('[Twitter Filter] Tweet element:', tweet);
+              console.log('[Twitter Filter] Tweet text:', tweet.textContent?.substring(0, 200));
+            }
+          } else if (debugMode && blockedCommunities.length > 0) {
+            console.log('[Twitter Filter] ✅ Tweet passed community check');
+            console.log('[Twitter Filter] Tweet text:', tweet.textContent?.substring(0, 100));
+            console.log('[Twitter Filter] Blocked communities:', blockedCommunities);
           }
-        } else if (debugMode && blockedCommunities.length > 0) {
-          console.log('[Twitter Filter] ✅ Tweet passed community check');
-          console.log('[Twitter Filter] Tweet text:', tweet.textContent?.substring(0, 100));
-          console.log('[Twitter Filter] Blocked communities:', blockedCommunities);
         }
         
-        // Text analysis
-        if (content.text) {
+        // Text analysis (check if text filtering is enabled)
+        if (content.text && textFiltering !== false) {
           const textMatch = containsBlockedKeyword(content.text);
           if (textMatch) {
             analysisResults.push({
@@ -974,8 +978,8 @@
           }
         }
         
-        // Block tweet if any analysis found matches
-        if (analysisResults.length > 0) {
+        // Block tweet if any analysis found matches AND master filtering is enabled
+        if (analysisResults.length > 0 && filteringEnabled) {
           const primaryReason = analysisResults[0];
           const additionalSources = analysisResults.length > 1 ? 
             ` (also found in ${analysisResults.slice(1).map(r => r.type).join(', ')})` : '';
@@ -1115,8 +1119,20 @@
       filteringEnabled = newSettings.filteringEnabled !== false;
       debugMode = newSettings.debugMode || false;
       confidenceThreshold = (newSettings.confidenceThreshold || 80) / 100; // Convert percentage to decimal
+      
+      // Map popup settings to content script variables
+      textFiltering = newSettings.textFiltering !== false;
       ocrEnabled = newSettings.ocrEnabled || newSettings.ocrFiltering || false;
       speechToTextEnabled = newSettings.speechToTextEnabled || newSettings.videoFiltering || false;
+      communityFiltering = newSettings.communityFiltering !== false;
+      
+      console.log('[Twitter Filter] Filter toggles updated:', {
+        textFiltering,
+        ocrEnabled,
+        speechToTextEnabled,
+        communityFiltering,
+        filteringEnabled
+      });
       
       // Clear processing flags and reset filtered content
       document.querySelectorAll('[data-twitter-filter-processed="true"]').forEach(tweet => {
