@@ -37,7 +37,7 @@ try {
       'workerPath': 'worker-overwrites.js',
       'corePath': 'tesseract/tesseract-core-simd-lstm.wasm.js',
       'cacheMethod': 'none',
-      'langPath': 'https://tessdata.projectnaptha.com/' + request.accuracy,
+      'langPath': '../tessdata/',
       logger(report) {
         console.log('[Engine] Tesseract progress:', report);
         parent.postMessage({
