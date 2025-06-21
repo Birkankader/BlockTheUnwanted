@@ -1105,6 +1105,37 @@
 
   // Listen for messages from popup
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message.type === 'SETTINGS_UPDATED') {
+      console.log('[Twitter Filter] Settings updated from popup:', message.settings);
+      
+      // Update local settings
+      const newSettings = message.settings;
+      filterKeywords = Array.isArray(newSettings.filterKeywords) ? newSettings.filterKeywords : [];
+      blockedCommunities = Array.isArray(newSettings.blockedCommunities) ? newSettings.blockedCommunities : [];
+      filteringEnabled = newSettings.filteringEnabled !== false;
+      debugMode = newSettings.debugMode || false;
+      confidenceThreshold = (newSettings.confidenceThreshold || 80) / 100; // Convert percentage to decimal
+      ocrEnabled = newSettings.ocrEnabled || newSettings.ocrFiltering || false;
+      speechToTextEnabled = newSettings.speechToTextEnabled || newSettings.videoFiltering || false;
+      
+      // Clear processing flags and reset filtered content
+      document.querySelectorAll('[data-twitter-filter-processed="true"]').forEach(tweet => {
+        tweet.dataset.twitterFilterProcessed = 'false';
+      });
+      document.querySelectorAll('.twitter-filter-hidden').forEach(el => el.remove());
+      document.querySelectorAll('[data-twitter-filter-hidden="true"]').forEach(tweet => {
+        tweet.style.display = '';
+        tweet.dataset.twitterFilterHidden = 'false';
+      });
+      
+      // Re-process all tweets immediately with new settings
+      filteredCount = 0;
+      processTweets();
+      
+      sendResponse({ success: true });
+      return true;
+    }
+    
     switch (message.action) {
       case 'updateSettings':
         // Update all settings from popup

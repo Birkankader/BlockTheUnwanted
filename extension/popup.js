@@ -137,6 +137,7 @@ document.addEventListener('DOMContentLoaded', function() {
       settings.confidenceThreshold = parseInt(e.target.value);
       document.getElementById('confidence-value').textContent = e.target.value + '%';
       saveSettings();
+      notifyContentScript();
     });
 
     // Action buttons
@@ -299,6 +300,7 @@ document.addEventListener('DOMContentLoaded', function() {
       settings.openaiApiKey = '';
       updateTierDisplay();
       saveSettings();
+      notifyContentScript();
     }
   }
 
@@ -311,6 +313,7 @@ document.addEventListener('DOMContentLoaded', function() {
       await saveSettings();
       updateTierDisplay();
       document.getElementById('api-setup').style.display = 'none';
+      notifyContentScript();
     }
   }
 
