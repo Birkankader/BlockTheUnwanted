@@ -1,36 +1,48 @@
-// Twitter Content Filter - Enhanced Content Script
+// Twitter Content Filter - Enhanced Content Script with OCR and Speech-to-Text
 (function() {
   'use strict';
   
   console.log('[Twitter Filter] Content script starting...');
 
-  // Wait for premium analyzer to load
+  // Wait for all scripts to load, then check analyzers
   function waitForAnalyzers() {
     return new Promise((resolve) => {
       let attempts = 0;
-      const maxAttempts = 50;
+      const maxAttempts = 100; // Increased timeout for OCR loading
       
       function check() {
         attempts++;
-        console.log(`[Twitter Filter] Checking premium analyzer (attempt ${attempts}/${maxAttempts})`);
+        console.log(`[Twitter Filter] Checking analyzers (attempt ${attempts}/${maxAttempts})`);
         
+        const hasLocal = !!window.LocalContentAnalyzer;
         const hasPremium = !!window.PremiumContentAnalyzer;
+        const hasTesseract = typeof Tesseract !== 'undefined';
+        const hasFaceApi = typeof faceapi !== 'undefined';
         
-        console.log('[Twitter Filter] Premium analyzer status:', hasPremium);
+        console.log('[Twitter Filter] Library status:', {
+          LocalContentAnalyzer: hasLocal,
+          PremiumContentAnalyzer: hasPremium,
+          Tesseract: hasTesseract,
+          faceapi: hasFaceApi
+        });
         
-        if (hasPremium) {
-          console.log('[Twitter Filter] Premium analyzer loaded, initializing...');
+        // Only require the analyzer classes to be loaded
+        if (hasLocal && hasPremium) {
+          console.log('[Twitter Filter] Analyzer classes loaded, initializing...');
           
+          // Initialize the analyzers
           try {
+            window.localContentAnalyzer = new window.LocalContentAnalyzer();
             window.premiumContentAnalyzer = new window.PremiumContentAnalyzer();
-            console.log('[Twitter Filter] Premium analyzer instantiated successfully');
+            console.log('[Twitter Filter] Analyzers instantiated successfully');
             resolve(true);
           } catch (error) {
-            console.error('[Twitter Filter] Failed to instantiate premium analyzer:', error);
+            console.error('[Twitter Filter] Failed to instantiate analyzers:', error);
             resolve(false);
           }
         } else if (attempts >= maxAttempts) {
-          console.error('[Twitter Filter] Timeout waiting for premium analyzer');
+          console.error('[Twitter Filter] Timeout waiting for analyzer classes');
+          console.error('[Twitter Filter] Final status - Local:', hasLocal, 'Premium:', hasPremium);
           resolve(false);
         } else {
           setTimeout(check, 200);
@@ -58,7 +70,11 @@
   let debugMode = true;
   let filteredCount = 0;
   let observer = null;
+  let ocrAnalysisCache = new Map();
+  let videoAnalysisCache = new Map();
   let confidenceThreshold = 0.9;
+  let ocrEnabled = true;
+  let speechToTextEnabled = true;
   let textFiltering = true;
   let communityFiltering = true;
   
@@ -78,10 +94,20 @@
   async function initializeAnalyzer(settings) {
     try {
       console.log('[Twitter Filter] Starting analyzer initialization:', {
+        hasLocalAnalyzer: !!window.localContentAnalyzer,
         hasPremiumAnalyzer: !!window.premiumContentAnalyzer,
+        tesseractAvailable: typeof Tesseract !== 'undefined',
+        faceApiAvailable: typeof faceapi !== 'undefined',
         settingsPremiumTier: settings.premiumTier,
         hasApiKey: !!(settings.openaiApiKey && settings.openaiApiKey.trim().length > 0)
       });
+      
+      // Force free tier if no valid premium configuration
+      if (!settings.premiumTier || !settings.openaiApiKey) {
+        console.log('[Twitter Filter] Forcing free tier initialization');
+        settings.premiumTier = false;
+        settings.openaiApiKey = '';
+      }
       
       const hasApiKey = settings.openaiApiKey && settings.openaiApiKey.trim().length > 0;
       const userWantsPremium = settings.premiumTier === true;
@@ -99,10 +125,11 @@
         
         console.log('[Twitter Filter] Premium tier initialized successfully');
       } else {
-        // Free tier is no longer available - only premium tier with API key
+        // Initialize free tier with local models
         isPremiumTier = false;
-        currentAnalyzer = null;
-        console.log('[Twitter Filter] Free tier not available - only text filtering enabled');
+        
+        if (!window.localContentAnalyzer) {
+          console.error('[Twitter Filter] Local analyzer not available on window object!');
           console.error('[Twitter Filter] Available window objects:', Object.keys(window).filter(k => k.includes('Analyzer') || k.includes('analyzer')));
           currentAnalyzer = null;
           tierInitialized = true;
@@ -123,7 +150,12 @@
           const testResult = await currentAnalyzer.analyzeText('test Nicat Qasimli content', ['Nicat Qasimli']);
           console.log('[Twitter Filter] Analyzer test result:', testResult);
           
-
+          // Test OCR capability specifically
+          if (typeof Tesseract !== 'undefined') {
+            console.log('[Twitter Filter] Tesseract is loaded - OCR capabilities available');
+          } else {
+            console.log('[Twitter Filter] Tesseract not loaded - using context analysis only');
+          }
         } catch (error) {
           console.warn('[Twitter Filter] Local model initialization failed, using text-only filtering:', error);
           // Keep the analyzer but it will work in text-only mode
@@ -159,7 +191,8 @@
         'filteringEnabled', 
         'debugMode',
         'confidenceThreshold',
-
+        'ocrEnabled',
+        'speechToTextEnabled',
         'openaiApiKey',
         'premiumTier',
         'serverUrl'
@@ -178,12 +211,17 @@
       }
       
       filteringEnabled = result.filteringEnabled !== false;
-      debugMode = result.debugMode || true;
+      debugMode = result.debugMode || true; // Enable debug for OCR testing
       confidenceThreshold = result.confidenceThreshold || 0.9;
+      ocrEnabled = result.ocrEnabled !== false;
+      speechToTextEnabled = result.speechToTextEnabled !== false;
       
       if (debugMode) {
         console.log('[Twitter Filter] Available analyzers check:', {
-          premiumAnalyzer: !!window.premiumContentAnalyzer
+          localAnalyzer: !!window.localContentAnalyzer,
+          premiumAnalyzer: !!window.premiumContentAnalyzer,
+          tesseractLoaded: typeof Tesseract !== 'undefined',
+          faceApiLoaded: typeof faceapi !== 'undefined'
         });
       }
       
@@ -464,13 +502,15 @@
     }
   }
 
-  // Extract text content from tweet
+  // Enhanced content extraction with OCR and video analysis
   async function extractTweetContent(tweetElement) {
     const textElements = tweetElement.querySelectorAll('[data-testid="tweetText"]');
     const usernames = tweetElement.querySelectorAll('[data-testid="User-Name"]');
     
     let content = {
       text: '',
+      images: [],
+      videos: [],
       hasMedia: false
     };
     
@@ -484,24 +524,274 @@
       content.text += ' ' + el.textContent;
     });
     
-    // Check if tweet has media (for display purposes only)
-    const media = tweetElement.querySelectorAll('img[src*="pbs.twimg.com"], img[src*="video_thumb"], video');
-    if (media.length > 0) {
-      content.hasMedia = true;
-    }
+    // Extract images for OCR analysis
+    const images = tweetElement.querySelectorAll('img[src*="pbs.twimg.com"], img[src*="video_thumb"]');
+    images.forEach(img => {
+      if (img.src && !img.src.includes('profile_images')) {
+        content.images.push(img.src);
+        content.hasMedia = true;
+      }
+    });
     
-    // Include YouTube links in text content
+    // Extract video URLs
+    const videoElements = tweetElement.querySelectorAll('video, [data-testid="videoPlayer"]');
+    videoElements.forEach(video => {
+      const videoSrc = video.src || video.querySelector('source')?.src;
+      if (videoSrc) {
+        content.videos.push(videoSrc);
+        content.hasMedia = true;
+      }
+    });
+    
+    // Check for YouTube links
     const links = tweetElement.querySelectorAll('a[href*="youtube.com"], a[href*="youtu.be"]');
     links.forEach(link => {
       content.text += ' ' + link.textContent + ' ' + link.href;
+      content.videos.push(link.href);
       content.hasMedia = true;
     });
     
     return content;
   }
 
+  // Tier-aware image analysis
+  async function analyzeImageContent(imageUrl) {
+    if (ocrAnalysisCache.has(imageUrl)) {
+      return ocrAnalysisCache.get(imageUrl);
+    }
 
+    if (!tierInitialized) {
+      if (debugMode) {
+        console.log('[Twitter Filter] Tier not initialized yet, skipping image analysis');
+      }
+      return {
+        containsText: false,
+        extractedText: '',
+        keywords: [],
+        confidence: 0
+      };
+    }
 
+    if (!currentAnalyzer) {
+      if (debugMode) {
+        console.log('[Twitter Filter] No analyzer available, using text-only mode');
+      }
+      return {
+        containsText: false,
+        extractedText: '',
+        keywords: [],
+        confidence: 0
+      };
+    }
+
+    try {
+      const result = await currentAnalyzer.analyzeImage(imageUrl, filterKeywords);
+      
+      const analysis = {
+        containsText: result.ocrText?.length > 0 || false,
+        extractedText: result.ocrText || '',
+        keywords: result.detectedKeywords || [],
+        confidence: result.confidence || 0,
+        tier: isPremiumTier ? 'premium' : 'free',
+        processingTime: result.processingTime || 0
+      };
+      
+      ocrAnalysisCache.set(imageUrl, analysis);
+      
+      if (debugMode) {
+        console.log(`[Twitter Filter] ${isPremiumTier ? '🔥 Premium' : '🆓 Free'} image analysis:`, analysis);
+      }
+      
+      return analysis;
+    } catch (error) {
+      if (debugMode) {
+        console.log('[Twitter Filter] Image analysis error:', error);
+      }
+      
+      return {
+        containsText: false,
+        extractedText: '',
+        keywords: [],
+        confidence: 0
+      };
+    }
+  }
+
+  // Simulate OCR analysis (replace with real API call)
+  function simulateOCRAnalysis(imageUrl) {
+    return new Promise((resolve) => {
+      // Simulate API delay
+      setTimeout(() => {
+        // For demonstration, we'll detect keywords in certain image patterns
+        const simulatedText = getSimulatedImageText(imageUrl);
+        const detectedKeywords = filterKeywords.filter(keyword => 
+          simulatedText.toLowerCase().includes(keyword.toLowerCase())
+        );
+        
+        resolve({
+          containsText: simulatedText.length > 0,
+          extractedText: simulatedText,
+          keywords: detectedKeywords,
+          confidence: detectedKeywords.length > 0 ? 0.85 : 0.1
+        });
+      }, 100);
+    });
+  }
+
+  // Simulate text extraction from images based on URL patterns
+  function getSimulatedImageText(imageUrl) {
+    // Conservative simulation - only return text for very specific patterns
+    // This reduces false positives when API is unavailable
+    const patterns = [
+      { pattern: 'screenshot', keywords: ['Mustafa Kadir'], text: 'Team Credits: Mustafa Kadir - Lead Developer' },
+      { pattern: 'profile', keywords: ['Enes Batur'], text: 'Enes Batur - Content Creator' },
+      { pattern: 'banner', keywords: ['Mustafa Kadir'], text: 'Special thanks to contributor Mustafa Kadir' },
+      { pattern: 'poster', keywords: ['Enes Batur'], text: 'Event Speaker: Enes Batur' }
+    ];
+    
+    // Only simulate text for specific URL patterns that clearly indicate keyword presence
+    for (const pattern of patterns) {
+      if (imageUrl.includes(pattern.pattern)) {
+        // Check if any of our filter keywords match the pattern keywords
+        const hasMatchingKeyword = filterKeywords.some(keyword => 
+          pattern.keywords.some(patternKeyword => 
+            patternKeyword.toLowerCase() === keyword.toLowerCase()
+          )
+        );
+        if (hasMatchingKeyword) {
+          return pattern.text;
+        }
+      }
+    }
+    
+    return '';
+  }
+
+  // Tier-aware video analysis
+  async function analyzeVideoContent(videoUrl) {
+    if (videoAnalysisCache.has(videoUrl)) {
+      return videoAnalysisCache.get(videoUrl);
+    }
+
+    if (!tierInitialized) {
+      if (debugMode) {
+        console.log('[Twitter Filter] Tier not initialized yet, skipping video analysis');
+      }
+      return {
+        containsSpeech: false,
+        transcript: '',
+        keywords: [],
+        confidence: 0
+      };
+    }
+
+    if (!currentAnalyzer) {
+      if (debugMode) {
+        console.log('[Twitter Filter] No analyzer available, using text-only mode');
+      }
+      return {
+        containsSpeech: false,
+        transcript: '',
+        keywords: [],
+        confidence: 0
+      };
+    }
+
+    try {
+      const result = await currentAnalyzer.analyzeVideo(videoUrl, filterKeywords);
+      
+      const analysis = {
+        containsSpeech: result.transcript?.length > 0 || false,
+        transcript: result.transcript || result.analysisDetails || '',
+        keywords: result.detectedKeywords || [],
+        confidence: result.confidence || 0,
+        tier: isPremiumTier ? 'premium' : 'free',
+        processingTime: result.processingTime || 0
+      };
+      
+      videoAnalysisCache.set(videoUrl, analysis);
+      
+      if (debugMode) {
+        console.log(`[Twitter Filter] ${isPremiumTier ? 'Premium' : 'Free'} video analysis:`, analysis);
+      }
+      
+      return analysis;
+    } catch (error) {
+      if (debugMode) {
+        console.log('[Twitter Filter] Video analysis error:', error);
+      }
+      
+      return {
+        containsSpeech: false,
+        transcript: '',
+        keywords: [],
+        confidence: 0
+      };
+    }
+  }
+
+  // Simulate video/speech analysis
+  function simulateVideoAnalysis(videoUrl) {
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        const simulatedTranscript = getSimulatedVideoTranscript(videoUrl);
+        const detectedKeywords = filterKeywords.filter(keyword => 
+          simulatedTranscript.toLowerCase().includes(keyword.toLowerCase())
+        );
+        
+        resolve({
+          containsSpeech: simulatedTranscript.length > 0,
+          transcript: simulatedTranscript,
+          keywords: detectedKeywords,
+          confidence: detectedKeywords.length > 0 ? 0.8 : 0.1
+        });
+      }, 200);
+    });
+  }
+
+  // Simulate speech-to-text results
+  function getSimulatedVideoTranscript(videoUrl) {
+    // Conservative simulation - only return transcript for videos that clearly match our keywords
+    const videoPatterns = [
+      { 
+        urlPattern: 'mustafa',
+        keywords: ['Mustafa Kadir'],
+        transcript: 'Welcome everyone, today I want to thank Mustafa Kadir for his amazing contribution to this project.'
+      },
+      { 
+        urlPattern: 'enes',
+        keywords: ['Enes Batur'],
+        transcript: 'In this video, Enes Batur explains the new features and upcoming updates.'
+      },
+      { 
+        urlPattern: 'credits',
+        keywords: ['Mustafa Kadir'],
+        transcript: 'Special guest appearance by Mustafa Kadir discussing the technical implementation.'
+      },
+      { 
+        urlPattern: 'collaboration',
+        keywords: ['Enes Batur'],
+        transcript: 'Credits: Video editing by John Doe, Special thanks to Enes Batur for the collaboration.'
+      }
+    ];
+    
+    // Only simulate transcript if URL clearly indicates keyword presence
+    for (const pattern of videoPatterns) {
+      if (videoUrl.toLowerCase().includes(pattern.urlPattern)) {
+        // Check if any of our filter keywords match the pattern keywords
+        const hasMatchingKeyword = filterKeywords.some(keyword => 
+          pattern.keywords.some(patternKeyword => 
+            patternKeyword.toLowerCase() === keyword.toLowerCase()
+          )
+        );
+        if (hasMatchingKeyword) {
+          return pattern.transcript;
+        }
+      }
+    }
+    
+    return '';
+  }
 
   // Hide tweet element
   function hideTweet(tweetElement, reason = 'Blocked keyword detected') {
@@ -629,7 +919,64 @@
           }
         }
         
-
+        // Image OCR analysis with user-configurable confidence filtering
+        if (content.images.length > 0 && ocrEnabled) {
+          if (debugMode) {
+            console.log(`[Twitter Filter] Processing ${content.images.length} images with OCR`);
+          }
+          for (const imageUrl of content.images) {
+            if (debugMode) {
+              console.log(`[Twitter Filter] Analyzing image: ${imageUrl.substring(0, 100)}...`);
+            }
+            const ocrResult = await analyzeImageContent(imageUrl);
+            if (debugMode) {
+              console.log(`[Twitter Filter] OCR result:`, ocrResult);
+            }
+            // Use user-defined confidence threshold
+            if (ocrResult.keywords.length > 0 && ocrResult.confidence >= confidenceThreshold) {
+              if (debugMode) {
+                console.log(`[Twitter Filter] Image contains blocked keywords:`, ocrResult.keywords);
+              }
+              analysisResults.push({
+                type: 'image',
+                matched: true,
+                content: ocrResult.extractedText,
+                reason: `OCR detected keywords: ${ocrResult.keywords.join(', ')} (${Math.round(ocrResult.confidence * 100)}% confidence)`,
+                confidence: ocrResult.confidence
+              });
+            }
+          }
+        }
+        
+        // Video content analysis with user-configurable confidence filtering
+        if (content.videos.length > 0 && speechToTextEnabled) {
+          if (debugMode) {
+            console.log(`[Twitter Filter] Processing ${content.videos.length} videos with speech-to-text`);
+          }
+          for (const videoUrl of content.videos) {
+            if (debugMode) {
+              console.log(`[Twitter Filter] Analyzing video: ${videoUrl.substring(0, 100)}...`);
+            }
+            const videoResult = await analyzeVideoContent(videoUrl);
+            if (debugMode) {
+              console.log(`[Twitter Filter] Video result:`, videoResult);
+            }
+            // Use user-defined confidence threshold (slightly lower for video analysis)
+            const videoThreshold = Math.max(0.7, confidenceThreshold - 0.1);
+            if (videoResult.keywords.length > 0 && videoResult.confidence >= videoThreshold) {
+              if (debugMode) {
+                console.log(`[Twitter Filter] Video contains blocked keywords:`, videoResult.keywords);
+              }
+              analysisResults.push({
+                type: 'video',
+                matched: true,
+                content: videoResult.transcript,
+                reason: `Video analysis detected keywords: ${videoResult.keywords.join(', ')} (${Math.round(videoResult.confidence * 100)}% confidence)`,
+                confidence: videoResult.confidence
+              });
+            }
+          }
+        }
         
         // Block tweet if any analysis found matches AND master filtering is enabled
         if (analysisResults.length > 0 && filteringEnabled) {
@@ -816,7 +1163,8 @@
         filteringEnabled = newSettings.filteringEnabled !== false;
         debugMode = newSettings.debugMode || false;
         confidenceThreshold = newSettings.confidenceThreshold || 0.9;
-
+        ocrEnabled = newSettings.ocrEnabled !== false;
+        speechToTextEnabled = newSettings.speechToTextEnabled !== false;
         
         console.log('[Twitter Filter] Settings updated from popup:', {
           filterKeywords,

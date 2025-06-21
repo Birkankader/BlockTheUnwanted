@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Extension Test Page</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            border: 1px solid #ccc;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .log-output {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 3px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        button {
+            background: #007cba;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #005a87;
+        }
+    </style>
+</head>
+<body>
+    <h1>Chrome Extension Test Page</h1>
+    
+    <div class="test-section">
+        <h2>Extension Status</h2>
+        <button onclick="checkExtensionStatus()">Check Extension Status</button>
+        <div id="status-output" class="log-output"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Library Loading</h2>
+        <button onclick="testLibraries()">Test Libraries</button>
+        <div id="library-output" class="log-output"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Console Logs</h2>
+        <button onclick="clearLogs()">Clear Logs</button>
+        <div id="console-output" class="log-output"></div>
+    </div>
+
+    <script>
+        // Capture console logs
+        const originalLog = console.log;
+        const originalError = console.error;
+        const originalWarn = console.warn;
+        
+        const logOutput = document.getElementById('console-output');
+        
+        function addToLog(type, ...args) {
+            const timestamp = new Date().toLocaleTimeString();
+            const message = args.map(arg => 
+                typeof arg === 'object' ? JSON.stringify(arg, null, 2) : String(arg)
+            ).join(' ');
+            
+            logOutput.textContent += `[${timestamp}] ${type.toUpperCase()}: ${message}\n`;
+            logOutput.scrollTop = logOutput.scrollHeight;
+        }
+        
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            addToLog('log', ...args);
+        };
+        
+        console.error = function(...args) {
+            originalError.apply(console, args);
+            addToLog('error', ...args);
+        };
+        
+        console.warn = function(...args) {
+            originalWarn.apply(console, args);
+            addToLog('warn', ...args);
+        };
+
+        function clearLogs() {
+            logOutput.textContent = '';
+        }
+
+        function checkExtensionStatus() {
+            const statusOutput = document.getElementById('status-output');
+            
+            const status = {
+                hasChrome: typeof chrome !== 'undefined',
+                hasRuntime: typeof chrome?.runtime !== 'undefined',
+                extensionId: chrome?.runtime?.id || 'Not available',
+                userAgent: navigator.userAgent,
+                timestamp: new Date().toISOString()
+            };
+            
+            statusOutput.textContent = JSON.stringify(status, null, 2);
+            console.log('Extension Status Check:', status);
+        }
+
+        function testLibraries() {
+            const libraryOutput = document.getElementById('library-output');
+            
+            const libraries = {
+                tesseract: typeof Tesseract !== 'undefined',
+                faceapi: typeof faceapi !== 'undefined',
+                localAnalyzer: typeof window.localContentAnalyzer !== 'undefined',
+                premiumAnalyzer: typeof window.premiumContentAnalyzer !== 'undefined'
+            };
+            
+            libraryOutput.textContent = JSON.stringify(libraries, null, 2);
+            console.log('Library Test Results:', libraries);
+            
+            // Test local analyzer if available
+            if (window.localContentAnalyzer) {
+                console.log('Local Analyzer Info:', window.localContentAnalyzer.getAnalyzerInfo());
+                
+                // Test initialization
+                window.localContentAnalyzer.initialize()
+                    .then(() => {
+                        console.log('Local analyzer initialized successfully');
+                    })
+                    .catch(error => {
+                        console.error('Local analyzer initialization failed:', error);
+                    });
+            }
+        }
+
+        // Auto-run tests on page load
+        setTimeout(() => {
+            console.log('=== Extension Test Page Loaded ===');
+            checkExtensionStatus();
+            testLibraries();
+        }, 1000);
+    </script>
+    
+    <!-- Mock Twitter-like content for testing -->
+    <div class="test-section">
+        <h2>Mock Twitter Content</h2>
+        <div data-testid="tweet" style="border: 1px solid #e1e8ed; padding: 15px; margin: 10px 0;">
+            <div>
+                <strong>Test User</strong> @testuser
+            </div>
+            <div style="margin: 10px 0;">
+                This is a test tweet that might contain filtered keywords like crypto or bitcoin.
+            </div>
+            <img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjY2NjIi8+CiAgPHRleHQgeD0iNTAlIiB5PSI1MCUiIGZvbnQtZmFtaWx5PSJBcmlhbCIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzMzMyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZHk9Ii4zZW0iPkNSWVBUTyBORVdTPC90ZXh0Pgo8L3N2Zz4K" alt="Test image with text" style="max-width: 200px;">
+        </div>
+    </div>
+</body>
+</html>

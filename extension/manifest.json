@@ -10,7 +10,9 @@
     "https://twitter.com/*",
     "https://x.com/*",
     "https://api.openai.com/*",
-    "https://pbs.twimg.com/*"
+    "https://pbs.twimg.com/*",
+    "https://unpkg.com/*",
+    "https://tessdata.projectnaptha.com/*"
   ],
 
   "background": {
@@ -21,6 +23,9 @@
     {
       "matches": ["https://twitter.com/*", "https://x.com/*"],
       "js": [
+        "lib/tesseract.min.js",
+        "lib/face-api.min.js",
+        "local-analyzer.js",
         "premium-analyzer.js",
         "content.js"
       ],
@@ -43,7 +48,12 @@
     {
       "resources": [
         "popup.html", 
-        "popup.css"
+        "popup.css",
+        "models/*",
+        "lib/tesseract.min.js",
+        "lib/tesseract-core.wasm.js",
+        "lib/worker.min.js",
+        "lib/face-api.min.js"
       ],
       "matches": ["https://twitter.com/*", "https://x.com/*"]
     }
