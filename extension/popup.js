@@ -21,7 +21,9 @@ document.addEventListener('DOMContentLoaded', function() {
         'blockedCommunities',
         'filteringEnabled', 
         'textFiltering',
+        'ocrEnabled',
         'ocrFiltering',
+        'speechToTextEnabled',
         'videoFiltering',
         'communityFiltering',
         'confidenceThreshold',
@@ -38,7 +40,9 @@ document.addEventListener('DOMContentLoaded', function() {
         blockedCommunities: result.blockedCommunities || [],
         filteringEnabled: result.filteringEnabled !== false,
         textFiltering: result.textFiltering !== false,
+        ocrEnabled: result.ocrEnabled || false,
         ocrFiltering: result.ocrFiltering || false,
+        speechToTextEnabled: result.speechToTextEnabled || false,
         videoFiltering: result.videoFiltering || false,
         communityFiltering: result.communityFiltering !== false,
         confidenceThreshold: result.confidenceThreshold || 80,
@@ -95,25 +99,31 @@ document.addEventListener('DOMContentLoaded', function() {
       if (e.key === 'Enter') saveCommunity();
     });
 
-    // Filter toggles
+    // Filter toggles with content script notification
     document.getElementById('text-filtering').addEventListener('change', (e) => {
       settings.textFiltering = e.target.checked;
       saveSettings();
+      notifyContentScript();
     });
 
     document.getElementById('ocr-filtering').addEventListener('change', (e) => {
+      settings.ocrEnabled = e.target.checked;
       settings.ocrFiltering = e.target.checked;
       saveSettings();
+      notifyContentScript();
     });
 
     document.getElementById('video-filtering').addEventListener('change', (e) => {
+      settings.speechToTextEnabled = e.target.checked;
       settings.videoFiltering = e.target.checked;
       saveSettings();
+      notifyContentScript();
     });
 
     document.getElementById('community-filtering').addEventListener('change', (e) => {
       settings.communityFiltering = e.target.checked;
       saveSettings();
+      notifyContentScript();
     });
 
     // Tier selection
@@ -158,6 +168,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
     updateStatusText();
     saveSettings();
+    notifyContentScript();
   }
 
   // Update status text
@@ -186,6 +197,7 @@ document.addEventListener('DOMContentLoaded', function() {
       await saveSettings();
       renderKeywords();
       hideAddKeywordForm();
+      notifyContentScript();
     }
   }
 
@@ -193,6 +205,7 @@ document.addEventListener('DOMContentLoaded', function() {
     settings.filterKeywords = settings.filterKeywords.filter(k => k !== keyword);
     await saveSettings();
     renderKeywords();
+    notifyContentScript();
   }
 
   function renderKeywords() {
@@ -240,6 +253,7 @@ document.addEventListener('DOMContentLoaded', function() {
       await saveSettings();
       renderCommunities();
       hideAddCommunityForm();
+      notifyContentScript();
     }
   }
 
@@ -247,6 +261,7 @@ document.addEventListener('DOMContentLoaded', function() {
     settings.blockedCommunities = settings.blockedCommunities.filter(c => c !== community);
     await saveSettings();
     renderCommunities();
+    notifyContentScript();
   }
 
   function renderCommunities() {
@@ -328,10 +343,10 @@ document.addEventListener('DOMContentLoaded', function() {
     updateStatusText();
     
     // Update filter toggles
-    document.getElementById('text-filtering').checked = settings.textFiltering;
-    document.getElementById('ocr-filtering').checked = settings.ocrFiltering;
-    document.getElementById('video-filtering').checked = settings.videoFiltering;
-    document.getElementById('community-filtering').checked = settings.communityFiltering;
+    document.getElementById('text-filtering').checked = settings.textFiltering !== false;
+    document.getElementById('ocr-filtering').checked = settings.ocrEnabled || settings.ocrFiltering || false;
+    document.getElementById('video-filtering').checked = settings.speechToTextEnabled || settings.videoFiltering || false;
+    document.getElementById('community-filtering').checked = settings.communityFiltering !== false;
     
     // Update confidence slider
     document.getElementById('confidence-slider').value = settings.confidenceThreshold;
@@ -401,7 +416,21 @@ document.addEventListener('DOMContentLoaded', function() {
     return div.innerHTML;
   }
 
-  // Functions are now handled via event listeners, no need for global exposure
+  // Notify content script of settings changes
+  async function notifyContentScript() {
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
+        await chrome.tabs.sendMessage(tab.id, {
+          type: 'SETTINGS_UPDATED',
+          settings: settings
+        });
+        console.log('Settings updated, content script notified');
+      }
+    } catch (error) {
+      console.log('Could not notify content script:', error);
+    }
+  }
 
   // Initialize the popup
   init();
