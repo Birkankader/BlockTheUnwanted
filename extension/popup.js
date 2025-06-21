@@ -203,12 +203,21 @@ document.addEventListener('DOMContentLoaded', function() {
       return;
     }
     
-    container.innerHTML = settings.filterKeywords.map(keyword => `
-      <div class="keyword-item">
+    container.innerHTML = '';
+    settings.filterKeywords.forEach((keyword, index) => {
+      const keywordDiv = document.createElement('div');
+      keywordDiv.className = 'keyword-item';
+      keywordDiv.innerHTML = `
         <div class="keyword-text">${escapeHtml(keyword)}</div>
-        <button class="delete-btn" onclick="deleteKeyword('${escapeHtml(keyword)}')">✕</button>
-      </div>
-    `).join('');
+        <button class="delete-btn">✕</button>
+      `;
+      
+      // Add event listener to delete button
+      const deleteBtn = keywordDiv.querySelector('.delete-btn');
+      deleteBtn.addEventListener('click', () => deleteKeyword(keyword));
+      
+      container.appendChild(keywordDiv);
+    });
   }
 
   // Communities management
@@ -248,12 +257,21 @@ document.addEventListener('DOMContentLoaded', function() {
       return;
     }
     
-    container.innerHTML = settings.blockedCommunities.map(community => `
-      <div class="community-item">
+    container.innerHTML = '';
+    settings.blockedCommunities.forEach((community, index) => {
+      const communityDiv = document.createElement('div');
+      communityDiv.className = 'community-item';
+      communityDiv.innerHTML = `
         <div class="community-text">${escapeHtml(community)}</div>
-        <button class="delete-btn" onclick="deleteCommunity('${escapeHtml(community)}')">✕</button>
-      </div>
-    `).join('');
+        <button class="delete-btn">✕</button>
+      `;
+      
+      // Add event listener to delete button
+      const deleteBtn = communityDiv.querySelector('.delete-btn');
+      deleteBtn.addEventListener('click', () => deleteCommunity(community));
+      
+      container.appendChild(communityDiv);
+    });
   }
 
   // Tier management
@@ -383,9 +401,7 @@ document.addEventListener('DOMContentLoaded', function() {
     return div.innerHTML;
   }
 
-  // Make functions available globally for onclick handlers
-  window.deleteKeyword = deleteKeyword;
-  window.deleteCommunity = deleteCommunity;
+  // Functions are now handled via event listeners, no need for global exposure
 
   // Initialize the popup
   init();
