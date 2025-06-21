@@ -61,6 +61,7 @@
       "resources": [
         "offscreen.html",
         "engine/*",
+        "engine/tesseract/*",
         "tessdata/*"
       ],
       "matches": [
@@ -70,6 +71,6 @@
   ],
 
   "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src https://*.twimg.com/ https://tessdata.projectnaptha.com/ https://github.com/naptha/tessdata/;"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' data: blob: https://*.twimg.com/ https://tessdata.projectnaptha.com/ https://github.com/naptha/tessdata/;"
   }
 }

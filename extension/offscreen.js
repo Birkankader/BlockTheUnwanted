@@ -22,7 +22,7 @@ addEventListener('message', (e) => {
       }
 
       if (command === 'result' || command === 'error') {
-        if (methods[id].frame) {
+        if (methods[id] && methods[id].frame) {
             console.log('[Offscreen] Removing iframe for', id);
             methods[id].frame.remove();
         }
@@ -41,7 +41,7 @@ function execute({ signal, lang, src, accuracy = '4.1.0' }, report) {
 
     const cleanup = () => {
       console.log('[Offscreen] Cleanup called for', id);
-      if (methods[id] && methods[id].frame) {
+      if (methods[id] && methods[id].frame && methods[id].frame.parentNode) {
         methods[id].frame.remove();
       }
       delete methods[id];
@@ -65,7 +65,7 @@ function execute({ signal, lang, src, accuracy = '4.1.0' }, report) {
         cleanup();
         reject(error);
       },
-      frame 
+      frame: frame 
     };
     
     const frameUrl = chrome.runtime.getURL('engine/index.html?id=' + id);

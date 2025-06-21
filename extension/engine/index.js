@@ -34,10 +34,11 @@ try {
 
     Tesseract.createWorker(request.lang, 1, {
       'workerBlobURL': false,
-      'workerPath': 'worker-overwrites.js',
-      'corePath': 'tesseract/tesseract-core-simd-lstm.wasm.js',
+      'workerPath': chrome.runtime.getURL('engine/tesseract/worker.min.js'),
+      'corePath': chrome.runtime.getURL('engine/tesseract/tesseract-core-simd-lstm.wasm.js'),
       'cacheMethod': 'none',
-      'langPath': '../tessdata/',
+      'langPath': chrome.runtime.getURL('tessdata/'),
+      'gzip': false,
       logger(report) {
         console.log('[Engine] Tesseract progress:', report);
         parent.postMessage({
