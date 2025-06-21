@@ -36,8 +36,8 @@ document.addEventListener('DOMContentLoaded', function() {
       ]);
       
       settings = {
-        filterKeywords: result.filterKeywords || ['Freg Jump'], // Start with example keyword
-        blockedCommunities: result.blockedCommunities || ['Oyuncuların Merkezi'], // Start with example community
+        filterKeywords: result.filterKeywords,
+        blockedCommunities: result.blockedCommunities,
         filteringEnabled: result.filteringEnabled !== false,
         textFiltering: result.textFiltering !== false,
         ocrEnabled: result.ocrEnabled !== false,
