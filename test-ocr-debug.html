@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OCR Debug Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .test-image {
+            max-width: 300px;
+            height: auto;
+            border: 1px solid #ccc;
+            margin: 10px 0;
+        }
+        .debug-info {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            margin: 10px 0;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 OCR Debug Test</h1>
+        <p>Bu sayfa OCR fonksiyonlarını test etmek için kullanılır.</p>
+        
+        <div class="test-section">
+            <h3>📊 Extension Durumu</h3>
+            <div id="extensionStatus" class="status info">Extension durumu kontrol ediliyor...</div>
+            <button onclick="checkExtensionStatus()">Durumu Yenile</button>
+        </div>
+
+        <div class="test-section">
+            <h3>🖼️ Test Görselleri</h3>
+            <p>Aşağıdaki görseller üzerinde OCR testi yapın:</p>
+            
+            <!-- Test Image 1: Simple text -->
+            <div>
+                <h4>Test 1: Basit Metin</h4>
+                <canvas id="testCanvas1" width="300" height="100" class="test-image"></canvas>
+                <br>
+                <button onclick="testOCR('testCanvas1')">OCR Test Et</button>
+                <div id="result1" class="debug-info"></div>
+            </div>
+
+            <!-- Test Image 2: Name text -->
+            <div>
+                <h4>Test 2: İsim Metni</h4>
+                <canvas id="testCanvas2" width="300" height="100" class="test-image"></canvas>
+                <br>
+                <button onclick="testOCR('testCanvas2')">OCR Test Et</button>
+                <div id="result2" class="debug-info"></div>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h3>🔧 Debug Logları</h3>
+            <div id="debugLogs" class="debug-info">Debug logları burada görünecek...</div>
+            <button onclick="clearLogs()">Logları Temizle</button>
+        </div>
+    </div>
+
+    <script>
+        let debugLogs = [];
+        
+        function log(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            const logMessage = `[${timestamp}] ${message}`;
+            debugLogs.push(logMessage);
+            document.getElementById('debugLogs').textContent = debugLogs.join('\n');
+            console.log(logMessage);
+        }
+
+        function clearLogs() {
+            debugLogs = [];
+            document.getElementById('debugLogs').textContent = 'Debug logları temizlendi...';
+        }
+
+        // Create test images
+        function createTestImages() {
+            // Test 1: Simple text
+            const canvas1 = document.getElementById('testCanvas1');
+            const ctx1 = canvas1.getContext('2d');
+            ctx1.fillStyle = 'white';
+            ctx1.fillRect(0, 0, 300, 100);
+            ctx1.fillStyle = 'black';
+            ctx1.font = '20px Arial';
+            ctx1.fillText('Frog Jump Test', 50, 50);
+            
+            // Test 2: Name text
+            const canvas2 = document.getElementById('testCanvas2');
+            const ctx2 = canvas2.getContext('2d');
+            ctx2.fillStyle = 'white';
+            ctx2.fillRect(0, 0, 300, 100);
+            ctx2.fillStyle = 'black';
+            ctx2.font = '18px Arial';
+            ctx2.fillText('Nicat Qasimli', 80, 50);
+        }
+
+        async function checkExtensionStatus() {
+            const statusDiv = document.getElementById('extensionStatus');
+            
+            try {
+                // Check if extension context is available
+                if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id) {
+                    statusDiv.className = 'status success';
+                    statusDiv.textContent = '✅ Extension aktif ve çalışıyor';
+                    log('Extension durumu: Aktif');
+                    
+                    // Check storage
+                    chrome.storage.local.get(['filterKeywords', 'ocrEnabled', 'debugMode'], (result) => {
+                        log(`Storage durumu: ${JSON.stringify(result)}`);
+                    });
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.textContent = '❌ Extension bulunamadı - sayfayı extension olarak yükleyin';
+                    log('Extension durumu: Bulunamadı');
+                }
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.textContent = `❌ Extension hatası: ${error.message}`;
+                log(`Extension hatası: ${error.message}`);
+            }
+        }
+
+        async function testOCR(canvasId) {
+            const canvas = document.getElementById(canvasId);
+            const resultDiv = document.getElementById(canvasId.replace('testCanvas', 'result'));
+            
+            try {
+                log(`OCR testi başlatılıyor: ${canvasId}`);
+                resultDiv.textContent = 'OCR işlemi başlatılıyor...';
+                
+                // Convert canvas to data URL
+                const imageUrl = canvas.toDataURL('image/png');
+                log(`Canvas data URL oluşturuldu: ${imageUrl.substring(0, 50)}...`);
+                
+                // Test background script communication
+                if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+                    log('Background script ile iletişim kuruluyor...');
+                    
+                    chrome.runtime.sendMessage({
+                        action: 'localOcrRequest',
+                        imageUrl: imageUrl,
+                        keywords: ['Frog Jump', 'Nicat Qasimli']
+                    }, (response) => {
+                        if (chrome.runtime.lastError) {
+                            const error = chrome.runtime.lastError.message;
+                            log(`Background script hatası: ${error}`);
+                            resultDiv.textContent = `❌ Hata: ${error}`;
+                            return;
+                        }
+                        
+                        log(`Background script yanıtı: ${JSON.stringify(response)}`);
+                        
+                        if (response && response.success !== false) {
+                            const result = {
+                                extractedText: response.extractedText || 'Metin bulunamadı',
+                                detectedKeywords: response.detectedKeywords || [],
+                                confidence: response.confidence || 0,
+                                shouldBlock: response.shouldBlock || false
+                            };
+                            
+                            resultDiv.textContent = `✅ OCR Sonucu:
+Çıkarılan Metin: "${result.extractedText}"
+Tespit Edilen Kelimeler: [${result.detectedKeywords.join(', ')}]
+Güven Oranı: ${(result.confidence * 100).toFixed(1)}%
+Bloklanacak mı: ${result.shouldBlock ? 'Evet' : 'Hayır'}`;
+                            
+                            log(`OCR başarılı: ${JSON.stringify(result)}`);
+                        } else {
+                            const errorMsg = response?.error || 'Bilinmeyen hata';
+                            resultDiv.textContent = `❌ OCR Hatası: ${errorMsg}`;
+                            log(`OCR hatası: ${errorMsg}`);
+                        }
+                    });
+                } else {
+                    throw new Error('Chrome extension API\'si bulunamadı');
+                }
+            } catch (error) {
+                log(`OCR test hatası: ${error.message}`);
+                resultDiv.textContent = `❌ Test Hatası: ${error.message}`;
+            }
+        }
+
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', () => {
+            log('Test sayfası yüklendi');
+            createTestImages();
+            checkExtensionStatus();
+        });
+    </script>
+</body>
+</html> 

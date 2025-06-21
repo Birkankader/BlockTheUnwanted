@@ -79,10 +79,10 @@ function execute({ signal, lang, src, accuracy = '4.1.0' }, report) {
     frame.onload = () => {
       console.log('[Offscreen] Iframe loaded, posting message to engine...');
       frame.contentWindow.postMessage({
-        lang,
-        src,
-        accuracy,
-      }, '*');
+      lang,
+      src,
+      accuracy,
+    }, '*');
     };
     document.documentElement.append(frame);
     console.log('[Offscreen] Iframe appended to document');

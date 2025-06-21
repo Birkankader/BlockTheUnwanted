@@ -221,8 +221,8 @@
       
       // Map settings properly - use both old and new setting names for compatibility
       textFiltering = result.textFiltering !== false;
-      ocrEnabled = result.ocrEnabled !== false && result.ocrFiltering !== false;
-      speechToTextEnabled = result.speechToTextEnabled !== false && result.videoFiltering !== false;
+      ocrEnabled = result.ocrEnabled !== false;
+      speechToTextEnabled = result.speechToTextEnabled !== false || result.videoFiltering !== false;
       communityFiltering = result.communityFiltering !== false;
       
       if (debugMode) {
@@ -287,6 +287,16 @@
     
     const lowerText = text.toLowerCase();
     return filterKeywords.some(keyword => 
+      lowerText.includes(keyword.toLowerCase())
+    );
+  }
+
+  // Get all matched keywords from text
+  function getMatchedKeywords(text) {
+    if (!text || filterKeywords.length === 0) return [];
+    
+    const lowerText = text.toLowerCase();
+    return filterKeywords.filter(keyword => 
       lowerText.includes(keyword.toLowerCase())
     );
   }
@@ -493,16 +503,16 @@
       
       // Final fallback: If this tweet has "Member" and there are blocked communities, 
       // check if it's likely a community member post
-      const fullText = tweetElement.textContent || '';
-      if (fullText.includes('Member') && blockedCommunities.length > 0) {
-        // Simple heuristic: if it's a short tweet with Member badge, likely a community reply
-        if (fullText.length < 300) {
-          if (debugMode) {
-            console.log('[Twitter Filter] 🔍 FALLBACK: Short Member tweet detected, blocking as precaution');
-          }
-          return { blocked: true, reason: 'Member post (precautionary block)', type: 'member-fallback' };
-        }
-      }
+      // const fullText = tweetElement.textContent || '';
+      // if (fullText.includes('Member') && blockedCommunities.length > 0) {
+      //   // Simple heuristic: if it's a short tweet with Member badge, likely a community reply
+      //   if (fullText.length < 300) {
+      //     if (debugMode) {
+      //       console.log('[Twitter Filter] 🔍 FALLBACK: Short Member tweet detected, blocking as precaution');
+      //     }
+      //     return { blocked: true, reason: 'Member post (precautionary block)', type: 'member-fallback' };
+      //   }
+      // }
       
       return { blocked: false };
     } catch (error) {
@@ -533,13 +543,40 @@
       content.text += ' ' + el.textContent;
     });
     
-    // Extract images for OCR analysis
-    const images = tweetElement.querySelectorAll('img[src*="pbs.twimg.com"], img[src*="video_thumb"]');
-    images.forEach(img => {
-      if (img.src && !img.src.includes('profile_images')) {
-        content.images.push(img.src);
-        content.hasMedia = true;
-      }
+    // Extract images for OCR analysis with comprehensive selectors
+    const imageSelectors = [
+      'img[src*="pbs.twimg.com"]',
+      'img[src*="video_thumb"]', 
+      '[data-testid="tweetPhoto"] img',
+      '[data-testid="card.layoutLarge.media"] img',
+      '[role="img"][src*="pbs.twimg.com"]',
+      '.css-9pa8cd img', // Twitter's image container class
+      '[style*="background-image"]' // Background images
+    ];
+    
+    imageSelectors.forEach(selector => {
+      const elements = tweetElement.querySelectorAll(selector);
+      elements.forEach(element => {
+        let imageUrl = null;
+        
+        if (element.src) {
+          imageUrl = element.src;
+        } else if (element.style.backgroundImage) {
+          // Extract URL from background-image CSS property
+          const bgMatch = element.style.backgroundImage.match(/url\(["']?([^"')]+)["']?\)/);
+          if (bgMatch) {
+            imageUrl = bgMatch[1];
+          }
+        }
+        
+        if (imageUrl && 
+            imageUrl.includes('pbs.twimg.com') && 
+            !imageUrl.includes('profile_images') &&
+            !content.images.includes(imageUrl)) {
+          content.images.push(imageUrl);
+          content.hasMedia = true;
+        }
+      });
     });
     
     // Extract video URLs
@@ -597,7 +634,7 @@
       const result = await currentAnalyzer.analyzeImage(imageUrl, filterKeywords);
       
       const analysis = {
-        containsText: result.ocrText?.length > 0 || false,
+        containsText: result.ocrText?.length > 0 || result.containsKeywords || false,
         extractedText: result.ocrText || '',
         keywords: result.detectedKeywords || [],
         confidence: result.confidence || 0,
@@ -802,48 +839,48 @@
     return '';
   }
 
-  // Hide tweet element with color-coded filter types
-  function hideTweet(tweetElement, reason = 'Blocked keyword detected', filterType = 'text') {
+  // Hide tweet element with modern color-coded filter types
+  function hideTweet(tweetElement, reason = 'Blocked keyword detected', filterType = 'text', detectedKeywords = []) {
     if (tweetElement.dataset.twitterFilterHidden === 'true') return;
     
     tweetElement.dataset.twitterFilterHidden = 'true';
     tweetElement.style.display = 'none';
     
-    // Define colors and icons for different filter types
+    // Define modern styles for different filter types
     const filterStyles = {
       text: {
-        background: '#fef3c7', // Yellow
-        border: '#fbbf24',
-        borderLeft: '#f59e0b',
-        iconColor: '#f59e0b',
+        gradient: 'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)',
+        border: '#f59e0b',
+        shadow: 'rgba(245, 158, 11, 0.15)',
         textColor: '#92400e',
+        badgeColor: '#f59e0b',
         icon: '📝',
         label: 'Text Filter'
       },
       image: {
-        background: '#dbeafe', // Blue
-        border: '#60a5fa',
-        borderLeft: '#3b82f6',
-        iconColor: '#3b82f6',
+        gradient: 'linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)',
+        border: '#3b82f6',
+        shadow: 'rgba(59, 130, 246, 0.15)',
         textColor: '#1e40af',
+        badgeColor: '#3b82f6',
         icon: '🖼️',
         label: 'Image OCR'
       },
       video: {
-        background: '#f3e8ff', // Purple
-        border: '#a78bfa',
-        borderLeft: '#8b5cf6',
-        iconColor: '#8b5cf6',
+        gradient: 'linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%)',
+        border: '#8b5cf6',
+        shadow: 'rgba(139, 92, 246, 0.15)',
         textColor: '#5b21b6',
+        badgeColor: '#8b5cf6',
         icon: '🎥',
         label: 'Video Analysis'
       },
       community: {
-        background: '#fecaca', // Red
-        border: '#f87171',
-        borderLeft: '#ef4444',
-        iconColor: '#ef4444',
+        gradient: 'linear-gradient(135deg, #fecaca 0%, #fca5a5 100%)',
+        border: '#ef4444',
+        shadow: 'rgba(239, 68, 68, 0.15)',
         textColor: '#dc2626',
+        badgeColor: '#ef4444',
         icon: '👥',
         label: 'Community Block'
       }
@@ -851,44 +888,146 @@
     
     const style = filterStyles[filterType] || filterStyles.text;
     
-    // Create filtered message
+    // Format detected keywords for display
+    let keywordDisplay = '';
+    if (detectedKeywords && detectedKeywords.length > 0) {
+      keywordDisplay = `
+        <div style="
+          margin: 12px 0 8px 0;
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+          align-items: center;
+        ">
+          <span style="
+            font-size: 11px;
+            color: ${style.textColor};
+            opacity: 0.7;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+          ">Detected:</span>
+          ${detectedKeywords.map(keyword => `
+            <span style="
+              background: ${style.badgeColor};
+              color: white;
+              padding: 2px 8px;
+              border-radius: 12px;
+              font-size: 11px;
+              font-weight: 500;
+              box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            ">${keyword}</span>
+          `).join('')}
+        </div>
+      `;
+    }
+    
+    // Create modern filtered message
     const filteredDiv = document.createElement('div');
     filteredDiv.className = 'twitter-filter-hidden';
     filteredDiv.innerHTML = `
       <div style="
-        padding: 16px;
-        margin: 8px 0;
-        background: ${style.background};
+        position: relative;
+        padding: 20px;
+        margin: 12px 0;
+        background: ${style.gradient};
         border: 1px solid ${style.border};
-        border-left: 4px solid ${style.borderLeft};
-        border-radius: 8px;
+        border-radius: 16px;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        box-shadow: 0 4px 12px ${style.shadow};
+        backdrop-filter: blur(10px);
+        overflow: hidden;
       ">
-        <div style="display: flex; align-items: center; justify-content: space-between;">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 16px;">${style.icon}</span>
-            <span style="color: ${style.textColor}; font-weight: 500; font-size: 14px;">${style.label}</span>
+        <!-- Modern header -->
+        <div style="
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 8px;
+        ">
+          <div style="
+            display: flex;
+            align-items: center;
+            gap: 12px;
+          ">
+            <div style="
+              width: 40px;
+              height: 40px;
+              background: white;
+              border-radius: 12px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 18px;
+              box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            ">${style.icon}</div>
+            <div>
+              <div style="
+                color: ${style.textColor};
+                font-weight: 600;
+                font-size: 15px;
+                margin-bottom: 2px;
+              ">${style.label}</div>
+              <div style="
+                color: ${style.textColor};
+                font-size: 12px;
+                opacity: 0.7;
+              ">Content blocked by filter</div>
+            </div>
           </div>
           <button class="show-anyway-btn" style="
-            background: #6b7280;
-            color: white;
+            background: rgba(255, 255, 255, 0.9);
+            color: ${style.textColor};
             border: none;
-            padding: 4px 12px;
-            border-radius: 4px;
+            padding: 8px 16px;
+            border-radius: 20px;
             font-size: 12px;
             cursor: pointer;
-            font-weight: 500;
-          ">Show Anyway</button>
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            transition: all 0.2s ease;
+            backdrop-filter: blur(10px);
+          " onmouseover="this.style.background='white'; this.style.transform='translateY(-1px)'" 
+             onmouseout="this.style.background='rgba(255, 255, 255, 0.9)'; this.style.transform='translateY(0)'">
+            Show Anyway
+          </button>
         </div>
-        <p style="margin: 8px 0 0 0; color: ${style.textColor}; font-size: 12px; opacity: 0.8;">${reason}</p>
+        
+        ${keywordDisplay}
+        
+        <!-- Reason -->
+        <div style="
+          margin-top: ${keywordDisplay ? '8px' : '12px'};
+          color: ${style.textColor};
+          font-size: 13px;
+          opacity: 0.8;
+          line-height: 1.4;
+        ">${reason}</div>
+        
+        <!-- Decorative element -->
+        <div style="
+          position: absolute;
+          top: -20px;
+          right: -20px;
+          width: 60px;
+          height: 60px;
+          background: rgba(255, 255, 255, 0.1);
+          border-radius: 50%;
+          pointer-events: none;
+        "></div>
       </div>
     `;
     
-    // Add show anyway functionality
+    // Add show anyway functionality with smooth animation
     const showBtn = filteredDiv.querySelector('.show-anyway-btn');
     showBtn.addEventListener('click', () => {
-      tweetElement.style.display = '';
-      filteredDiv.remove();
+      filteredDiv.style.transition = 'all 0.3s ease';
+      filteredDiv.style.opacity = '0';
+      filteredDiv.style.transform = 'translateY(-10px)';
+      setTimeout(() => {
+        tweetElement.style.display = '';
+        filteredDiv.remove();
+      }, 300);
     });
     
     tweetElement.parentNode.insertBefore(filteredDiv, tweetElement);
@@ -898,7 +1037,7 @@
     saveStats();
     
     if (debugMode) {
-      console.log(`[Twitter Filter] Tweet hidden by ${filterType}:`, reason);
+      console.log(`[Twitter Filter] Tweet hidden by ${filterType}:`, reason, detectedKeywords);
     }
   }
 
@@ -917,6 +1056,139 @@
     if (debugMode) {
       console.log('[Twitter Filter] Tweet shown (filter disabled)');
     }
+  }
+
+  // Dynamic filtering rules based on current settings
+  function applyFilteringRules(tweet, analysisResults) {
+    if (!filteringEnabled) {
+      // Master filter disabled - show tweet
+      if (tweet.dataset.twitterFilterHidden === 'true') {
+        showTweet(tweet);
+      }
+      return;
+    }
+
+    // Filter analysis results based on current toggle states
+    const activeResults = analysisResults.filter(result => {
+      switch (result.type) {
+        case 'text':
+          return textFiltering !== false;
+        case 'image':
+          return ocrEnabled !== false;
+        case 'video':
+          return speechToTextEnabled !== false;
+        case 'community':
+          return communityFiltering !== false;
+        default:
+          return true;
+      }
+    });
+
+    if (debugMode) {
+      console.log('[Twitter Filter] 🔄 DYNAMIC FILTERING:', {
+        totalResults: analysisResults.length,
+        activeResults: activeResults.length,
+        currentToggles: {
+          textFiltering,
+          ocrEnabled,
+          speechToTextEnabled,
+          communityFiltering,
+          masterFilter: filteringEnabled
+        },
+        allResults: analysisResults.map(r => ({ type: r.type, keywords: r.detectedKeywords })),
+        activeResultTypes: activeResults.map(r => r.type),
+        filteredOut: analysisResults.filter(r => !activeResults.includes(r)).map(r => ({ type: r.type, keywords: r.detectedKeywords }))
+      });
+    }
+
+    if (activeResults.length > 0) {
+      // Determine priority order: OCR > Text > Video > Community
+      const priorityOrder = ['image', 'text', 'video', 'community'];
+      const sortedResults = activeResults.sort((a, b) => {
+        const aPriority = priorityOrder.indexOf(a.type);
+        const bPriority = priorityOrder.indexOf(b.type);
+        return aPriority - bPriority;
+      });
+
+      const primaryReason = sortedResults[0];
+      const additionalSources = sortedResults.length > 1 ? 
+        ` (also found in ${sortedResults.slice(1).map(r => r.type).join(', ')})` : '';
+      
+      // Store the filter types that caused this tweet to be blocked
+      const filterTypes = sortedResults.map(r => r.type);
+      tweet.dataset.twitterFilterTypes = JSON.stringify(filterTypes);
+      
+      // Collect all detected keywords from active analysis results
+      const allDetectedKeywords = sortedResults
+        .filter(result => result.detectedKeywords && result.detectedKeywords.length > 0)
+        .flatMap(result => result.detectedKeywords)
+        .filter((keyword, index, arr) => arr.indexOf(keyword) === index); // Remove duplicates
+      
+      hideTweet(tweet, `${primaryReason.reason}${additionalSources}`, primaryReason.type, allDetectedKeywords);
+      
+      if (debugMode) {
+        console.log('[Twitter Filter] 🔴 TWEET BLOCKED:', {
+          primaryFilter: primaryReason.type,
+          allActiveFilters: filterTypes,
+          detectedKeywords: allDetectedKeywords,
+          reason: primaryReason.reason
+        });
+      }
+    } else {
+      // No active filters matched - show tweet
+      if (tweet.dataset.twitterFilterHidden === 'true') {
+        showTweet(tweet);
+        if (debugMode) {
+          console.log('[Twitter Filter] 🟢 TWEET UNBLOCKED: No active filters matched');
+        }
+      }
+    }
+  }
+
+  // Re-evaluate all tweets when settings change
+  function reEvaluateAllTweets() {
+    console.log('[Twitter Filter] 🔄 RE-EVALUATING ALL TWEETS due to settings change');
+    console.log('[Twitter Filter] Current settings:', {
+      textFiltering,
+      ocrEnabled,
+      speechToTextEnabled,
+      communityFiltering,
+      filteringEnabled
+    });
+
+    const tweets = document.querySelectorAll('[data-testid="tweet"]');
+    let reEvaluatedCount = 0;
+    let withAnalysisCount = 0;
+    let changedCount = 0;
+
+    tweets.forEach((tweet, index) => {
+      const analysisData = tweet.dataset.twitterFilterAnalysis;
+      if (analysisData) {
+        withAnalysisCount++;
+        try {
+          const analysisResults = JSON.parse(analysisData);
+          const wasHidden = tweet.dataset.twitterFilterHidden === 'true';
+          
+          applyFilteringRules(tweet, analysisResults);
+          reEvaluatedCount++;
+          
+          const isNowHidden = tweet.dataset.twitterFilterHidden === 'true';
+          if (wasHidden !== isNowHidden) {
+            changedCount++;
+            console.log(`[Twitter Filter] 🔄 Tweet ${index} visibility changed: ${wasHidden ? 'hidden' : 'visible'} → ${isNowHidden ? 'hidden' : 'visible'}`);
+          }
+        } catch (error) {
+          console.warn('[Twitter Filter] Failed to parse analysis data for tweet:', error);
+        }
+      }
+    });
+
+    console.log(`[Twitter Filter] ✅ Re-evaluation complete:`, {
+      totalTweets: tweets.length,
+      withAnalysis: withAnalysisCount,
+      reEvaluated: reEvaluatedCount,
+      visibilityChanged: changedCount
+    });
   }
 
   // Enhanced tweet processing with comprehensive content analysis
@@ -940,7 +1212,10 @@
     }
     
     const analysisPromises = tweets.map(async (tweet) => {
-      if (tweet.dataset.twitterFilterProcessed === 'true') return null;
+      // Skip if already processed AND has cached analysis (not cleared)
+      if (tweet.dataset.twitterFilterProcessed === 'true' && tweet.dataset.twitterFilterAnalysis) {
+        return null;
+      }
       
       tweet.dataset.twitterFilterProcessed = 'true';
       
@@ -952,13 +1227,17 @@
         if (communityFiltering !== false) {
           const communityCheck = isFromBlockedCommunity(tweet);
           if (communityCheck.blocked) {
-          analysisResults.push({
-            type: 'community',
-            matched: true,
-            content: communityCheck.reason,
-            reason: `Blocked ${communityCheck.reason}`,
-            communityType: communityCheck.type
-          });
+            // Extract community name from reason (format: "Community: Name")
+            const communityName = communityCheck.reason.replace(/^(Community: |Following Community: |Member following )/, '');
+            
+            analysisResults.push({
+              type: 'community',
+              matched: true,
+              content: communityCheck.reason,
+              reason: `Blocked community content`,
+              communityType: communityCheck.type,
+              detectedKeywords: [communityName]
+            });
           
             if (debugMode) {
               console.log('[Twitter Filter] 🔴 BLOCKING TWEET - Community match:', communityCheck);
@@ -974,13 +1253,14 @@
         
         // Text analysis (check if text filtering is enabled)
         if (content.text && textFiltering !== false) {
-          const textMatch = containsBlockedKeyword(content.text);
-          if (textMatch) {
+          const textKeywords = getMatchedKeywords(content.text);
+          if (textKeywords.length > 0) {
             analysisResults.push({
               type: 'text',
               matched: true,
               content: content.text,
-              reason: 'Direct text match'
+              reason: `Text contains blocked keywords`,
+              detectedKeywords: textKeywords
             });
           }
         }
@@ -989,10 +1269,12 @@
         if (content.images.length > 0 && ocrEnabled) {
           if (debugMode) {
             console.log(`[Twitter Filter] 🔍 OCR ANALYSIS STARTING - Processing ${content.images.length} images`);
+            console.log(`[Twitter Filter] Images found:`, content.images);
             console.log(`[Twitter Filter] OCR Settings:`, {
               ocrEnabled,
               textFiltering,
               filterKeywords: filterKeywords.length,
+              confidenceThreshold,
               masterFilterEnabled: filteringEnabled
             });
           }
@@ -1013,8 +1295,9 @@
                 type: 'image',
                 matched: true,
                 content: ocrResult.extractedText,
-                reason: `OCR detected keywords: ${ocrResult.keywords.join(', ')} (${Math.round(ocrResult.confidence * 100)}% confidence)`,
-                confidence: ocrResult.confidence
+                reason: `Image OCR detected blocked content (${Math.round(ocrResult.confidence * 100)}% confidence)`,
+                confidence: ocrResult.confidence,
+                detectedKeywords: ocrResult.keywords
               });
             }
           }
@@ -1043,52 +1326,19 @@
                 type: 'video',
                 matched: true,
                 content: videoResult.transcript,
-                reason: `Video analysis detected keywords: ${videoResult.keywords.join(', ')} (${Math.round(videoResult.confidence * 100)}% confidence)`,
-                confidence: videoResult.confidence
+                reason: `Video analysis detected blocked content (${Math.round(videoResult.confidence * 100)}% confidence)`,
+                confidence: videoResult.confidence,
+                detectedKeywords: videoResult.keywords
               });
             }
           }
         }
         
-        // Block tweet if any analysis found matches AND master filtering is enabled
-        if (analysisResults.length > 0 && filteringEnabled) {
-          const primaryReason = analysisResults[0];
-          const additionalSources = analysisResults.length > 1 ? 
-            ` (also found in ${analysisResults.slice(1).map(r => r.type).join(', ')})` : '';
-          
-          // Store the filter types that caused this tweet to be blocked
-          const filterTypes = analysisResults.map(r => r.type);
-          tweet.dataset.twitterFilterTypes = JSON.stringify(filterTypes);
-          
-          hideTweet(tweet, `${primaryReason.reason}${additionalSources}`, primaryReason.type);
-          
-          if (debugMode) {
-            console.log('[Twitter Filter] 🔴 TWEET BLOCKED:', {
-              tweet: tweet,
-              analysisResults: analysisResults,
-              content: content,
-              filterTypes: filterTypes,
-              masterFilterEnabled: filteringEnabled
-            });
-          }
-        } else if (analysisResults.length > 0 && !filteringEnabled) {
-          // Analysis found matches but master filtering is disabled
-          if (debugMode) {
-            console.log('[Twitter Filter] 🟡 ANALYSIS FOUND MATCHES BUT MASTER FILTER DISABLED:', {
-              analysisResults: analysisResults.map(r => ({ type: r.type, reason: r.reason })),
-              masterFilterEnabled: filteringEnabled
-            });
-          }
-          // Ensure tweet is visible since master filtering is off
-          if (tweet.dataset.twitterFilterHidden === 'true') {
-            showTweet(tweet);
-          }
-        } else {
-          // If no filters matched, ensure tweet is visible
-          if (tweet.dataset.twitterFilterHidden === 'true') {
-            showTweet(tweet);
-          }
-        }
+        // Store ALL analysis results for dynamic filtering
+        tweet.dataset.twitterFilterAnalysis = JSON.stringify(analysisResults);
+        
+        // Apply current filtering rules dynamically
+        applyFilteringRules(tweet, analysisResults);
         
         return { tweet, analysisResults, content };
       } catch (error) {
@@ -1125,6 +1375,120 @@
       });
     }
   }
+
+  // Listen for settings changes from popup
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    console.log('[Twitter Filter] 📨 Received message:', message);
+    
+    if (message.action === 'settingsChanged') {
+      console.log('[Twitter Filter] 📢 Settings changed, reloading and re-evaluating tweets');
+      
+      // Reload settings and re-evaluate all tweets
+      loadSettings().then(() => {
+        console.log('[Twitter Filter] ⚙️ Settings reloaded, starting re-evaluation...');
+        
+        // Clear all processing flags to force re-evaluation with new keywords
+        document.querySelectorAll('[data-twitter-filter-processed="true"]').forEach(tweet => {
+          tweet.dataset.twitterFilterProcessed = 'false';
+          // Clear analysis cache to force fresh analysis
+          delete tweet.dataset.twitterFilterAnalysis;
+        });
+        
+        // Clear OCR and video analysis caches to force re-analysis with new keywords
+        ocrAnalysisCache.clear();
+        videoAnalysisCache.clear();
+        
+        console.log('[Twitter Filter] 🧹 Cleared analysis caches for fresh OCR/video analysis with new keywords');
+        
+        // Re-evaluate all tweets with new settings
+        reEvaluateAllTweets();
+        
+        // Force comprehensive re-processing of all tweets including OCR
+        setTimeout(() => {
+          console.log('[Twitter Filter] 🔄 Starting comprehensive re-processing with new keywords...');
+          processTweets();
+        }, 100);
+        
+        // Additional processing for tweets that might have images loaded after initial scan
+        setTimeout(() => {
+          console.log('[Twitter Filter] 🔍 Secondary scan for expanded tweets with images...');
+          processTweets();
+        }, 500);
+        
+        sendResponse({ success: true, message: 'Settings reloaded and tweets re-evaluated' });
+      }).catch(error => {
+        console.error('[Twitter Filter] ❌ Error reloading settings:', error);
+        sendResponse({ success: false, error: error.message });
+      });
+      
+      return true; // Indicates that response is sent asynchronously
+    }
+    
+    // Handle other message types
+    switch (message.action) {
+      case 'tierChanged':
+        // Handle tier change from popup
+        const tier = message.tier;
+        const apiKey = message.apiKey;
+        
+        if (debugMode) {
+          console.log('[Twitter Filter] Tier changed to:', tier);
+        }
+        
+        // Reinitialize analyzer with new tier
+        const tierSettings = {
+          premiumTier: tier === 'premium',
+          openaiApiKey: apiKey || ''
+        };
+        
+        initializeAnalyzer(tierSettings);
+        sendResponse({ success: true });
+        return true;
+        
+      case 'debugCommunities':
+        // Debug community detection
+        console.log('[Twitter Filter] === COMMUNITY DEBUG MODE ACTIVE ===');
+        console.log('[Twitter Filter] Blocked communities:', message.communities);
+        blockedCommunities = message.communities || [];
+        debugMode = true;
+        
+        // Test community detection on current tweets
+        setTimeout(() => {
+          const tweets = document.querySelectorAll('[data-testid="tweet"], article[role="article"]');
+          console.log('[Twitter Filter] Found', tweets.length, 'tweets for community testing');
+          
+          tweets.forEach((tweet, index) => {
+            console.log(`[Twitter Filter] Testing tweet ${index + 1}:`);
+            console.log('[Twitter Filter] Tweet HTML:', tweet.outerHTML.substring(0, 300));
+            console.log('[Twitter Filter] Tweet text:', tweet.textContent.substring(0, 200));
+            
+            const result = isFromBlockedCommunity(tweet);
+            console.log('[Twitter Filter] Community check result:', result);
+            
+            if (result.blocked) {
+              console.log('[Twitter Filter] 🔴 WOULD BLOCK:', result.reason);
+            }
+          });
+        }, 1000);
+        
+        sendResponse({ success: true, debug: 'Community debug mode activated' });
+        return true;
+        
+      case 'getStats':
+        sendResponse({
+          filteredCount,
+          performanceStats,
+          filterKeywords,
+          filteringEnabled,
+          debugMode
+        });
+        return true;
+        
+      default:
+        sendResponse({ success: false, error: 'Unknown action' });
+        return false;
+    }
+  });
 
   // Initialize content filter
   async function initializeFilter() {
@@ -1201,196 +1565,6 @@
       console.log('[Twitter Filter] Content filter initialized');
     }
   }
-
-  // Listen for messages from popup
-  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (message.type === 'SETTINGS_UPDATED') {
-      console.log('[Twitter Filter] Settings updated from popup:', message.settings);
-      
-      // Update local settings
-      const newSettings = message.settings;
-      filterKeywords = Array.isArray(newSettings.filterKeywords) ? newSettings.filterKeywords : [];
-      blockedCommunities = Array.isArray(newSettings.blockedCommunities) ? newSettings.blockedCommunities : [];
-      filteringEnabled = newSettings.filteringEnabled !== false;
-      debugMode = newSettings.debugMode || false;
-      confidenceThreshold = (newSettings.confidenceThreshold || 80) / 100; // Convert percentage to decimal
-      
-      // Map popup settings to content script variables
-      textFiltering = newSettings.textFiltering !== false;
-      ocrEnabled = newSettings.ocrEnabled || newSettings.ocrFiltering || false;
-      speechToTextEnabled = newSettings.speechToTextEnabled || newSettings.videoFiltering || false;
-      communityFiltering = newSettings.communityFiltering !== false;
-      
-      if (debugMode) {
-        console.log('[Twitter Filter] Filter toggles updated:', {
-          textFiltering,
-          ocrEnabled,
-          speechToTextEnabled,
-          communityFiltering,
-          filteringEnabled,
-          masterFilterEnabled: filteringEnabled
-        });
-      }
-      
-      // Smart filtering update - only show tweets that should no longer be hidden
-      document.querySelectorAll('[data-twitter-filter-hidden="true"]').forEach(tweet => {
-        try {
-          const filterTypes = JSON.parse(tweet.dataset.twitterFilterTypes || '[]');
-          let shouldStillBeHidden = false;
-          
-          // Check if any of the filter types that caused this tweet to be hidden are still active
-          if (filterTypes.includes('text') && textFiltering !== false) shouldStillBeHidden = true;
-          if (filterTypes.includes('image') && ocrEnabled) shouldStillBeHidden = true;
-          if (filterTypes.includes('video') && speechToTextEnabled) shouldStillBeHidden = true;
-          if (filterTypes.includes('community') && communityFiltering !== false) shouldStillBeHidden = true;
-          
-          // If no active filters match the tweet's blocked reasons, show it
-          if (!shouldStillBeHidden || !filteringEnabled) {
-            showTweet(tweet);
-          }
-        } catch (error) {
-          // If we can't parse the filter types, reset the tweet processing
-          tweet.dataset.twitterFilterProcessed = 'false';
-        }
-      });
-      
-      // Clear processing flags for new content to be re-evaluated
-      document.querySelectorAll('[data-twitter-filter-processed="true"]').forEach(tweet => {
-        if (tweet.dataset.twitterFilterHidden !== 'true') {
-          tweet.dataset.twitterFilterProcessed = 'false';
-        }
-      });
-      
-      // Re-process visible tweets with new settings
-      processTweets();
-      
-      sendResponse({ success: true });
-      return true;
-    }
-    
-    switch (message.action) {
-      case 'updateSettings':
-        // Update all settings from popup
-        const newSettings = message.settings;
-        
-        // Ensure filterKeywords is always an array
-        filterKeywords = Array.isArray(newSettings.filterKeywords) ? newSettings.filterKeywords : [];
-        blockedCommunities = Array.isArray(newSettings.blockedCommunities) ? newSettings.blockedCommunities : [];
-        filteringEnabled = newSettings.filteringEnabled !== false;
-        debugMode = newSettings.debugMode || false;
-        confidenceThreshold = (newSettings.confidenceThreshold || 80) / 100; // Convert percentage to decimal
-        ocrEnabled = newSettings.ocrEnabled !== false;
-        speechToTextEnabled = newSettings.speechToTextEnabled !== false;
-        
-        console.log('[Twitter Filter] Settings updated from popup:', {
-          filterKeywords,
-          blockedCommunities,
-          filteringEnabled,
-          confidenceThreshold,
-          ocrEnabled,
-          speechToTextEnabled
-        });
-        
-        // Smart filtering update - only show tweets that should no longer be hidden
-        document.querySelectorAll('[data-twitter-filter-hidden="true"]').forEach(tweet => {
-          try {
-            const filterTypes = JSON.parse(tweet.dataset.twitterFilterTypes || '[]');
-            let shouldStillBeHidden = false;
-            
-            // Map settings to current variables
-            const currentTextFiltering = newSettings.textFiltering !== false;
-            const currentOcrEnabled = newSettings.ocrEnabled !== false;
-            const currentSpeechToTextEnabled = newSettings.speechToTextEnabled !== false;
-            const currentCommunityFiltering = newSettings.communityFiltering !== false;
-            
-            // Check if any of the filter types that caused this tweet to be hidden are still active
-            if (filterTypes.includes('text') && currentTextFiltering) shouldStillBeHidden = true;
-            if (filterTypes.includes('image') && currentOcrEnabled) shouldStillBeHidden = true;
-            if (filterTypes.includes('video') && currentSpeechToTextEnabled) shouldStillBeHidden = true;
-            if (filterTypes.includes('community') && currentCommunityFiltering) shouldStillBeHidden = true;
-            
-            // If no active filters match the tweet's blocked reasons, show it
-            if (!shouldStillBeHidden || !filteringEnabled) {
-              showTweet(tweet);
-            }
-          } catch (error) {
-            // If we can't parse the filter types, reset the tweet processing
-            tweet.dataset.twitterFilterProcessed = 'false';
-          }
-        });
-        
-        // Clear processing flags for new content to be re-evaluated
-        document.querySelectorAll('[data-twitter-filter-processed="true"]').forEach(tweet => {
-          if (tweet.dataset.twitterFilterHidden !== 'true') {
-            tweet.dataset.twitterFilterProcessed = 'false';
-          }
-        });
-        
-        // Process visible tweets with new settings
-        processTweets();
-        
-        sendResponse({ success: true });
-        break;
-        
-      case 'tierChanged':
-        // Handle tier change from popup
-        const tier = message.tier;
-        const apiKey = message.apiKey;
-        
-        if (debugMode) {
-          console.log('[Twitter Filter] Tier changed to:', tier);
-        }
-        
-        // Reinitialize analyzer with new tier
-        const tierSettings = {
-          premiumTier: tier === 'premium',
-          openaiApiKey: apiKey || ''
-        };
-        
-        initializeAnalyzer(tierSettings);
-        sendResponse({ success: true });
-        break;
-        
-      case 'debugCommunities':
-        // Debug community detection
-        console.log('[Twitter Filter] === COMMUNITY DEBUG MODE ACTIVE ===');
-        console.log('[Twitter Filter] Blocked communities:', message.communities);
-        blockedCommunities = message.communities || [];
-        debugMode = true;
-        
-        // Test community detection on current tweets
-        setTimeout(() => {
-          const tweets = document.querySelectorAll('[data-testid="tweet"], article[role="article"]');
-          console.log('[Twitter Filter] Found', tweets.length, 'tweets for community testing');
-          
-          tweets.forEach((tweet, index) => {
-            console.log(`[Twitter Filter] Testing tweet ${index + 1}:`);
-            console.log('[Twitter Filter] Tweet HTML:', tweet.outerHTML.substring(0, 300));
-            console.log('[Twitter Filter] Tweet text:', tweet.textContent.substring(0, 200));
-            
-            const result = isFromBlockedCommunity(tweet);
-            console.log('[Twitter Filter] Community check result:', result);
-            
-            if (result.blocked) {
-              console.log('[Twitter Filter] 🔴 WOULD BLOCK:', result.reason);
-            }
-          });
-        }, 1000);
-        
-        sendResponse({ success: true, debug: 'Community debug mode activated' });
-        break;
-        
-      case 'getStats':
-        sendResponse({
-          filteredCount,
-          performanceStats,
-          filterKeywords,
-          filteringEnabled,
-          debugMode
-        });
-        break;
-    }
-  });
 
   // Wait for page to load, then initialize
   if (document.readyState === 'loading') {

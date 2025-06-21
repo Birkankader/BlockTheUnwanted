@@ -59,24 +59,31 @@ async function setupOffscreenDocument() {
 }
 
 async function performOcrViaOffscreen(imageUrl) {
-    console.log('performOcrViaOffscreen', imageUrl);
+    console.log('[Background] performOcrViaOffscreen', imageUrl);
     await setupOffscreenDocument();
   
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
+        console.log('[Background] OCR operation timed out');
         reject(new Error('OCR operation timed out after 30 seconds.'));
       }, 30000);
 
+      const requestId = `ocr_${Date.now()}_${Math.random()}`;
+      console.log('[Background] Created OCR request with ID:', requestId);
+
       // Create a unique message handler for this request
       const messageHandler = (message, sender, sendResponse) => {
-        if (message.action === 'ocrResponse' && message.requestId === imageUrl) {
-          console.log('[Background] OCR response received:', message);
+        console.log('[Background] Received message:', message);
+        if (message.action === 'ocrResponse' && message.requestId === requestId) {
+          console.log('[Background] OCR response received for request:', requestId, message);
           chrome.runtime.onMessage.removeListener(messageHandler);
           clearTimeout(timeout);
           
           if (message.error) {
+            console.log('[Background] OCR error:', message.error);
             reject(new Error(message.error));
           } else {
+            console.log('[Background] OCR success:', message.result);
             resolve(message.result);
           }
         }
@@ -86,12 +93,14 @@ async function performOcrViaOffscreen(imageUrl) {
       chrome.runtime.onMessage.addListener(messageHandler);
 
       // Send message to offscreen document
+      console.log('[Background] Sending OCR request to offscreen document');
       chrome.runtime.sendMessage({
         target: 'offscreen',
         action: 'recognize',
         imageUrl: imageUrl,
-        requestId: imageUrl
+        requestId: requestId
       }).catch(error => {
+        console.error('[Background] Failed to send message to offscreen:', error);
         chrome.runtime.onMessage.removeListener(messageHandler);
         clearTimeout(timeout);
         reject(new Error(error.message || 'Failed to send message to offscreen document'));

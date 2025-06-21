@@ -133,7 +133,7 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
           // Use the keyword detection from background script
           results.detectedKeywords = ocrResult.detectedKeywords || [];
           results.containsKeywords = ocrResult.shouldBlock || false;
-          results.confidence = Math.max(results.confidence, ocrResult.confidence || 0);
+            results.confidence = Math.max(results.confidence, ocrResult.confidence || 0);
           
           if (results.containsKeywords) {
             results.analysisDetails += `⚠️ Detected blocked keywords: ${results.detectedKeywords.join(', ')}. `;

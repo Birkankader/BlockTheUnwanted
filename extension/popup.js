@@ -40,7 +40,7 @@ document.addEventListener('DOMContentLoaded', function() {
         blockedCommunities: result.blockedCommunities || [],
         filteringEnabled: result.filteringEnabled !== false,
         textFiltering: result.textFiltering !== false,
-        ocrEnabled: result.ocrEnabled || false,
+        ocrEnabled: result.ocrEnabled !== false,
         ocrFiltering: result.ocrFiltering || false,
         speechToTextEnabled: result.speechToTextEnabled || false,
         videoFiltering: result.videoFiltering || false,
@@ -100,30 +100,34 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Filter toggles with content script notification
-    document.getElementById('text-filtering').addEventListener('change', (e) => {
+    document.getElementById('text-filtering').addEventListener('change', async (e) => {
+      console.log('[Popup] Text filtering changed to:', e.target.checked);
       settings.textFiltering = e.target.checked;
-      saveSettings();
-      notifyContentScript();
+      await saveSettings();
+      await notifyContentScript();
     });
 
-    document.getElementById('ocr-filtering').addEventListener('change', (e) => {
+    document.getElementById('ocr-filtering').addEventListener('change', async (e) => {
+      console.log('[Popup] OCR filtering changed to:', e.target.checked);
       settings.ocrEnabled = e.target.checked;
       settings.ocrFiltering = e.target.checked;
-      saveSettings();
-      notifyContentScript();
+      await saveSettings();
+      await notifyContentScript();
     });
 
-    document.getElementById('video-filtering').addEventListener('change', (e) => {
+    document.getElementById('video-filtering').addEventListener('change', async (e) => {
+      console.log('[Popup] Video filtering changed to:', e.target.checked);
       settings.speechToTextEnabled = e.target.checked;
       settings.videoFiltering = e.target.checked;
-      saveSettings();
-      notifyContentScript();
+      await saveSettings();
+      await notifyContentScript();
     });
 
-    document.getElementById('community-filtering').addEventListener('change', (e) => {
+    document.getElementById('community-filtering').addEventListener('change', async (e) => {
+      console.log('[Popup] Community filtering changed to:', e.target.checked);
       settings.communityFiltering = e.target.checked;
-      saveSettings();
-      notifyContentScript();
+      await saveSettings();
+      await notifyContentScript();
     });
 
     // Tier selection
@@ -133,11 +137,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Confidence slider
     const slider = document.getElementById('confidence-slider');
-    slider.addEventListener('input', (e) => {
+    slider.addEventListener('input', async (e) => {
+      console.log('[Popup] Confidence threshold changed to:', e.target.value + '%');
       settings.confidenceThreshold = parseInt(e.target.value);
       document.getElementById('confidence-value').textContent = e.target.value + '%';
-      saveSettings();
-      notifyContentScript();
+      await saveSettings();
+      await notifyContentScript();
     });
 
     // Action buttons
@@ -162,14 +167,16 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   // Master filter toggle
-  function toggleMasterFilter() {
+  async function toggleMasterFilter() {
     settings.filteringEnabled = !settings.filteringEnabled;
+    console.log('[Popup] Master filter changed to:', settings.filteringEnabled);
+    
     const toggle = document.getElementById('master-toggle');
     toggle.classList.toggle('active', settings.filteringEnabled);
     
     updateStatusText();
-    saveSettings();
-    notifyContentScript();
+    await saveSettings();
+    await notifyContentScript();
   }
 
   // Update status text
@@ -350,7 +357,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Update filter toggles
     document.getElementById('text-filtering').checked = settings.textFiltering !== false;
-    document.getElementById('ocr-filtering').checked = settings.ocrEnabled || settings.ocrFiltering || false;
+    document.getElementById('ocr-filtering').checked = settings.ocrEnabled !== false;
     document.getElementById('video-filtering').checked = settings.speechToTextEnabled || settings.videoFiltering || false;
     document.getElementById('community-filtering').checked = settings.communityFiltering !== false;
     
@@ -451,16 +458,40 @@ document.addEventListener('DOMContentLoaded', function() {
   // Notify content script of settings changes
   async function notifyContentScript() {
     try {
+      console.log('[Popup] Attempting to notify content script...');
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      console.log('[Popup] Current tab:', tab?.url);
+      
       if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
-        await chrome.tabs.sendMessage(tab.id, {
-          type: 'SETTINGS_UPDATED',
-          settings: settings
+        console.log('[Popup] Sending settingsChanged message to tab:', tab.id);
+        const response = await chrome.tabs.sendMessage(tab.id, {
+          action: 'settingsChanged'
         });
-        console.log('Settings updated, content script notified');
+        console.log('[Popup] ✅ Settings updated, content script notified. Response:', response);
+      } else {
+        console.log('[Popup] ⚠️ Not on Twitter/X, skipping notification');
       }
     } catch (error) {
-      console.log('Could not notify content script:', error);
+      console.error('[Popup] ❌ Could not notify content script:', error);
+      
+      // Try alternative method - broadcast to all tabs
+      try {
+        const tabs = await chrome.tabs.query({});
+        for (const tab of tabs) {
+          if (tab.url && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
+            try {
+              await chrome.tabs.sendMessage(tab.id, {
+                action: 'settingsChanged'
+              });
+              console.log('[Popup] ✅ Alternative: Notified tab', tab.id);
+            } catch (tabError) {
+              console.log('[Popup] Failed to notify tab', tab.id, ':', tabError.message);
+            }
+          }
+        }
+      } catch (broadcastError) {
+        console.error('[Popup] Broadcast also failed:', broadcastError);
+      }
     }
   }
 
