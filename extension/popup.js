@@ -1,7 +1,7 @@
-// Twitter Content Filter Pro - Popup Script
+// Modern Twitter Filter Pro - Popup Script
 document.addEventListener('DOMContentLoaded', function() {
   let settings = {};
-  let currentTab = 'filter';
+  let currentTab = 'keywords';
 
   // Load current settings with enhanced debugging
   async function loadSettings() {

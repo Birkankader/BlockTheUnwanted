@@ -1,0 +1,390 @@
+// Modern Twitter Filter Pro - Popup Script
+document.addEventListener('DOMContentLoaded', function() {
+  let settings = {};
+  let currentTab = 'keywords';
+
+  // Initialize the popup
+  async function init() {
+    await loadSettings();
+    setupEventListeners();
+    renderKeywords();
+    renderCommunities();
+    updateUI();
+    updateStats();
+  }
+
+  // Load settings from Chrome storage
+  async function loadSettings() {
+    try {
+      const result = await chrome.storage.local.get([
+        'filterKeywords', 
+        'blockedCommunities',
+        'filteringEnabled', 
+        'textFiltering',
+        'ocrFiltering',
+        'videoFiltering',
+        'communityFiltering',
+        'confidenceThreshold',
+        'openaiApiKey',
+        'premiumTier',
+        'filteredCount',
+        'todayCount',
+        'ocrDetections',
+        'avgConfidence'
+      ]);
+      
+      settings = {
+        filterKeywords: result.filterKeywords || [],
+        blockedCommunities: result.blockedCommunities || [],
+        filteringEnabled: result.filteringEnabled !== false,
+        textFiltering: result.textFiltering !== false,
+        ocrFiltering: result.ocrFiltering || false,
+        videoFiltering: result.videoFiltering || false,
+        communityFiltering: result.communityFiltering !== false,
+        confidenceThreshold: result.confidenceThreshold || 80,
+        openaiApiKey: result.openaiApiKey || '',
+        premiumTier: result.premiumTier || false,
+        filteredCount: result.filteredCount || 0,
+        todayCount: result.todayCount || 0,
+        ocrDetections: result.ocrDetections || 0,
+        avgConfidence: result.avgConfidence || 0
+      };
+      
+      console.log('Settings loaded:', settings);
+    } catch (error) {
+      console.error('Failed to load settings:', error);
+    }
+  }
+
+  // Save settings to Chrome storage
+  async function saveSettings() {
+    try {
+      await chrome.storage.local.set(settings);
+      console.log('Settings saved');
+    } catch (error) {
+      console.error('Failed to save settings:', error);
+    }
+  }
+
+  // Setup event listeners
+  function setupEventListeners() {
+    // Tab navigation
+    document.querySelectorAll('.nav-tab').forEach(tab => {
+      tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+    });
+
+    // Master toggle
+    const masterToggle = document.getElementById('master-toggle');
+    masterToggle.addEventListener('click', toggleMasterFilter);
+    
+    // Keywords
+    document.getElementById('add-keyword-btn').addEventListener('click', showAddKeywordForm);
+    document.getElementById('save-keyword').addEventListener('click', saveKeyword);
+    document.getElementById('cancel-keyword').addEventListener('click', hideAddKeywordForm);
+    document.getElementById('new-keyword').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') saveKeyword();
+    });
+
+    // Communities
+    document.getElementById('add-community-btn').addEventListener('click', showAddCommunityForm);
+    document.getElementById('save-community').addEventListener('click', saveCommunity);
+    document.getElementById('cancel-community').addEventListener('click', hideAddCommunityForm);
+    document.getElementById('new-community').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') saveCommunity();
+    });
+
+    // Filter toggles
+    document.getElementById('text-filtering').addEventListener('change', (e) => {
+      settings.textFiltering = e.target.checked;
+      saveSettings();
+    });
+
+    document.getElementById('ocr-filtering').addEventListener('change', (e) => {
+      settings.ocrFiltering = e.target.checked;
+      saveSettings();
+    });
+
+    document.getElementById('video-filtering').addEventListener('change', (e) => {
+      settings.videoFiltering = e.target.checked;
+      saveSettings();
+    });
+
+    document.getElementById('community-filtering').addEventListener('change', (e) => {
+      settings.communityFiltering = e.target.checked;
+      saveSettings();
+    });
+
+    // Tier selection
+    document.getElementById('free-tier').addEventListener('click', () => selectTier('free'));
+    document.getElementById('premium-tier').addEventListener('click', () => selectTier('premium'));
+    document.getElementById('save-api-key').addEventListener('click', saveApiKey);
+
+    // Confidence slider
+    const slider = document.getElementById('confidence-slider');
+    slider.addEventListener('input', (e) => {
+      settings.confidenceThreshold = parseInt(e.target.value);
+      document.getElementById('confidence-value').textContent = e.target.value + '%';
+      saveSettings();
+    });
+
+    // Action buttons
+    document.getElementById('clear-stats').addEventListener('click', clearStats);
+    document.getElementById('export-data').addEventListener('click', exportData);
+    document.getElementById('reset-all').addEventListener('click', resetAllSettings);
+  }
+
+  // Tab switching
+  function switchTab(tabName) {
+    currentTab = tabName;
+    
+    // Update tab buttons
+    document.querySelectorAll('.nav-tab').forEach(tab => {
+      tab.classList.toggle('active', tab.dataset.tab === tabName);
+    });
+    
+    // Update tab panels
+    document.querySelectorAll('.tab-panel').forEach(panel => {
+      panel.classList.toggle('active', panel.id === tabName + '-tab');
+    });
+  }
+
+  // Master filter toggle
+  function toggleMasterFilter() {
+    settings.filteringEnabled = !settings.filteringEnabled;
+    const toggle = document.getElementById('master-toggle');
+    toggle.classList.toggle('active', settings.filteringEnabled);
+    
+    updateStatusText();
+    saveSettings();
+  }
+
+  // Update status text
+  function updateStatusText() {
+    const statusText = document.getElementById('status-text');
+    statusText.textContent = settings.filteringEnabled ? 'Active' : 'Inactive';
+  }
+
+  // Keywords management
+  function showAddKeywordForm() {
+    document.getElementById('add-keyword-form').style.display = 'block';
+    document.getElementById('new-keyword').focus();
+  }
+
+  function hideAddKeywordForm() {
+    document.getElementById('add-keyword-form').style.display = 'none';
+    document.getElementById('new-keyword').value = '';
+  }
+
+  async function saveKeyword() {
+    const input = document.getElementById('new-keyword');
+    const keyword = input.value.trim();
+    
+    if (keyword && !settings.filterKeywords.includes(keyword)) {
+      settings.filterKeywords.push(keyword);
+      await saveSettings();
+      renderKeywords();
+      hideAddKeywordForm();
+    }
+  }
+
+  async function deleteKeyword(keyword) {
+    settings.filterKeywords = settings.filterKeywords.filter(k => k !== keyword);
+    await saveSettings();
+    renderKeywords();
+  }
+
+  function renderKeywords() {
+    const container = document.getElementById('keywords-list');
+    
+    if (settings.filterKeywords.length === 0) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔍</div>No keywords added yet</div>';
+      return;
+    }
+    
+    container.innerHTML = settings.filterKeywords.map(keyword => `
+      <div class="keyword-item">
+        <div class="keyword-text">${escapeHtml(keyword)}</div>
+        <button class="delete-btn" onclick="deleteKeyword('${escapeHtml(keyword)}')">✕</button>
+      </div>
+    `).join('');
+  }
+
+  // Communities management
+  function showAddCommunityForm() {
+    document.getElementById('add-community-form').style.display = 'block';
+    document.getElementById('new-community').focus();
+  }
+
+  function hideAddCommunityForm() {
+    document.getElementById('add-community-form').style.display = 'none';
+    document.getElementById('new-community').value = '';
+  }
+
+  async function saveCommunity() {
+    const input = document.getElementById('new-community');
+    const community = input.value.trim();
+    
+    if (community && !settings.blockedCommunities.includes(community)) {
+      settings.blockedCommunities.push(community);
+      await saveSettings();
+      renderCommunities();
+      hideAddCommunityForm();
+    }
+  }
+
+  async function deleteCommunity(community) {
+    settings.blockedCommunities = settings.blockedCommunities.filter(c => c !== community);
+    await saveSettings();
+    renderCommunities();
+  }
+
+  function renderCommunities() {
+    const container = document.getElementById('communities-list');
+    
+    if (settings.blockedCommunities.length === 0) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">👥</div>No communities blocked yet</div>';
+      return;
+    }
+    
+    container.innerHTML = settings.blockedCommunities.map(community => `
+      <div class="community-item">
+        <div class="community-text">${escapeHtml(community)}</div>
+        <button class="delete-btn" onclick="deleteCommunity('${escapeHtml(community)}')">✕</button>
+      </div>
+    `).join('');
+  }
+
+  // Tier management
+  function selectTier(tier) {
+    if (tier === 'premium') {
+      document.getElementById('api-setup').style.display = 'flex';
+      document.getElementById('api-key').focus();
+    } else {
+      settings.premiumTier = false;
+      settings.openaiApiKey = '';
+      updateTierDisplay();
+      saveSettings();
+    }
+  }
+
+  async function saveApiKey() {
+    const apiKey = document.getElementById('api-key').value.trim();
+    
+    if (apiKey) {
+      settings.openaiApiKey = apiKey;
+      settings.premiumTier = true;
+      await saveSettings();
+      updateTierDisplay();
+      document.getElementById('api-setup').style.display = 'none';
+    }
+  }
+
+  function updateTierDisplay() {
+    const freeOption = document.getElementById('free-tier');
+    const premiumOption = document.getElementById('premium-tier');
+    const freeStatus = document.getElementById('free-status');
+    const premiumStatus = document.getElementById('premium-status');
+    
+    if (settings.premiumTier) {
+      freeOption.classList.remove('active');
+      premiumOption.classList.add('active');
+      freeStatus.textContent = 'Available';
+      premiumStatus.textContent = 'Active';
+    } else {
+      freeOption.classList.add('active');
+      premiumOption.classList.remove('active');
+      freeStatus.textContent = 'Active';
+      premiumStatus.textContent = 'Setup Required';
+    }
+  }
+
+  // Update UI elements
+  function updateUI() {
+    // Update master toggle
+    const masterToggle = document.getElementById('master-toggle');
+    masterToggle.classList.toggle('active', settings.filteringEnabled);
+    
+    // Update status
+    updateStatusText();
+    
+    // Update filter toggles
+    document.getElementById('text-filtering').checked = settings.textFiltering;
+    document.getElementById('ocr-filtering').checked = settings.ocrFiltering;
+    document.getElementById('video-filtering').checked = settings.videoFiltering;
+    document.getElementById('community-filtering').checked = settings.communityFiltering;
+    
+    // Update confidence slider
+    document.getElementById('confidence-slider').value = settings.confidenceThreshold;
+    document.getElementById('confidence-value').textContent = settings.confidenceThreshold + '%';
+    
+    // Update tier display
+    updateTierDisplay();
+  }
+
+  // Update statistics
+  function updateStats() {
+    document.getElementById('total-blocked').textContent = settings.filteredCount;
+    document.getElementById('today-blocked').textContent = settings.todayCount;
+    document.getElementById('ocr-detections').textContent = settings.ocrDetections;
+    document.getElementById('avg-confidence').textContent = settings.avgConfidence + '%';
+  }
+
+  // Action functions
+  async function clearStats() {
+    settings.filteredCount = 0;
+    settings.todayCount = 0;
+    settings.ocrDetections = 0;
+    settings.avgConfidence = 0;
+    await saveSettings();
+    updateStats();
+  }
+
+  function exportData() {
+    const data = {
+      keywords: settings.filterKeywords,
+      communities: settings.blockedCommunities,
+      settings: {
+        textFiltering: settings.textFiltering,
+        ocrFiltering: settings.ocrFiltering,
+        videoFiltering: settings.videoFiltering,
+        communityFiltering: settings.communityFiltering,
+        confidenceThreshold: settings.confidenceThreshold
+      },
+      stats: {
+        filteredCount: settings.filteredCount,
+        todayCount: settings.todayCount,
+        ocrDetections: settings.ocrDetections,
+        avgConfidence: settings.avgConfidence
+      }
+    };
+    
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'twitter-filter-data.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function resetAllSettings() {
+    if (confirm('Are you sure you want to reset all settings? This cannot be undone.')) {
+      await chrome.storage.local.clear();
+      location.reload();
+    }
+  }
+
+  // Utility functions
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // Make functions available globally for onclick handlers
+  window.deleteKeyword = deleteKeyword;
+  window.deleteCommunity = deleteCommunity;
+
+  // Initialize the popup
+  init();
+});

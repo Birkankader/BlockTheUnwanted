@@ -3,224 +3,231 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Twitter Content Filter Pro</title>
+  <title>Twitter Filter Pro</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
+  <!-- Header -->
   <div class="header">
-    <h1>🛡️ Twitter Filter Pro</h1>
-    <div class="status-indicator" id="status">
-      <span class="dot active"></span>
-      <span id="status-text">Active</span>
-    </div>
-  </div>
-
-  <div class="tabs">
-    <button class="tab-button active" data-tab="filter">Filter</button>
-    <button class="tab-button" data-tab="tier">Tier</button>
-    <button class="tab-button" data-tab="ocr">OCR & Video</button>
-    <button class="tab-button" data-tab="stats">Stats</button>
-    <button class="tab-button" data-tab="settings">Settings</button>
-  </div>
-
-  <!-- Filter Tab -->
-  <div class="tab-content active" id="filter-tab">
-    <div class="section">
-      <h3>Quick Toggle</h3>
-      <label class="toggle-switch">
-        <input type="checkbox" id="filtering-enabled">
-        <span class="slider"></span>
-        <span class="label">Content Filtering</span>
-      </label>
-    </div>
-
-    <div class="section">
-      <h3>Blocked Keywords</h3>
-      <div class="keywords-list" id="keywords-list"></div>
-      <div class="add-keyword">
-        <input type="text" id="new-keyword" placeholder="Add keyword...">
-        <button id="add-keyword-btn">Add</button>
-        <button id="debug-storage" style="margin-left: 5px; font-size: 10px;">Debug</button>
-      </div>
-    </div>
-
-    <div class="section">
-      <h3>Blocked Communities</h3>
-      <div class="communities-list" id="communities-list"></div>
-      <div class="add-community">
-        <input type="text" id="new-community" placeholder="Community name or link...">
-        <button id="add-community-btn">Add</button>
-      </div>
-    </div>
-
-    <div class="section">
-      <h3>Performance</h3>
-      <div class="performance-stats">
-        <div class="stat">
-          <span class="label">Processing Time:</span>
-          <span id="processing-time">0ms</span>
+    <div class="header-content">
+      <div class="app-title">
+        <div class="app-icon">🛡️</div>
+        <div class="title-text">
+          <h1>Filter Pro</h1>
+          <span class="status" id="status-text">Active</span>
         </div>
-        <div class="stat">
-          <span class="label">Performance:</span>
-          <span id="performance-score">Excellent</span>
-        </div>
+      </div>
+      <div class="quick-actions">
+        <button class="quick-toggle" id="master-toggle" title="Toggle all filtering">
+          <div class="toggle-icon"></div>
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- Tier Selection Tab -->
-  <div class="tab-content" id="tier-tab">
-    <div class="section">
-      <h3>🆓 Free Tier</h3>
-      <div class="tier-card">
-        <div class="tier-features">
-          <div class="feature">✅ Text keyword filtering</div>
-          <div class="feature">✅ Community blocking</div>
-          <div class="feature">✅ Local OCR (Tesseract.js)</div>
-          <div class="feature">✅ Face detection (face-api.js)</div>
-          <div class="feature">❌ Video speech-to-text</div>
-          <div class="feature">❌ Advanced AI analysis</div>
-        </div>
-        <button id="select-free-tier" class="tier-button">Use Free Tier</button>
-      </div>
-    </div>
+  <!-- Navigation -->
+  <nav class="nav-tabs">
+    <button class="nav-tab active" data-tab="keywords">
+      <span class="tab-icon">🔑</span>
+      Keywords
+    </button>
+    <button class="nav-tab" data-tab="filters">
+      <span class="tab-icon">⚙️</span>
+      Filters
+    </button>
+    <button class="nav-tab" data-tab="stats">
+      <span class="tab-icon">📊</span>
+      Stats
+    </button>
+  </nav>
 
-    <div class="section">
-      <h3>🔥 Premium Tier</h3>
-      <div class="tier-card premium">
-        <div class="tier-features">
-          <div class="feature">✅ All Free features</div>
-          <div class="feature">✅ Advanced OCR (OpenAI GPT-4o)</div>
-          <div class="feature">✅ Video speech-to-text analysis</div>
-          <div class="feature">✅ AI-powered content understanding</div>
-          <div class="feature">✅ Batch processing</div>
-          <div class="feature">✅ Higher accuracy</div>
+  <!-- Content -->
+  <main class="content">
+    <!-- Keywords Tab -->
+    <div class="tab-panel active" id="keywords-tab">
+      <div class="section">
+        <div class="section-header">
+          <h2>Keywords</h2>
+          <button class="add-btn" id="add-keyword-btn">+ Add</button>
         </div>
-        <div class="api-config">
-          <input type="password" id="premium-api-key" placeholder="Enter OpenAI API key...">
-          <button id="select-premium-tier" class="tier-button premium">Activate Premium</button>
-        </div>
-        <div class="api-status" id="premium-status">
-          <span class="status-dot"></span>
-          <span id="premium-status-text">API key required</span>
+        <div class="keywords-container">
+          <div class="keywords-list" id="keywords-list">
+            <!-- Keywords will be populated here -->
+          </div>
+          <div class="add-keyword-form" id="add-keyword-form" style="display: none;">
+            <input type="text" id="new-keyword" placeholder="Enter keyword to block...">
+            <div class="form-actions">
+              <button class="btn-secondary" id="cancel-keyword">Cancel</button>
+              <button class="btn-primary" id="save-keyword">Save</button>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="section">
-      <h3>Current Tier</h3>
-      <div class="current-tier" id="current-tier-display">
-        <div class="tier-info">
-          <span class="tier-name" id="current-tier-name">Free</span>
-          <span class="tier-status" id="current-tier-status">Local models ready</span>
+      <div class="section">
+        <div class="section-header">
+          <h2>Communities</h2>
+          <button class="add-btn" id="add-community-btn">+ Add</button>
         </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- OCR & Video Tab -->
-  <div class="tab-content" id="ocr-tab">
-    <div class="section">
-      <h3>Advanced Analysis</h3>
-      <label class="toggle-switch">
-        <input type="checkbox" id="ocr-enabled">
-        <span class="slider"></span>
-        <span class="label">OCR Image Analysis</span>
-      </label>
-      <label class="toggle-switch">
-        <input type="checkbox" id="speech-enabled">
-        <span class="slider"></span>
-        <span class="label">Speech-to-Text Video Analysis</span>
-      </label>
-    </div>
-
-    <div class="section">
-      <h3>Confidence Threshold</h3>
-      <input type="range" id="confidence-slider" min="0.5" max="1.0" step="0.05" value="0.9">
-      <div class="slider-value">
-        <span>Confidence: </span>
-        <span id="confidence-value">90%</span>
-      </div>
-      <div style="font-size: 11px; color: #aaa; margin-top: 4px;">
-        Higher values = fewer false positives, lower values = more sensitive detection
-      </div>
-    </div>
-
-    <div class="section">
-      <h3>API Configuration</h3>
-      <div class="api-config">
-        <input type="password" id="openai-key" placeholder="Enter OpenAI API key...">
-        <button id="save-api-key">Save Key</button>
-      </div>
-      <div class="api-status" id="api-status">
-        <span class="status-dot"></span>
-        <span id="api-status-text">API key not configured</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- Stats Tab -->
-  <div class="tab-content" id="stats-tab">
-    <div class="section">
-      <h3>Filtering Statistics</h3>
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-number" id="filtered-count">0</div>
-          <div class="stat-label">Content Filtered</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-number" id="ocr-detections">0</div>
-          <div class="stat-label">OCR Detections</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-number" id="video-detections">0</div>
-          <div class="stat-label">Video Detections</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-number" id="avg-confidence">0%</div>
-          <div class="stat-label">Avg Confidence</div>
+        <div class="communities-container">
+          <div class="communities-list" id="communities-list">
+            <!-- Communities will be populated here -->
+          </div>
+          <div class="add-community-form" id="add-community-form" style="display: none;">
+            <input type="text" id="new-community" placeholder="Community name or link...">
+            <div class="form-actions">
+              <button class="btn-secondary" id="cancel-community">Cancel</button>
+              <button class="btn-primary" id="save-community">Save</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
-    <div class="section">
-      <h3>Recent Activity</h3>
-      <div class="activity-log" id="activity-log">
-        <div class="activity-item">
-          <span class="time">Just now</span>
-          <span class="action">Extension activated</span>
+    <!-- Filters Tab -->
+    <div class="tab-panel" id="filters-tab">
+      <div class="section">
+        <h2>Filter Types</h2>
+        <div class="filter-options">
+          <div class="filter-option">
+            <div class="option-info">
+              <div class="option-title">Text Analysis</div>
+              <div class="option-desc">Scan tweet text for keywords</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="text-filtering" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+          
+          <div class="filter-option">
+            <div class="option-info">
+              <div class="option-title">Image OCR</div>
+              <div class="option-desc">Extract text from images</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="ocr-filtering">
+              <span class="slider"></span>
+            </label>
+          </div>
+          
+          <div class="filter-option">
+            <div class="option-info">
+              <div class="option-title">Video Analysis</div>
+              <div class="option-desc">Speech-to-text processing</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="video-filtering">
+              <span class="slider"></span>
+            </label>
+          </div>
+          
+          <div class="filter-option">
+            <div class="option-info">
+              <div class="option-title">Community Blocking</div>
+              <div class="option-desc">Block specific communities</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="community-filtering" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Tier Settings</h2>
+        <div class="tier-selector">
+          <div class="tier-option" id="free-tier">
+            <div class="tier-badge">Free</div>
+            <div class="tier-info">
+              <div class="tier-title">Local Processing</div>
+              <div class="tier-features">Text + Basic OCR</div>
+            </div>
+            <div class="tier-status" id="free-status">Active</div>
+          </div>
+          
+          <div class="tier-option" id="premium-tier">
+            <div class="tier-badge premium">Pro</div>
+            <div class="tier-info">
+              <div class="tier-title">AI-Powered</div>
+              <div class="tier-features">Advanced OCR + Video</div>
+            </div>
+            <div class="tier-status" id="premium-status">Setup Required</div>
+          </div>
+        </div>
+        
+        <div class="api-setup" id="api-setup" style="display: none;">
+          <input type="password" id="api-key" placeholder="Enter OpenAI API Key">
+          <button class="btn-primary" id="save-api-key">Activate Pro</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Sensitivity</h2>
+        <div class="sensitivity-control">
+          <input type="range" id="confidence-slider" min="50" max="95" value="80" class="slider-range">
+          <div class="sensitivity-labels">
+            <span>Lenient</span>
+            <span id="confidence-value">80%</span>
+            <span>Strict</span>
+          </div>
         </div>
       </div>
     </div>
-  </div>
 
-  <!-- Settings Tab -->
-  <div class="tab-content" id="settings-tab">
-    <div class="section">
-      <h3>Debug Options</h3>
-      <label class="toggle-switch">
-        <input type="checkbox" id="debug-mode">
-        <span class="slider"></span>
-        <span class="label">Debug Mode</span>
-      </label>
-    </div>
+    <!-- Stats Tab -->
+    <div class="tab-panel" id="stats-tab">
+      <div class="section">
+        <h2>Statistics</h2>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-value" id="total-blocked">0</div>
+            <div class="stat-label">Total Blocked</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="today-blocked">0</div>
+            <div class="stat-label">Blocked Today</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="ocr-detections">0</div>
+            <div class="stat-label">OCR Detections</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="avg-confidence">0%</div>
+            <div class="stat-label">Avg Confidence</div>
+          </div>
+        </div>
+      </div>
 
-    <div class="section">
-      <h3>Data Management</h3>
-      <button id="clear-cache" class="action-btn">Clear Analysis Cache</button>
-      <button id="export-data" class="action-btn">Export Filter Data</button>
-      <button id="reset-settings" class="action-btn danger">Reset All Settings</button>
-    </div>
+      <div class="section">
+        <h2>Performance</h2>
+        <div class="performance-metrics">
+          <div class="metric">
+            <span class="metric-label">Processing Speed</span>
+            <span class="metric-value" id="processing-speed">Fast</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Memory Usage</span>
+            <span class="metric-value" id="memory-usage">Low</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Accuracy</span>
+            <span class="metric-value" id="accuracy">High</span>
+          </div>
+        </div>
+      </div>
 
-    <div class="section">
-      <h3>About</h3>
-      <div class="about-info">
-        <p><strong>Twitter Content Filter Pro v2.0</strong></p>
-        <p>Advanced content filtering with OCR and speech-to-text analysis</p>
-        <p>Powered by OpenAI GPT-4o</p>
+      <div class="section">
+        <h2>Actions</h2>
+        <div class="action-buttons">
+          <button class="btn-secondary" id="clear-stats">Clear Statistics</button>
+          <button class="btn-secondary" id="export-data">Export Data</button>
+          <button class="btn-danger" id="reset-all">Reset All Settings</button>
+        </div>
       </div>
     </div>
-  </div>
+  </main>
 
   <script src="popup.js"></script>
 </body>
