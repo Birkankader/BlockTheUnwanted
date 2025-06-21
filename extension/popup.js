@@ -1,788 +1,392 @@
-// Modern Twitter Filter Pro - Popup Script
+// Modern Twitter Filter Pro - Complete Popup Script
 document.addEventListener('DOMContentLoaded', function() {
   let settings = {};
   let currentTab = 'keywords';
 
-  // Load current settings with enhanced debugging
+  // Initialize the popup
+  async function init() {
+    await loadSettings();
+    setupEventListeners();
+    renderKeywords();
+    renderCommunities();
+    updateUI();
+    updateStats();
+  }
+
+  // Load settings from Chrome storage
   async function loadSettings() {
     try {
-      // Get all storage data for debugging
-      const allData = await chrome.storage.local.get(null);
-      console.log('All Chrome storage data:', allData);
-      
       const result = await chrome.storage.local.get([
         'filterKeywords', 
         'blockedCommunities',
         'filteringEnabled', 
-        'debugMode',
-        'filteredCount',
-        'performanceStats',
-        'ocrEnabled',
-        'speechToTextEnabled',
+        'textFiltering',
+        'ocrFiltering',
+        'videoFiltering',
+        'communityFiltering',
         'confidenceThreshold',
         'openaiApiKey',
-        'ocrDetections',
-        'videoDetections',
-        'avgConfidence',
         'premiumTier',
-        'serverUrl'
+        'filteredCount',
+        'todayCount',
+        'ocrDetections',
+        'avgConfidence'
       ]);
       
-      // Only set default keywords if none exist at all
-      let keywords = result.filterKeywords;
-      if (!keywords || !Array.isArray(keywords)) {
-        keywords = [];
-        console.log('No keywords found in storage, initializing empty array');
-      } else {
-        console.log('Found keywords in storage:', keywords);
-      }
-
-      // Initialize blocked communities
-      let communities = result.blockedCommunities;
-      if (!communities || !Array.isArray(communities)) {
-        communities = [];
-        console.log('No communities found in storage, initializing empty array');
-      } else {
-        console.log('Found communities in storage:', communities);
-      }
-      
       settings = {
-        filterKeywords: keywords,
-        blockedCommunities: communities,
+        filterKeywords: result.filterKeywords || [],
+        blockedCommunities: result.blockedCommunities || [],
         filteringEnabled: result.filteringEnabled !== false,
-        debugMode: result.debugMode || false,
-        filteredCount: result.filteredCount || 0,
-        ocrEnabled: result.ocrEnabled !== false,
-        speechToTextEnabled: result.speechToTextEnabled !== false,
-        confidenceThreshold: result.confidenceThreshold || 0.9,
+        textFiltering: result.textFiltering !== false,
+        ocrFiltering: result.ocrFiltering || false,
+        videoFiltering: result.videoFiltering || false,
+        communityFiltering: result.communityFiltering !== false,
+        confidenceThreshold: result.confidenceThreshold || 80,
         openaiApiKey: result.openaiApiKey || '',
-        ocrDetections: result.ocrDetections || 0,
-        videoDetections: result.videoDetections || 0,
-        avgConfidence: result.avgConfidence || 0,
         premiumTier: result.premiumTier || false,
-        serverUrl: result.serverUrl || 'http://localhost:5000',
-        performanceStats: result.performanceStats || {
-          processingTime: '0ms',
-          cpuUsage: '< 1%',
-          performanceScore: 'Excellent'
-        }
+        filteredCount: result.filteredCount || 0,
+        todayCount: result.todayCount || 0,
+        ocrDetections: result.ocrDetections || 0,
+        avgConfidence: result.avgConfidence || 0
       };
       
-      console.log('Final loaded settings:', settings);
-      return settings;
+      console.log('Settings loaded:', settings);
     } catch (error) {
-      console.error('Error loading settings:', error);
-      // Return default settings on error
-      settings = {
-        filterKeywords: [],
-        blockedCommunities: [],
-        filteringEnabled: true,
-        debugMode: false,
-        filteredCount: 0,
-        ocrEnabled: true,
-        speechToTextEnabled: true,
-        confidenceThreshold: 0.9,
-        openaiApiKey: '',
-        ocrDetections: 0,
-        videoDetections: 0,
-        avgConfidence: 0,
-        performanceStats: {
-          processingTime: '0ms',
-          cpuUsage: '< 1%',
-          performanceScore: 'Excellent'
-        }
-      };
-      return settings;
+      console.error('Failed to load settings:', error);
     }
   }
 
-  // Save settings with enhanced error handling
+  // Save settings to Chrome storage
   async function saveSettings() {
     try {
-      console.log('Saving settings:', settings);
-      
-      // Ensure filterKeywords is properly formatted
-      const dataToSave = {
-        ...settings,
-        filterKeywords: Array.isArray(settings.filterKeywords) ? settings.filterKeywords : []
-      };
-      
-      await chrome.storage.local.set(dataToSave);
-      
-      // Verify the save worked
-      const verification = await chrome.storage.local.get(['filterKeywords']);
-      console.log('Verified saved keywords:', verification.filterKeywords);
-      
-      // Double check that the data persists
-      if (JSON.stringify(verification.filterKeywords) !== JSON.stringify(settings.filterKeywords)) {
-        console.error('Storage verification failed!');
-        throw new Error('Keywords not saved properly');
-      }
-      
+      await chrome.storage.local.set(settings);
+      console.log('Settings saved');
     } catch (error) {
-      console.error('Error saving settings:', error);
-      throw error;
+      console.error('Failed to save settings:', error);
     }
   }
 
-  // Initialize tabs
-  function initializeTabs() {
-    const tabButtons = document.querySelectorAll('.tab-button');
-    const tabContents = document.querySelectorAll('.tab-content');
+  // Setup event listeners
+  function setupEventListeners() {
+    // Tab navigation
+    document.querySelectorAll('.nav-tab').forEach(tab => {
+      tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+    });
 
-    tabButtons.forEach(button => {
-      button.addEventListener('click', () => {
-        const tabName = button.dataset.tab;
-        
-        // Update button states
-        tabButtons.forEach(btn => btn.classList.remove('active'));
-        button.classList.add('active');
-        
-        // Update content visibility
-        tabContents.forEach(content => content.classList.remove('active'));
-        document.getElementById(`${tabName}-tab`).classList.add('active');
-        
-        currentTab = tabName;
-      });
+    // Master toggle
+    const masterToggle = document.getElementById('master-toggle');
+    if (masterToggle) {
+      masterToggle.addEventListener('click', toggleMasterFilter);
+    }
+    
+    // Keywords
+    document.getElementById('add-keyword-btn').addEventListener('click', showAddKeywordForm);
+    document.getElementById('save-keyword').addEventListener('click', saveKeyword);
+    document.getElementById('cancel-keyword').addEventListener('click', hideAddKeywordForm);
+    document.getElementById('new-keyword').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') saveKeyword();
+    });
+
+    // Communities
+    document.getElementById('add-community-btn').addEventListener('click', showAddCommunityForm);
+    document.getElementById('save-community').addEventListener('click', saveCommunity);
+    document.getElementById('cancel-community').addEventListener('click', hideAddCommunityForm);
+    document.getElementById('new-community').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') saveCommunity();
+    });
+
+    // Filter toggles
+    document.getElementById('text-filtering').addEventListener('change', (e) => {
+      settings.textFiltering = e.target.checked;
+      saveSettings();
+    });
+
+    document.getElementById('ocr-filtering').addEventListener('change', (e) => {
+      settings.ocrFiltering = e.target.checked;
+      saveSettings();
+    });
+
+    document.getElementById('video-filtering').addEventListener('change', (e) => {
+      settings.videoFiltering = e.target.checked;
+      saveSettings();
+    });
+
+    document.getElementById('community-filtering').addEventListener('change', (e) => {
+      settings.communityFiltering = e.target.checked;
+      saveSettings();
+    });
+
+    // Tier selection
+    document.getElementById('free-tier').addEventListener('click', () => selectTier('free'));
+    document.getElementById('premium-tier').addEventListener('click', () => selectTier('premium'));
+    document.getElementById('save-api-key').addEventListener('click', saveApiKey);
+
+    // Confidence slider
+    const slider = document.getElementById('confidence-slider');
+    slider.addEventListener('input', (e) => {
+      settings.confidenceThreshold = parseInt(e.target.value);
+      document.getElementById('confidence-value').textContent = e.target.value + '%';
+      saveSettings();
+    });
+
+    // Action buttons
+    document.getElementById('clear-stats').addEventListener('click', clearStats);
+    document.getElementById('export-data').addEventListener('click', exportData);
+    document.getElementById('reset-all').addEventListener('click', resetAllSettings);
+  }
+
+  // Tab switching
+  function switchTab(tabName) {
+    currentTab = tabName;
+    
+    // Update tab buttons
+    document.querySelectorAll('.nav-tab').forEach(tab => {
+      tab.classList.toggle('active', tab.dataset.tab === tabName);
+    });
+    
+    // Update tab panels
+    document.querySelectorAll('.tab-panel').forEach(panel => {
+      panel.classList.toggle('active', panel.id === tabName + '-tab');
     });
   }
 
-  // Update UI
-  function updateUI() {
-    // Filter tab
-    document.getElementById('filtering-enabled').checked = settings.filteringEnabled;
-    document.getElementById('processing-time').textContent = settings.performanceStats.processingTime;
-    document.getElementById('performance-score').textContent = settings.performanceStats.performanceScore;
+  // Master filter toggle
+  function toggleMasterFilter() {
+    settings.filteringEnabled = !settings.filteringEnabled;
+    const toggle = document.getElementById('master-toggle');
+    toggle.classList.toggle('active', settings.filteringEnabled);
     
-    // OCR & Video tab
-    document.getElementById('ocr-enabled').checked = settings.ocrEnabled;
-    document.getElementById('speech-enabled').checked = settings.speechToTextEnabled;
-    document.getElementById('confidence-slider').value = settings.confidenceThreshold;
-    document.getElementById('confidence-value').textContent = Math.round(settings.confidenceThreshold * 100) + '%';
-    
-    // Settings tab
-    document.getElementById('debug-mode').checked = settings.debugMode;
-    
-    // Update API status
-    updateApiStatus();
-    
-    // Update status indicator
-    updateStatusIndicator();
-    
-    // Render keywords, communities and stats
-    renderKeywordsList();
-    renderCommunitiesList();
-    updateStats();
+    updateStatusText();
+    saveSettings();
   }
 
-  // Update status indicator
-  function updateStatusIndicator() {
-    const statusDot = document.querySelector('.dot');
+  // Update status text
+  function updateStatusText() {
     const statusText = document.getElementById('status-text');
-    
-    if (settings.filteringEnabled) {
-      statusDot.classList.add('active');
-      statusText.textContent = 'Active';
-    } else {
-      statusDot.classList.remove('active');
-      statusText.textContent = 'Inactive';
-    }
+    statusText.textContent = settings.filteringEnabled ? 'Active' : 'Inactive';
   }
 
-  // Update API status
-  function updateApiStatus() {
-    const statusDot = document.querySelector('#api-status .status-dot');
-    const statusText = document.getElementById('api-status-text');
-    
-    if (settings.openaiApiKey) {
-      statusDot.classList.add('connected');
-      statusText.textContent = 'API key configured';
-    } else {
-      statusDot.classList.remove('connected');
-      statusText.textContent = 'API key not configured';
-    }
+  // Keywords management
+  function showAddKeywordForm() {
+    document.getElementById('add-keyword-form').style.display = 'block';
+    document.getElementById('new-keyword').focus();
   }
 
-  // Render keywords list
-  function renderKeywordsList() {
-    const container = document.getElementById('keywords-list');
-    if (!container) {
-      console.error('Keywords list container not found');
-      return;
-    }
-    
-    container.innerHTML = '';
-    
-    if (!settings.filterKeywords || settings.filterKeywords.length === 0) {
-      container.innerHTML = '<div style="color: #666; font-size: 12px; padding: 8px;">No keywords added yet</div>';
-      return;
-    }
-    
-    settings.filterKeywords.forEach((keyword, index) => {
-      const item = document.createElement('div');
-      item.className = 'keyword-item';
-      item.innerHTML = `
-        <span class="keyword-text">${keyword}</span>
-        <button class="remove-keyword" data-index="${index}">Remove</button>
-      `;
-      container.appendChild(item);
-    });
-    
-    // Add event listeners for remove buttons
-    document.querySelectorAll('.remove-keyword').forEach(button => {
-      button.addEventListener('click', function() {
-        const index = parseInt(this.dataset.index);
-        removeKeyword(index);
-      });
-    });
-    
-    console.log('Rendered keywords:', settings.filterKeywords);
+  function hideAddKeywordForm() {
+    document.getElementById('add-keyword-form').style.display = 'none';
+    document.getElementById('new-keyword').value = '';
   }
 
-  // Render communities list
-  function renderCommunitiesList() {
-    const container = document.getElementById('communities-list');
-    if (!container) {
-      console.error('Communities list container not found');
-      return;
-    }
-    
-    container.innerHTML = '';
-    
-    if (!settings.blockedCommunities || settings.blockedCommunities.length === 0) {
-      container.innerHTML = '<div style="color: #666; font-size: 12px; padding: 8px;">No communities blocked yet</div>';
-      return;
-    }
-    
-    settings.blockedCommunities.forEach((community, index) => {
-      const item = document.createElement('div');
-      item.className = 'keyword-item'; // Reuse same styling as keywords
-      item.innerHTML = `
-        <span class="keyword-text">${community}</span>
-        <button class="remove-keyword" data-index="${index}">Remove</button>
-      `;
-      container.appendChild(item);
-    });
-    
-    // Add event listeners for remove buttons
-    container.querySelectorAll('.remove-keyword').forEach(button => {
-      button.addEventListener('click', function() {
-        const index = parseInt(this.dataset.index);
-        removeCommunity(index);
-      });
-    });
-    
-    console.log('Rendered communities:', settings.blockedCommunities);
-  }
-
-  // Update statistics
-  function updateStats() {
-    document.getElementById('filtered-count').textContent = settings.filteredCount;
-    document.getElementById('ocr-detections').textContent = settings.ocrDetections;
-    document.getElementById('video-detections').textContent = settings.videoDetections;
-    document.getElementById('avg-confidence').textContent = settings.avgConfidence + '%';
-  }
-
-  // Add keyword
-  async function addKeyword() {
+  async function saveKeyword() {
     const input = document.getElementById('new-keyword');
     const keyword = input.value.trim();
     
-    if (keyword) {
-      // Ensure filterKeywords is an array
-      if (!Array.isArray(settings.filterKeywords)) {
-        settings.filterKeywords = [];
-      }
-      
-      // Check if keyword already exists
-      if (!settings.filterKeywords.includes(keyword)) {
-        settings.filterKeywords.push(keyword);
-        console.log('Added keyword:', keyword, 'Total keywords:', settings.filterKeywords);
-        
-        // Save settings and update UI immediately
-        await saveSettings();
-        renderKeywordsList();
-        
-        // Notify content script of keyword changes for instant filtering
-        try {
-          const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-          if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
-            chrome.tabs.sendMessage(tab.id, {
-              action: 'updateSettings',
-              settings: settings
-            });
-          }
-        } catch (error) {
-          console.log('Could not notify content script:', error);
-        }
-        
-        addActivity(`Added keyword: "${keyword}"`);
-      } else {
-        console.log('Keyword already exists:', keyword);
-      }
-      
-      input.value = '';
+    if (keyword && !settings.filterKeywords.includes(keyword)) {
+      settings.filterKeywords.push(keyword);
+      await saveSettings();
+      renderKeywords();
+      hideAddKeywordForm();
     }
   }
 
-  // Remove keyword
-  async function removeKeyword(index) {
-    const removedKeyword = settings.filterKeywords[index];
-    settings.filterKeywords.splice(index, 1);
-    
-    // Save settings and update UI immediately
+  async function deleteKeyword(keyword) {
+    settings.filterKeywords = settings.filterKeywords.filter(k => k !== keyword);
     await saveSettings();
-    renderKeywordsList();
-    
-    // Notify content script of keyword changes for instant filtering
-    try {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
-        chrome.tabs.sendMessage(tab.id, {
-          action: 'updateSettings',
-          settings: settings
-        });
-      }
-    } catch (error) {
-      console.log('Could not notify content script:', error);
-    }
-    
-    addActivity(`Removed keyword: "${removedKeyword}"`);
+    renderKeywords();
   }
 
-  // Add community
-  async function addCommunity() {
+  function renderKeywords() {
+    const container = document.getElementById('keywords-list');
+    
+    if (settings.filterKeywords.length === 0) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔍</div>No keywords added yet</div>';
+      return;
+    }
+    
+    container.innerHTML = settings.filterKeywords.map(keyword => `
+      <div class="keyword-item">
+        <div class="keyword-text">${escapeHtml(keyword)}</div>
+        <button class="delete-btn" onclick="deleteKeyword('${escapeHtml(keyword)}')">✕</button>
+      </div>
+    `).join('');
+  }
+
+  // Communities management
+  function showAddCommunityForm() {
+    document.getElementById('add-community-form').style.display = 'block';
+    document.getElementById('new-community').focus();
+  }
+
+  function hideAddCommunityForm() {
+    document.getElementById('add-community-form').style.display = 'none';
+    document.getElementById('new-community').value = '';
+  }
+
+  async function saveCommunity() {
     const input = document.getElementById('new-community');
-    let community = input.value.trim();
+    const community = input.value.trim();
     
-    if (community) {
-      // Ensure blockedCommunities is an array
-      if (!Array.isArray(settings.blockedCommunities)) {
-        settings.blockedCommunities = [];
-      }
-
-      // Extract community name from URL if a link is provided
-      if (community.includes('twitter.com/') || community.includes('x.com/')) {
-        const match = community.match(/(?:twitter\.com|x\.com)\/i\/communities\/(\d+)/);
-        if (match) {
-          // For community links, we'll store the community ID and try to get the name
-          community = `Community-${match[1]}`;
-        } else {
-          // Regular profile link - extract username
-          const usernameMatch = community.match(/(?:twitter\.com|x\.com)\/([^\/\?]+)/);
-          if (usernameMatch) {
-            community = usernameMatch[1];
-          }
-        }
-      }
-      
-      // Check if community already exists
-      if (!settings.blockedCommunities.includes(community)) {
-        settings.blockedCommunities.push(community);
-        console.log('Added community:', community, 'Total communities:', settings.blockedCommunities);
-        
-        // Save settings and update UI immediately
-        await saveSettings();
-        renderCommunitiesList();
-        
-        // Notify content script of community changes for instant filtering
-        try {
-          const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-          if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
-            chrome.tabs.sendMessage(tab.id, {
-              action: 'updateSettings',
-              settings: settings
-            });
-          }
-        } catch (error) {
-          console.log('Could not notify content script:', error);
-        }
-        
-        addActivity(`Added blocked community: "${community}"`);
-      } else {
-        console.log('Community already exists:', community);
-      }
-      
-      input.value = '';
+    if (community && !settings.blockedCommunities.includes(community)) {
+      settings.blockedCommunities.push(community);
+      await saveSettings();
+      renderCommunities();
+      hideAddCommunityForm();
     }
   }
 
-  // Remove community
-  async function removeCommunity(index) {
-    const removedCommunity = settings.blockedCommunities[index];
-    settings.blockedCommunities.splice(index, 1);
-    
-    // Save settings and update UI immediately
+  async function deleteCommunity(community) {
+    settings.blockedCommunities = settings.blockedCommunities.filter(c => c !== community);
     await saveSettings();
-    renderCommunitiesList();
-    
-    // Notify content script of community changes for instant filtering
-    try {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
-        chrome.tabs.sendMessage(tab.id, {
-          action: 'updateSettings',
-          settings: settings
-        });
-      }
-    } catch (error) {
-      console.log('Could not notify content script:', error);
-    }
-    
-    addActivity(`Removed blocked community: "${removedCommunity}"`);
+    renderCommunities();
   }
 
-  // Save API key
-  function saveApiKey() {
-    const input = document.getElementById('openai-key');
-    const apiKey = input.value.trim();
+  function renderCommunities() {
+    const container = document.getElementById('communities-list');
+    
+    if (settings.blockedCommunities.length === 0) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">👥</div>No communities blocked yet</div>';
+      return;
+    }
+    
+    container.innerHTML = settings.blockedCommunities.map(community => `
+      <div class="community-item">
+        <div class="community-text">${escapeHtml(community)}</div>
+        <button class="delete-btn" onclick="deleteCommunity('${escapeHtml(community)}')">✕</button>
+      </div>
+    `).join('');
+  }
+
+  // Tier management
+  function selectTier(tier) {
+    if (tier === 'premium') {
+      document.getElementById('api-setup').style.display = 'flex';
+      document.getElementById('api-key').focus();
+    } else {
+      settings.premiumTier = false;
+      settings.openaiApiKey = '';
+      updateTierDisplay();
+      saveSettings();
+    }
+  }
+
+  async function saveApiKey() {
+    const apiKey = document.getElementById('api-key').value.trim();
     
     if (apiKey) {
       settings.openaiApiKey = apiKey;
-      saveSettings();
-      updateApiStatus();
-      input.value = '';
-      
-      // Test API key
-      testApiKey(apiKey);
-    }
-  }
-
-  // Test API key
-  async function testApiKey(apiKey) {
-    try {
-      const response = await fetch('https://api.openai.com/v1/models', {
-        headers: {
-          'Authorization': `Bearer ${apiKey}`
-        }
-      });
-      
-      const statusText = document.getElementById('api-status-text');
-      if (response.ok) {
-        statusText.textContent = 'API key verified ✓';
-      } else {
-        statusText.textContent = 'API key invalid';
-      }
-    } catch (error) {
-      document.getElementById('api-status-text').textContent = 'Connection failed';
-    }
-  }
-
-  // Clear cache
-  function clearCache() {
-    if (confirm('Clear analysis cache? This will remove stored OCR and video analysis results.')) {
-      chrome.runtime.sendMessage({ action: 'clearCache' });
-      addActivity('Analysis cache cleared');
-    }
-  }
-
-  // Export data
-  function exportData() {
-    const exportData = {
-      settings: settings,
-      exportDate: new Date().toISOString(),
-      version: '2.0.0'
-    };
-    
-    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'twitter-filter-data.json';
-    a.click();
-    
-    URL.revokeObjectURL(url);
-    addActivity('Filter data exported');
-  }
-
-  // Reset settings
-  function resetSettings() {
-    if (confirm('Reset all settings? This action cannot be undone.')) {
-      chrome.storage.local.clear();
-      location.reload();
-    }
-  }
-
-  // Debug storage function to identify keyword persistence issues
-  async function debugStorage() {
-    try {
-      console.log('=== DEBUG STORAGE START ===');
-      
-      // Get all storage data
-      const allData = await chrome.storage.local.get(null);
-      console.log('All storage data:', allData);
-      
-      // Test saving a simple keyword
-      const testKeywords = ['test-keyword-' + Date.now()];
-      await chrome.storage.local.set({ filterKeywords: testKeywords });
-      console.log('Saved test keywords:', testKeywords);
-      
-      // Immediately read back
-      const readBack = await chrome.storage.local.get(['filterKeywords']);
-      console.log('Read back keywords:', readBack.filterKeywords);
-      
-      // Check if they match
-      const match = JSON.stringify(testKeywords) === JSON.stringify(readBack.filterKeywords);
-      console.log('Storage test passed:', match);
-      
-      // Clean up test data
-      await chrome.storage.local.set({ filterKeywords: settings.filterKeywords });
-      
-      alert(`Storage Debug:\n- Test passed: ${match}\n- Current keywords: ${settings.filterKeywords.length}\n- Check console for details`);
-      
-      console.log('=== DEBUG STORAGE END ===');
-    } catch (error) {
-      console.error('Debug storage error:', error);
-      alert('Debug error: ' + error.message);
-    }
-  }
-
-  // Test community detection function
-  async function testCommunityDetection() {
-    try {
-      console.log('=== COMMUNITY DEBUG START ===');
-      
-      // Enable debug mode temporarily
-      const originalDebug = settings.debugMode;
-      settings.debugMode = true;
+      settings.premiumTier = true;
       await saveSettings();
-      
-      // Send debug message to content script
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
-        chrome.tabs.sendMessage(tab.id, {
-          action: 'debugCommunities',
-          communities: settings.blockedCommunities
-        });
-        
-        alert(`Community Debug Started!\n- Communities: ${settings.blockedCommunities.length}\n- Check console for detailed logs\n- Visit Twitter to test detection`);
-      } else {
-        alert('Please open Twitter/X in the current tab to test community detection');
-      }
-      
-      // Restore original debug mode
-      settings.debugMode = originalDebug;
-      await saveSettings();
-      
-      console.log('=== COMMUNITY DEBUG END ===');
-    } catch (error) {
-      console.error('Community debug error:', error);
-      alert('Debug error: ' + error.message);
-    }
-  }
-
-  // Add activity log entry
-  function addActivity(action) {
-    const log = document.getElementById('activity-log');
-    const item = document.createElement('div');
-    item.className = 'activity-item';
-    item.innerHTML = `
-      <span class="time">${new Date().toLocaleTimeString()}</span>
-      <span class="action">${action}</span>
-    `;
-    log.insertBefore(item, log.firstChild);
-    
-    // Keep only last 10 items
-    while (log.children.length > 10) {
-      log.removeChild(log.lastChild);
-    }
-  }
-
-  // Initialize everything
-  async function initialize() {
-    try {
-      await loadSettings();
-      console.log('Popup initialized with settings:', settings);
-      
-      // Initialize empty arrays if none exist
-      if (!Array.isArray(settings.filterKeywords)) {
-        settings.filterKeywords = [];
-        await saveSettings();
-      }
-      if (!Array.isArray(settings.blockedCommunities)) {
-        settings.blockedCommunities = [];
-        await saveSettings();
-      }
-      
-      initializeTabs();
-      updateUI();
-      
-      // Event listeners
-      document.getElementById('filtering-enabled').addEventListener('change', (e) => {
-        settings.filteringEnabled = e.target.checked;
-        saveSettings();
-        updateStatusIndicator();
-        addActivity(settings.filteringEnabled ? 'Filtering enabled' : 'Filtering disabled');
-      });
-      
-      document.getElementById('ocr-enabled').addEventListener('change', (e) => {
-        settings.ocrEnabled = e.target.checked;
-        saveSettings();
-        addActivity(settings.ocrEnabled ? 'OCR analysis enabled' : 'OCR analysis disabled');
-      });
-      
-      document.getElementById('speech-enabled').addEventListener('change', (e) => {
-        settings.speechToTextEnabled = e.target.checked;
-        saveSettings();
-        addActivity(settings.speechToTextEnabled ? 'Speech-to-text enabled' : 'Speech-to-text disabled');
-      });
-      
-      document.getElementById('confidence-slider').addEventListener('input', (e) => {
-        settings.confidenceThreshold = parseFloat(e.target.value);
-        document.getElementById('confidence-value').textContent = Math.round(settings.confidenceThreshold * 100) + '%';
-        saveSettings();
-      });
-      
-      document.getElementById('debug-mode').addEventListener('change', (e) => {
-        settings.debugMode = e.target.checked;
-        saveSettings();
-        addActivity(settings.debugMode ? 'Debug mode enabled' : 'Debug mode disabled');
-      });
-      
-      document.getElementById('add-keyword-btn').addEventListener('click', addKeyword);
-      document.getElementById('add-community-btn').addEventListener('click', addCommunity);
-      document.getElementById('debug-storage').addEventListener('click', debugStorage);
-      
-      // Add debug community button (temporary)
-      if (document.getElementById('debug-storage')) {
-        const debugBtn = document.createElement('button');
-        debugBtn.textContent = 'Test Community';
-        debugBtn.style.marginLeft = '5px';
-        debugBtn.style.fontSize = '10px';
-        debugBtn.addEventListener('click', testCommunityDetection);
-        document.getElementById('debug-storage').parentNode.appendChild(debugBtn);
-      }
-      document.getElementById('save-api-key').addEventListener('click', saveApiKey);
-      document.getElementById('clear-cache').addEventListener('click', clearCache);
-      document.getElementById('export-data').addEventListener('click', exportData);
-      document.getElementById('reset-settings').addEventListener('click', resetSettings);
-      
-      // Enter key for adding keywords
-      document.getElementById('new-keyword').addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') {
-          addKeyword();
-        }
-      });
-
-      // Enter key for adding communities
-      document.getElementById('new-community').addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') {
-          addCommunity();
-        }
-      });
-      
-      // Refresh stats every 5 seconds
-      setInterval(async () => {
-        await loadSettings();
-        updateStats();
-      }, 5000);
-      
-      // Tier management event listeners
-      document.getElementById('select-free-tier').addEventListener('click', selectFreeTier);
-      document.getElementById('select-premium-tier').addEventListener('click', selectPremiumTier);
-      document.getElementById('premium-api-key').addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') {
-          selectPremiumTier();
-        }
-      });
-      
-      addActivity('Extension popup opened');
-    } catch (error) {
-      console.error('Error initializing popup:', error);
-    }
-  }
-
-  // Tier management functions
-  async function selectFreeTier() {
-    try {
-      await chrome.storage.local.set({
-        premiumTier: false,
-        openaiApiKey: ''
-      });
-      
-      settings.premiumTier = false;
-      settings.openaiApiKey = '';
-      
       updateTierDisplay();
-      addActivity('Switched to Free tier');
-      
-      // Notify content script of tier change
-      chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
-        if (tabs[0]) {
-          chrome.tabs.sendMessage(tabs[0].id, {
-            action: 'tierChanged',
-            tier: 'free'
-          });
-        }
-      });
-    } catch (error) {
-      console.error('Error selecting free tier:', error);
-    }
-  }
-
-  async function selectPremiumTier() {
-    try {
-      const apiKey = document.getElementById('premium-api-key').value.trim();
-      
-      if (!apiKey) {
-        alert('Please enter your OpenAI API key');
-        return;
-      }
-      
-      // Test API key
-      document.getElementById('premium-status-text').textContent = 'Testing API key...';
-      
-      const isValid = await testApiKey(apiKey);
-      
-      if (isValid) {
-        await chrome.storage.local.set({
-          premiumTier: true,
-          openaiApiKey: apiKey
-        });
-        
-        settings.premiumTier = true;
-        settings.openaiApiKey = apiKey;
-        
-        updateTierDisplay();
-        addActivity('Switched to Premium tier');
-        
-        // Notify content script of tier change
-        chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
-          if (tabs[0]) {
-            chrome.tabs.sendMessage(tabs[0].id, {
-              action: 'tierChanged',
-              tier: 'premium',
-              apiKey: apiKey
-            });
-          }
-        });
-      } else {
-        document.getElementById('premium-status-text').textContent = 'Invalid API key';
-      }
-    } catch (error) {
-      console.error('Error selecting premium tier:', error);
-      document.getElementById('premium-status-text').textContent = 'Error validating API key';
+      document.getElementById('api-setup').style.display = 'none';
     }
   }
 
   function updateTierDisplay() {
-    const currentTierDiv = document.getElementById('current-tier-display');
-    const tierName = document.getElementById('current-tier-name');
-    const tierStatus = document.getElementById('current-tier-status');
+    const freeOption = document.getElementById('free-tier');
+    const premiumOption = document.getElementById('premium-tier');
+    const freeStatus = document.getElementById('free-status');
+    const premiumStatus = document.getElementById('premium-status');
     
-    if (settings.premiumTier && settings.openaiApiKey) {
-      currentTierDiv.classList.add('premium');
-      tierName.textContent = 'Premium';
-      tierName.classList.add('premium');
-      tierStatus.textContent = 'OpenAI API connected';
+    if (settings.premiumTier) {
+      freeOption.classList.remove('active');
+      premiumOption.classList.add('active');
+      freeStatus.textContent = 'Available';
+      premiumStatus.textContent = 'Active';
     } else {
-      currentTierDiv.classList.remove('premium');
-      tierName.textContent = 'Free';
-      tierName.classList.remove('premium');
-      tierStatus.textContent = 'Local models ready';
+      freeOption.classList.add('active');
+      premiumOption.classList.remove('active');
+      freeStatus.textContent = 'Active';
+      premiumStatus.textContent = 'Setup Required';
     }
   }
 
-  initialize();
+  // Update UI elements
+  function updateUI() {
+    // Update master toggle
+    const masterToggle = document.getElementById('master-toggle');
+    masterToggle.classList.toggle('active', settings.filteringEnabled);
+    
+    // Update status
+    updateStatusText();
+    
+    // Update filter toggles
+    document.getElementById('text-filtering').checked = settings.textFiltering;
+    document.getElementById('ocr-filtering').checked = settings.ocrFiltering;
+    document.getElementById('video-filtering').checked = settings.videoFiltering;
+    document.getElementById('community-filtering').checked = settings.communityFiltering;
+    
+    // Update confidence slider
+    document.getElementById('confidence-slider').value = settings.confidenceThreshold;
+    document.getElementById('confidence-value').textContent = settings.confidenceThreshold + '%';
+    
+    // Update tier display
+    updateTierDisplay();
+  }
+
+  // Update statistics
+  function updateStats() {
+    document.getElementById('total-blocked').textContent = settings.filteredCount;
+    document.getElementById('today-blocked').textContent = settings.todayCount;
+    document.getElementById('ocr-detections').textContent = settings.ocrDetections;
+    document.getElementById('avg-confidence').textContent = settings.avgConfidence + '%';
+  }
+
+  // Action functions
+  async function clearStats() {
+    settings.filteredCount = 0;
+    settings.todayCount = 0;
+    settings.ocrDetections = 0;
+    settings.avgConfidence = 0;
+    await saveSettings();
+    updateStats();
+  }
+
+  function exportData() {
+    const data = {
+      keywords: settings.filterKeywords,
+      communities: settings.blockedCommunities,
+      settings: {
+        textFiltering: settings.textFiltering,
+        ocrFiltering: settings.ocrFiltering,
+        videoFiltering: settings.videoFiltering,
+        communityFiltering: settings.communityFiltering,
+        confidenceThreshold: settings.confidenceThreshold
+      },
+      stats: {
+        filteredCount: settings.filteredCount,
+        todayCount: settings.todayCount,
+        ocrDetections: settings.ocrDetections,
+        avgConfidence: settings.avgConfidence
+      }
+    };
+    
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'twitter-filter-data.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function resetAllSettings() {
+    if (confirm('Are you sure you want to reset all settings? This cannot be undone.')) {
+      await chrome.storage.local.clear();
+      location.reload();
+    }
+  }
+
+  // Utility functions
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // Make functions available globally for onclick handlers
+  window.deleteKeyword = deleteKeyword;
+  window.deleteCommunity = deleteCommunity;
+
+  // Initialize the popup
+  init();
 });
