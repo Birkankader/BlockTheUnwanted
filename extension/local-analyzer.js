@@ -8,6 +8,7 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
     this.initialized = false;
     this.faceApiLoaded = false;
     this.tesseractReady = false;
+    this.tesseractWorker = null;
     this.initPromise = null;
     this.modelPath = chrome.runtime.getURL('models');
   }
@@ -28,10 +29,13 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
       
       // Initialize Tesseract.js for OCR (graceful failure)
       try {
-        await this._initializeTesseract();
-        tesseractInitialized = true;
+        // Tesseract is now handled by the background script.
+        // We just need to confirm it's available for use.
+        this.tesseractReady = true; 
+        console.log('[Local Analyzer] OCR analysis is handled by the background service.');
       } catch (error) {
-        console.warn('[Local Analyzer] Tesseract initialization failed, continuing without OCR:', error);
+        console.warn('[Local Analyzer] Disabling OCR due to an unexpected setup issue:', error);
+        this.tesseractReady = false;
       }
       
       // Initialize face-api.js for face detection (graceful failure)
@@ -61,21 +65,8 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
   }
 
   async _initializeTesseract() {
-    try {
-      console.log('[Local Analyzer] Checking Tesseract availability...');
-      
-      if (typeof Tesseract !== 'undefined') {
-        console.log('[Local Analyzer] Tesseract detected, skipping test to avoid CSP issues');
-        console.log('[Local Analyzer] OCR will be tested during actual usage');
-        this.tesseractReady = true;
-      } else {
-        console.warn('[Local Analyzer] Tesseract library not available');
-        this.tesseractReady = false;
-      }
-    } catch (error) {
-      console.warn('[Local Analyzer] Tesseract initialization failed:', error);
-      this.tesseractReady = false;
-    }
+    // This method is now obsolete. The background script handles Tesseract initialization.
+    // The 'tesseractReady' flag is now used to gate sending messages to the background script.
   }
 
   async _initializeFaceApi() {
@@ -123,13 +114,19 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
         return results;
       }
 
-      // Create image element
-      const img = await this._loadImage(imageUrl);
+      // Fetch the image as a data URL via the background script to bypass CORS
+      const safeImageUrl = await this._fetchImageViaBackground(imageUrl);
+      if (!safeImageUrl) {
+        // If fetching failed, return a basic result
+        results.analysisDetails = 'Failed to load image for analysis.';
+        results.processingTime = Date.now() - startTime;
+        return results;
+      }
       
       // Perform OCR analysis if available
       if (this.tesseractReady) {
         try {
-          const ocrResult = await this._performOCR(img);
+          const ocrResult = await this._performOCR(safeImageUrl); // Pass safe data URL
           results.ocrText = ocrResult.text;
           results.analysisDetails += `OCR extracted: "${ocrResult.text.substring(0, 100)}..." `;
 
@@ -138,7 +135,7 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
             const foundKeywords = this._findKeywordsInText(ocrResult.text, keywords);
             results.detectedKeywords = foundKeywords;
             results.containsKeywords = foundKeywords.length > 0;
-            results.confidence = Math.max(results.confidence, ocrResult.confidence);
+            results.confidence = Math.max(results.confidence, ocrResult.confidence || 0);
           }
         } catch (error) {
           console.warn('[Local Analyzer] OCR analysis failed:', error);
@@ -177,60 +174,52 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
     }
   }
 
-  async _loadImage(imageUrl) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('Failed to load image'));
-      img.src = imageUrl;
+  async _fetchImageViaBackground(imageUrl) {
+    return new Promise((resolve) => {
+      chrome.runtime.sendMessage(
+        { action: 'fetchImageAsDataURL', imageUrl: imageUrl },
+        (response) => {
+          if (chrome.runtime.lastError || !response || response.error) {
+            console.warn('[Local Analyzer] Failed to fetch image via background:', response?.error || chrome.runtime.lastError?.message);
+            resolve(null);
+          } else {
+            resolve(response.dataUrl);
+          }
+        }
+      );
     });
   }
 
-  async _performOCR(imageElement) {
-    try {
-      if (!this.tesseractReady || typeof Tesseract === 'undefined') {
-        console.log('[Local Analyzer] Tesseract not ready, using fallback analysis');
-        return this._performBasicImageAnalysis(imageElement);
-      }
-
-      console.log('[Local Analyzer] Starting OCR with Tesseract...');
-      
-      // Use simple Tesseract.recognize without complex worker configuration
-      const result = await Tesseract.recognize(imageElement, 'eng+tur', {
-        logger: (m) => {
-          if (m.status === 'recognizing text' && m.progress) {
-            const progress = Math.round(m.progress * 100);
-            if (progress % 20 === 0) { // Log every 20% to reduce noise
-              console.log(`[Local Analyzer] OCR Progress: ${progress}%`);
-            }
+  async _performOCR(imageUrl) {
+    return new Promise((resolve, reject) => {
+      chrome.runtime.sendMessage(
+        { action: 'localOcrRequest', imageUrl: imageUrl },
+        (response) => {
+          if (chrome.runtime.lastError) {
+            console.warn('[Local Analyzer] OCR request failed:', chrome.runtime.lastError.message);
+            return reject(new Error(chrome.runtime.lastError.message));
           }
+          
+          // Handle cases where the response might be null or have an error
+          if (!response || response.error || !response.data) {
+            const errorMessage = response?.error || 'Unknown OCR error (empty response)';
+            console.warn('[Local Analyzer] Background script returned an OCR error:', errorMessage);
+            return reject(new Error(errorMessage));
+          }
+          
+          console.log('[Local Analyzer] OCR completed via background script.');
+          
+          resolve({
+            text: response.data.text || '',
+            confidence: response.data.confidence || 0,
+          });
         }
-      });
-
-      if (!result || !result.data) {
-        throw new Error('Invalid OCR result structure');
-      }
-
-      const extractedText = result.data.text.trim();
-      const confidence = Math.min(0.95, Math.max(0.1, (result.data.confidence || 50) / 100));
-      
-      console.log('[Local Analyzer] OCR completed successfully');
-      console.log('[Local Analyzer] Extracted text:', extractedText.substring(0, 100) + (extractedText.length > 100 ? '...' : ''));
-      console.log('[Local Analyzer] Confidence:', confidence);
-      
-      return {
-        text: extractedText,
-        confidence: confidence
-      };
-      
-    } catch (error) {
-      console.warn('[Local Analyzer] OCR failed, using fallback:', error.message);
-      return this._performBasicImageAnalysis(imageElement);
-    }
+      );
+    });
   }
 
-  _performBasicImageAnalysis(imageElement) {
+  async _performBasicImageAnalysis(imageElement) {
+    // This can be a fallback if messaging fails, but for now, we rely on the background script.
     // Enhanced image analysis with canvas-based text detection
     try {
       // First check image attributes
@@ -468,9 +457,16 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
   }
 
   async cleanup() {
-    // Tesseract cleanup handled automatically in current implementation
-    this.initialized = false;
-    console.log('[Local Analyzer] Cleanup completed');
+    console.log('[Local Analyzer] Cleaning up resources...');
+    if (this.tesseractWorker) {
+      try {
+        await this.tesseractWorker.terminate();
+        console.log('[Local Analyzer] Tesseract worker terminated.');
+        this.tesseractWorker = null;
+      } catch (error) {
+        console.error('[Local Analyzer] Error terminating Tesseract worker:', error);
+      }
+    }
   }
 
   getAnalyzerInfo() {

@@ -1,10 +1,13 @@
 // Twitter Content Filter Pro - Background Service Worker
+
+// Note: Tesseract.js is no longer imported here. It runs in the offscreen document.
+
 chrome.runtime.onInstalled.addListener(() => {
   console.log('Twitter Content Filter Pro installed');
   
   // Initialize default settings
   chrome.storage.local.set({
-    filterKeywords: ['Mustafa Kadir', 'Enes Batur'],
+    filterKeywords: ['Frog Jump'],
     filteringEnabled: true,
     debugMode: false,
     filteredCount: 0,
@@ -19,6 +22,67 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
+// =================================================================
+// Offscreen Document OCR Service
+// =================================================================
+
+const OFFSCREEN_DOCUMENT_PATH = 'offscreen.html';
+let creating; // A global promise to act as a mutex for creation
+
+async function setupOffscreenDocument() {
+  // Return early if a document is already active.
+  if (await chrome.offscreen.hasDocument()) {
+    return;
+  }
+
+  // If creation is already in progress, wait for it to complete.
+  if (creating) {
+    await creating;
+    return;
+  }
+
+  // Create the document, storing the promise in the global `creating` variable.
+  try {
+    creating = chrome.offscreen.createDocument({
+      url: OFFSCREEN_DOCUMENT_PATH,
+      reasons: ['DOM_PARSER'],
+      justification: 'Perform OCR using Tesseract.js.',
+    });
+    await creating;
+  } catch (error) {
+    console.error(`Error creating offscreen document: ${error.message}`);
+    throw error;
+  } finally {
+    // Once creation is complete, clear the promise.
+    creating = null;
+  }
+}
+
+async function performOcrViaOffscreen(imageUrl) {
+    console.log('performOcrViaOffscreen', imageUrl);
+    await setupOffscreenDocument();
+  
+    return new Promise(async (resolve, reject) => {
+      const timeout = setTimeout(() => {
+        reject(new Error('OCR operation timed out after 30 seconds.'));
+      }, 30000);
+
+      try {
+        const result = await chrome.runtime.sendMessage({
+          target: 'offscreen',
+          action: 'recognize',
+          imageUrl: imageUrl
+        });
+        clearTimeout(timeout);
+        resolve(result);
+      } catch (error) {
+        clearTimeout(timeout);
+        reject(error);
+      }
+    });
+}
+
+// =================================================================
 // OpenAI API integration
 async function analyzeImageWithOpenAI(imageUrl, keywords, apiKey) {
   try {
@@ -110,6 +174,7 @@ async function analyzeVideoWithOpenAI(videoUrl, keywords, apiKey) {
 // Listen for messages from content scripts
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'updateStats') {
+    console.log('updateStats', message.filteredCount, message.performanceStats);
     chrome.storage.local.set({
       filteredCount: message.filteredCount,
       performanceStats: message.performanceStats
@@ -117,6 +182,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   
   if (message.action === 'analyzeImage') {
+    console.log('analyzeImage', message.imageUrl);
     chrome.storage.local.get(['openaiApiKey'], async (result) => {
       if (!result.openaiApiKey) {
         sendResponse({ success: false, error: 'OpenAI API key not configured' });
@@ -156,5 +222,45 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
     });
     return true;
+  }
+  
+  if (message.action === 'localOcrRequest') {
+    (async () => {
+       console.log('localOcrRequest', message.imageUrl);
+      try {
+        const result = await performOcrViaOffscreen(message.imageUrl);
+        console.log('[Background] OCR result received:', result);
+        sendResponse(result);
+      } catch (e) {
+        console.error("[Background] Error performing OCR via offscreen document:", e);
+        sendResponse({ error: e ? e.message : 'Unknown error' });
+      }
+    })();
+    return true; // Indicates that the response is sent asynchronously
+  }
+
+  if (message.action === 'fetchImageAsDataURL') {
+    (async () => {
+      console.log('fetchImageAsDataURL', message.imageUrl);
+      try {
+        const response = await fetch(message.imageUrl, { credentials: 'omit' });
+        if (!response.ok) {
+          throw new Error(`Failed to fetch image: ${response.statusText}`);
+        }
+        const blob = await response.blob();
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          sendResponse({ dataUrl: reader.result });
+        };
+        reader.onerror = () => {
+          sendResponse({ error: 'Failed to read blob as data URL' });
+        };
+        reader.readAsDataURL(blob);
+      } catch (e) {
+        console.error("Error fetching image as data URL:", e);
+        sendResponse({ error: e ? e.message : 'Unknown error' });
+      }
+    })();
+    return true; // Indicates that the response is sent asynchronously
   }
 });

@@ -25,10 +25,22 @@
             results.innerHTML = 'Testing OCR...';
             
             try {
-                const result = await Tesseract.recognize(canvas, 'eng+tur');
-                results.innerHTML = `Success: "${result.data.text.trim()}"`;
+                const worker = await Tesseract.createWorker({
+                    workerPath: chrome.runtime.getURL('lib/worker.min.js'),
+                    corePath: chrome.runtime.getURL('lib/tesseract-core.wasm.js'),
+                    logger: m => console.log(m) // for debugging
+                });
+
+                await worker.loadLanguage('eng+tur');
+                await worker.initialize('eng+tur');
+                
+                const { data } = await worker.recognize(canvas);
+                results.innerHTML = `Success: "${data.text.trim()}"`;
+                
+                await worker.terminate();
             } catch (error) {
                 results.innerHTML = `Error: ${error.message}`;
+                console.error(error);
             }
         }
         
