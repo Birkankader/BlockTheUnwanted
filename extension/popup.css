@@ -608,6 +608,18 @@ input:checked + .slider:before {
   background: rgba(99, 102, 241, 0.1);
 }
 
+.tier-option.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: #0f0f0f;
+  border-color: #222;
+}
+
+.tier-option.disabled:hover {
+  border-color: #222;
+  background: #0f0f0f;
+}
+
 .tier-badge {
   background: #333;
   color: #ccc;

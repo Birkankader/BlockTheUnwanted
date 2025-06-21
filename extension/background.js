@@ -13,7 +13,7 @@ chrome.runtime.onInstalled.addListener(() => {
     filteredCount: 0,
     ocrEnabled: true,
     speechToTextEnabled: true,
-    confidenceThreshold: 0.9, // Higher default threshold to reduce false positives
+    confidenceThreshold: 80, // Default 80% confidence threshold
     performanceStats: {
       processingTime: '0ms',
       cpuUsage: '< 1%',

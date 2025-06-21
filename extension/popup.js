@@ -293,8 +293,9 @@ document.addEventListener('DOMContentLoaded', function() {
   // Tier management
   function selectTier(tier) {
     if (tier === 'premium') {
-      document.getElementById('api-setup').style.display = 'flex';
-      document.getElementById('api-key').focus();
+      // Premium tier is coming soon
+      alert('AI-Powered features are coming soon! Currently only Free tier is available.');
+      return;
     } else {
       settings.premiumTier = false;
       settings.openaiApiKey = '';
@@ -323,17 +324,16 @@ document.addEventListener('DOMContentLoaded', function() {
     const freeStatus = document.getElementById('free-status');
     const premiumStatus = document.getElementById('premium-status');
     
-    if (settings.premiumTier) {
-      freeOption.classList.remove('active');
-      premiumOption.classList.add('active');
-      freeStatus.textContent = 'Available';
-      premiumStatus.textContent = 'Active';
-    } else {
-      freeOption.classList.add('active');
-      premiumOption.classList.remove('active');
-      freeStatus.textContent = 'Active';
-      premiumStatus.textContent = 'Setup Required';
-    }
+    // Always use free tier for now
+    freeOption.classList.add('active');
+    premiumOption.classList.remove('active');
+    premiumOption.classList.add('disabled');
+    freeStatus.textContent = 'Active';
+    premiumStatus.textContent = 'Coming Soon';
+    
+    // Force free tier settings
+    settings.premiumTier = false;
+    settings.openaiApiKey = '';
     
     // Update free tier UI restrictions
     updateFreeTierUI();
@@ -365,35 +365,27 @@ document.addEventListener('DOMContentLoaded', function() {
   
   // Update UI for free tier restrictions
   function updateFreeTierUI() {
-    const isFreeTier = !settings.premiumTier;
+    // Always treat as free tier since premium is coming soon
     const videoOption = document.getElementById('video-filter-option');
     const videoTitle = document.getElementById('video-title');
     const videoDesc = document.getElementById('video-desc');
     const videoToggle = document.getElementById('video-filtering');
     const ocrDesc = document.getElementById('ocr-desc');
     
-    if (isFreeTier) {
-      // Disable video analysis for free tier
-      videoOption.classList.add('disabled');
-      videoTitle.style.color = '#555';
-      videoDesc.style.color = '#555';
-      videoDesc.textContent = 'Speech-to-text processing (Premium only)';
-      videoToggle.disabled = true;
-      videoToggle.checked = false;
-      
-      // Update OCR description to show it's local
-      ocrDesc.textContent = 'Extract text from images locally (no internet required)';
-    } else {
-      // Enable all features for premium tier
-      videoOption.classList.remove('disabled');
-      videoTitle.style.color = '#fff';
-      videoDesc.style.color = '#888';
-      videoDesc.textContent = 'Speech-to-text processing with AI';
-      videoToggle.disabled = false;
-      
-      // Update OCR description for premium
-      ocrDesc.textContent = 'Advanced text extraction with AI processing';
-    }
+    // Disable video analysis for free tier
+    videoOption.classList.add('disabled');
+    videoTitle.style.color = '#555';
+    videoDesc.style.color = '#555';
+    videoDesc.textContent = 'Speech-to-text processing (Coming Soon)';
+    videoToggle.disabled = true;
+    videoToggle.checked = false;
+    
+    // Force video settings to false
+    settings.speechToTextEnabled = false;
+    settings.videoFiltering = false;
+    
+    // Update OCR description to show it's local
+    ocrDesc.textContent = 'Extract text from images locally (no server required)';
   }
 
   // Update statistics
