@@ -14,11 +14,12 @@
         <div class="app-icon">🛡️</div>
         <div class="title-text">
           <h1>Filter Pro</h1>
-          <span class="status" id="status-text">Active</span>
+          <span class="status" id="status-text">Content Blocker</span>
         </div>
       </div>
       <div class="quick-actions">
-        <button class="quick-toggle" id="master-toggle" title="Toggle all filtering">
+        <span class="status-indicator" id="status-indicator">Active</span>
+        <button class="quick-toggle active" id="master-toggle" title="Toggle all filtering">
           <div class="toggle-icon"></div>
         </button>
       </div>
@@ -27,18 +28,20 @@
 
   <!-- Navigation -->
   <nav class="nav-tabs">
-    <button class="nav-tab active" data-tab="keywords">
-      <span class="tab-icon">🔑</span>
-      Keywords
-    </button>
-    <button class="nav-tab" data-tab="filters">
-      <span class="tab-icon">⚙️</span>
-      Filters
-    </button>
-    <button class="nav-tab" data-tab="stats">
-      <span class="tab-icon">📊</span>
-      Stats
-    </button>
+    <div class="nav-container">
+      <button class="nav-tab active" data-tab="keywords">
+        <span class="tab-icon">🔑</span>
+        Keywords
+      </button>
+      <button class="nav-tab" data-tab="filters">
+        <span class="tab-icon">⚙️</span>
+        Filters
+      </button>
+      <button class="nav-tab" data-tab="stats">
+        <span class="tab-icon">📊</span>
+        Stats
+      </button>
+    </div>
   </nav>
 
   <!-- Content -->
@@ -47,38 +50,44 @@
     <div class="tab-panel active" id="keywords-tab">
       <div class="section">
         <div class="section-header">
-          <h2>Keywords</h2>
-          <button class="add-btn" id="add-keyword-btn">+ Add</button>
+          <h2>🔑 Keywords</h2>
+          <button class="add-btn" id="add-keyword-btn">
+            <span>+</span>
+            Add
+          </button>
         </div>
         <div class="keywords-container">
-          <div class="keywords-list" id="keywords-list">
-            <!-- Keywords will be populated here -->
-          </div>
           <div class="add-keyword-form" id="add-keyword-form" style="display: none;">
             <input type="text" id="new-keyword" placeholder="Enter keyword to block...">
             <div class="form-actions">
               <button class="btn-secondary" id="cancel-keyword">Cancel</button>
-              <button class="btn-primary" id="save-keyword">Save</button>
+              <button class="btn-primary" id="save-keyword">✓ Save</button>
             </div>
+          </div>
+          <div class="keywords-list" id="keywords-list">
+            <!-- Keywords will be populated here -->
           </div>
         </div>
       </div>
 
       <div class="section">
         <div class="section-header">
-          <h2>Communities</h2>
-          <button class="add-btn" id="add-community-btn">+ Add</button>
+          <h2>👥 Communities</h2>
+          <button class="add-btn" id="add-community-btn">
+            <span>+</span>
+            Add
+          </button>
         </div>
         <div class="communities-container">
-          <div class="communities-list" id="communities-list">
-            <!-- Communities will be populated here -->
-          </div>
           <div class="add-community-form" id="add-community-form" style="display: none;">
             <input type="text" id="new-community" placeholder="Community name or link...">
             <div class="form-actions">
               <button class="btn-secondary" id="cancel-community">Cancel</button>
-              <button class="btn-primary" id="save-community">Save</button>
+              <button class="btn-primary" id="save-community">✓ Save</button>
             </div>
+          </div>
+          <div class="communities-list" id="communities-list">
+            <!-- Communities will be populated here -->
           </div>
         </div>
       </div>
@@ -87,7 +96,7 @@
     <!-- Filters Tab -->
     <div class="tab-panel" id="filters-tab">
       <div class="section">
-        <h2>Filter Types</h2>
+        <h2>⚙️ Filter Types</h2>
         <div class="filter-options">
           <div class="filter-option">
             <div class="option-info">
@@ -136,9 +145,9 @@
       </div>
 
       <div class="section">
-        <h2>Tier Settings</h2>
+        <h2>🎯 Tier Settings</h2>
         <div class="tier-selector">
-          <div class="tier-option" id="free-tier">
+          <div class="tier-option active" id="free-tier">
             <div class="tier-badge">Free</div>
             <div class="tier-info">
               <div class="tier-title">Local Processing</div>
@@ -164,7 +173,7 @@
       </div>
 
       <div class="section">
-        <h2>Detection Sensitivity</h2>
+        <h2>🎚️ Detection Sensitivity</h2>
         <div class="sensitivity-control">
           <div class="sensitivity-description">
             <p>Controls how strict the filtering is when detecting keywords in images and videos.</p>
@@ -184,7 +193,7 @@
     <!-- Stats Tab -->
     <div class="tab-panel" id="stats-tab">
       <div class="section">
-        <h2>Statistics</h2>
+        <h2>📊 Statistics</h2>
         <div class="stats-grid">
           <div class="stat-card">
             <div class="stat-value" id="total-blocked">0</div>
@@ -206,7 +215,7 @@
       </div>
 
       <div class="section">
-        <h2>Performance</h2>
+        <h2>⚡ Performance</h2>
         <div class="performance-metrics">
           <div class="metric">
             <span class="metric-label">Processing Speed</span>
@@ -224,11 +233,11 @@
       </div>
 
       <div class="section">
-        <h2>Actions</h2>
+        <h2>🔧 Actions</h2>
         <div class="action-buttons">
-          <button class="btn-secondary" id="clear-stats">Clear Statistics</button>
-          <button class="btn-secondary" id="export-data">Export Data</button>
-          <button class="btn-danger" id="reset-all">Reset All Settings</button>
+          <button class="action-btn" id="clear-stats">Clear Statistics</button>
+          <button class="action-btn" id="export-data">Export Data</button>
+          <button class="action-btn danger" id="reset-all">Reset All Settings</button>
         </div>
       </div>
     </div>

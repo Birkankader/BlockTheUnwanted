@@ -36,8 +36,8 @@ document.addEventListener('DOMContentLoaded', function() {
       ]);
       
       settings = {
-        filterKeywords: result.filterKeywords || [], // Start with empty keywords list
-        blockedCommunities: result.blockedCommunities || [],
+        filterKeywords: result.filterKeywords || ['Freg Jump'], // Start with example keyword
+        blockedCommunities: result.blockedCommunities || ['Oyuncuların Merkezi'], // Start with example community
         filteringEnabled: result.filteringEnabled !== false,
         textFiltering: result.textFiltering !== false,
         ocrEnabled: result.ocrEnabled !== false,
@@ -172,7 +172,10 @@ document.addEventListener('DOMContentLoaded', function() {
     console.log('[Popup] Master filter changed to:', settings.filteringEnabled);
     
     const toggle = document.getElementById('master-toggle');
+    const statusIndicator = document.getElementById('status-indicator');
+    
     toggle.classList.toggle('active', settings.filteringEnabled);
+    statusIndicator.classList.toggle('active', settings.filteringEnabled);
     
     updateStatusText();
     await saveSettings();
@@ -181,19 +184,40 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Update status text
   function updateStatusText() {
-    const statusText = document.getElementById('status-text');
-    statusText.textContent = settings.filteringEnabled ? 'Active' : 'Inactive';
+    const statusIndicator = document.getElementById('status-indicator');
+    statusIndicator.textContent = settings.filteringEnabled ? 'Active' : 'Inactive';
   }
 
   // Keywords management
   function showAddKeywordForm() {
-    document.getElementById('add-keyword-form').style.display = 'block';
-    document.getElementById('new-keyword').focus();
+    const form = document.getElementById('add-keyword-form');
+    const input = document.getElementById('new-keyword');
+    
+    form.style.display = 'block';
+    input.focus();
+    
+    // Add smooth animation
+    form.style.opacity = '0';
+    form.style.transform = 'translateY(-10px)';
+    setTimeout(() => {
+      form.style.transition = 'all 0.3s ease';
+      form.style.opacity = '1';
+      form.style.transform = 'translateY(0)';
+    }, 10);
   }
 
   function hideAddKeywordForm() {
-    document.getElementById('add-keyword-form').style.display = 'none';
-    document.getElementById('new-keyword').value = '';
+    const form = document.getElementById('add-keyword-form');
+    const input = document.getElementById('new-keyword');
+    
+    form.style.transition = 'all 0.3s ease';
+    form.style.opacity = '0';
+    form.style.transform = 'translateY(-10px)';
+    
+    setTimeout(() => {
+      form.style.display = 'none';
+      input.value = '';
+    }, 300);
   }
 
   async function saveKeyword() {
@@ -230,12 +254,15 @@ document.addEventListener('DOMContentLoaded', function() {
       keywordDiv.className = 'keyword-item';
       keywordDiv.innerHTML = `
         <div class="keyword-text">${escapeHtml(keyword)}</div>
-        <button class="delete-btn">✕</button>
+        <button class="delete-btn" title="Remove keyword">✕</button>
       `;
       
       // Add event listener to delete button
       const deleteBtn = keywordDiv.querySelector('.delete-btn');
-      deleteBtn.addEventListener('click', () => deleteKeyword(keyword));
+      deleteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteKeyword(keyword);
+      });
       
       container.appendChild(keywordDiv);
     });
@@ -243,13 +270,34 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Communities management
   function showAddCommunityForm() {
-    document.getElementById('add-community-form').style.display = 'block';
-    document.getElementById('new-community').focus();
+    const form = document.getElementById('add-community-form');
+    const input = document.getElementById('new-community');
+    
+    form.style.display = 'block';
+    input.focus();
+    
+    // Add smooth animation
+    form.style.opacity = '0';
+    form.style.transform = 'translateY(-10px)';
+    setTimeout(() => {
+      form.style.transition = 'all 0.3s ease';
+      form.style.opacity = '1';
+      form.style.transform = 'translateY(0)';
+    }, 10);
   }
 
   function hideAddCommunityForm() {
-    document.getElementById('add-community-form').style.display = 'none';
-    document.getElementById('new-community').value = '';
+    const form = document.getElementById('add-community-form');
+    const input = document.getElementById('new-community');
+    
+    form.style.transition = 'all 0.3s ease';
+    form.style.opacity = '0';
+    form.style.transform = 'translateY(-10px)';
+    
+    setTimeout(() => {
+      form.style.display = 'none';
+      input.value = '';
+    }, 300);
   }
 
   async function saveCommunity() {
@@ -286,12 +334,15 @@ document.addEventListener('DOMContentLoaded', function() {
       communityDiv.className = 'community-item';
       communityDiv.innerHTML = `
         <div class="community-text">${escapeHtml(community)}</div>
-        <button class="delete-btn">✕</button>
+        <button class="delete-btn" title="Remove community">✕</button>
       `;
       
       // Add event listener to delete button
       const deleteBtn = communityDiv.querySelector('.delete-btn');
-      deleteBtn.addEventListener('click', () => deleteCommunity(community));
+      deleteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteCommunity(community);
+      });
       
       container.appendChild(communityDiv);
     });
@@ -350,7 +401,10 @@ document.addEventListener('DOMContentLoaded', function() {
   function updateUI() {
     // Update master toggle
     const masterToggle = document.getElementById('master-toggle');
+    const statusIndicator = document.getElementById('status-indicator');
+    
     masterToggle.classList.toggle('active', settings.filteringEnabled);
+    statusIndicator.classList.toggle('active', settings.filteringEnabled);
     
     // Update status
     updateStatusText();
@@ -381,8 +435,8 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Disable video analysis for free tier
     videoOption.classList.add('disabled');
-    videoTitle.style.color = '#555';
-    videoDesc.style.color = '#555';
+    videoTitle.style.color = 'rgba(255, 255, 255, 0.4)';
+    videoDesc.style.color = 'rgba(255, 255, 255, 0.4)';
     videoDesc.textContent = 'Speech-to-text processing (Coming Soon)';
     videoToggle.disabled = true;
     videoToggle.checked = false;
@@ -405,12 +459,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Action functions
   async function clearStats() {
-    settings.filteredCount = 0;
-    settings.todayCount = 0;
-    settings.ocrDetections = 0;
-    settings.avgConfidence = 0;
-    await saveSettings();
-    updateStats();
+    if (confirm('Are you sure you want to clear all statistics?')) {
+      settings.filteredCount = 0;
+      settings.todayCount = 0;
+      settings.ocrDetections = 0;
+      settings.avgConfidence = 0;
+      await saveSettings();
+      updateStats();
+    }
   }
 
   function exportData() {
