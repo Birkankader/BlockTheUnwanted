@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', function() {
         'premiumTier',
         'filteredCount',
         'todayCount',
-
+        'ocrDetections',
         'avgConfidence'
       ]);
       
@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', function() {
         premiumTier: result.premiumTier || false,
         filteredCount: result.filteredCount || 0,
         todayCount: result.todayCount || 0,
-
+        ocrDetections: result.ocrDetections || 0,
         avgConfidence: result.avgConfidence || 0
       };
       
@@ -346,14 +346,42 @@ document.addEventListener('DOMContentLoaded', function() {
   
   // Update UI for free tier restrictions
   function updateFreeTierUI() {
-
+    const isFreeTier = !settings.premiumTier;
+    const videoOption = document.getElementById('video-filter-option');
+    const videoTitle = document.getElementById('video-title');
+    const videoDesc = document.getElementById('video-desc');
+    const videoToggle = document.getElementById('video-filtering');
+    const ocrDesc = document.getElementById('ocr-desc');
+    
+    if (isFreeTier) {
+      // Disable video analysis for free tier
+      videoOption.classList.add('disabled');
+      videoTitle.style.color = '#555';
+      videoDesc.style.color = '#555';
+      videoDesc.textContent = 'Speech-to-text processing (Premium only)';
+      videoToggle.disabled = true;
+      videoToggle.checked = false;
+      
+      // Update OCR description to show it's local
+      ocrDesc.textContent = 'Extract text from images locally (no internet required)';
+    } else {
+      // Enable all features for premium tier
+      videoOption.classList.remove('disabled');
+      videoTitle.style.color = '#fff';
+      videoDesc.style.color = '#888';
+      videoDesc.textContent = 'Speech-to-text processing with AI';
+      videoToggle.disabled = false;
+      
+      // Update OCR description for premium
+      ocrDesc.textContent = 'Advanced text extraction with AI processing';
+    }
   }
 
   // Update statistics
   function updateStats() {
     document.getElementById('total-blocked').textContent = settings.filteredCount;
     document.getElementById('today-blocked').textContent = settings.todayCount;
-
+    document.getElementById('ocr-detections').textContent = settings.ocrDetections;
     document.getElementById('avg-confidence').textContent = settings.avgConfidence + '%';
   }
 
@@ -361,7 +389,7 @@ document.addEventListener('DOMContentLoaded', function() {
   async function clearStats() {
     settings.filteredCount = 0;
     settings.todayCount = 0;
-
+    settings.ocrDetections = 0;
     settings.avgConfidence = 0;
     await saveSettings();
     updateStats();
