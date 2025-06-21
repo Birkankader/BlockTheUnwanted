@@ -5,20 +5,25 @@ console.log('[Offscreen] Script file loading...');
 const methods = {};
 
 addEventListener('message', (e) => {
+  console.log('[Offscreen] Received message from iframe:', e.data);
   if (e.data) {
     const { command, id, report, result, message } = e.data;
 
     if (methods[id]) {
       if (command === 'report') {
+        console.log('[Offscreen] Progress report for', id, ':', report);
         methods[id].report(report);
       } else if (command === 'result') {
+        console.log('[Offscreen] Result received for', id, ':', result);
         methods[id].resolve(result);
       } else if (command === 'error') {
+        console.log('[Offscreen] Error received for', id, ':', message);
         methods[id].reject(Error(message));
       }
 
       if (command === 'result' || command === 'error') {
         if (methods[id].frame) {
+            console.log('[Offscreen] Removing iframe for', id);
             methods[id].frame.remove();
         }
         delete methods[id];
@@ -28,11 +33,14 @@ addEventListener('message', (e) => {
 });
 
 function execute({ signal, lang, src, accuracy = '4.1.0' }, report) {
+  console.log('[Offscreen] Execute function called with:', { lang, src: src ? 'IMAGE_DATA_PROVIDED' : 'NO_IMAGE_DATA', accuracy });
   return new Promise((resolve, reject) => {
     const frame = document.createElement('iframe');
     const id = 'worker-' + Math.random();
+    console.log('[Offscreen] Created iframe with ID:', id);
 
     const cleanup = () => {
+      console.log('[Offscreen] Cleanup called for', id);
       if (methods[id] && methods[id].frame) {
         methods[id].frame.remove();
       }
@@ -40,6 +48,7 @@ function execute({ signal, lang, src, accuracy = '4.1.0' }, report) {
     };
 
     frame.onerror = () => {
+      console.error('[Offscreen] Iframe error for', id);
       cleanup();
       reject(new Error('OCR engine iframe failed to load.'));
     };
@@ -47,26 +56,37 @@ function execute({ signal, lang, src, accuracy = '4.1.0' }, report) {
     methods[id] = { 
       report, 
       resolve: (result) => {
+        console.log('[Offscreen] Resolving with result for', id, ':', result);
         cleanup();
         resolve(result);
       },
       reject: (error) => {
+        console.log('[Offscreen] Rejecting with error for', id, ':', error);
         cleanup();
         reject(error);
       },
       frame 
     };
     
-    frame.src = chrome.runtime.getURL('engine/index.html?id=' + id);
+    const frameUrl = chrome.runtime.getURL('engine/index.html?id=' + id);
+    console.log('[Offscreen] Setting iframe src to:', frameUrl);
+    frame.src = frameUrl;
     frame.style.display = 'none';
-    frame.onload = () => frame.contentWindow.postMessage({
-      lang,
-      src,
-      accuracy,
-    }, '*');
+    frame.onload = () => {
+      console.log('[Offscreen] Iframe loaded, posting message to engine...');
+      frame.contentWindow.postMessage({
+        lang,
+        src,
+        accuracy,
+      }, '*');
+    };
     document.documentElement.append(frame);
+    console.log('[Offscreen] Iframe appended to document');
 
-    signal.addEventListener('abort', () => frame.remove());
+    signal.addEventListener('abort', () => {
+      console.log('[Offscreen] Signal aborted for', id);
+      frame.remove();
+    });
   });
 }
 
