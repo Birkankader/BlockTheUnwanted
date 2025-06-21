@@ -21,10 +21,7 @@ document.addEventListener('DOMContentLoaded', function() {
         'blockedCommunities',
         'filteringEnabled', 
         'textFiltering',
-        'ocrEnabled',
-        'ocrFiltering',
-        'speechToTextEnabled',
-        'videoFiltering',
+
         'communityFiltering',
         'confidenceThreshold',
         'openaiApiKey',
@@ -40,10 +37,7 @@ document.addEventListener('DOMContentLoaded', function() {
         blockedCommunities: result.blockedCommunities || [],
         filteringEnabled: result.filteringEnabled !== false,
         textFiltering: result.textFiltering !== false,
-        ocrEnabled: result.ocrEnabled || false,
-        ocrFiltering: result.ocrFiltering || false,
-        speechToTextEnabled: result.speechToTextEnabled || false,
-        videoFiltering: result.videoFiltering || false,
+
         communityFiltering: result.communityFiltering !== false,
         confidenceThreshold: result.confidenceThreshold || 80,
         openaiApiKey: result.openaiApiKey || '',
@@ -106,19 +100,7 @@ document.addEventListener('DOMContentLoaded', function() {
       notifyContentScript();
     });
 
-    document.getElementById('ocr-filtering').addEventListener('change', (e) => {
-      settings.ocrEnabled = e.target.checked;
-      settings.ocrFiltering = e.target.checked;
-      saveSettings();
-      notifyContentScript();
-    });
 
-    document.getElementById('video-filtering').addEventListener('change', (e) => {
-      settings.speechToTextEnabled = e.target.checked;
-      settings.videoFiltering = e.target.checked;
-      saveSettings();
-      notifyContentScript();
-    });
 
     document.getElementById('community-filtering').addEventListener('change', (e) => {
       settings.communityFiltering = e.target.checked;
@@ -350,8 +332,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Update filter toggles
     document.getElementById('text-filtering').checked = settings.textFiltering !== false;
-    document.getElementById('ocr-filtering').checked = settings.ocrEnabled || settings.ocrFiltering || false;
-    document.getElementById('video-filtering').checked = settings.speechToTextEnabled || settings.videoFiltering || false;
+
     document.getElementById('community-filtering').checked = settings.communityFiltering !== false;
     
     // Update confidence slider

@@ -501,22 +501,7 @@
   }
 
 
-    for (const pattern of videoPatterns) {
-      if (videoUrl.toLowerCase().includes(pattern.urlPattern)) {
-        // Check if any of our filter keywords match the pattern keywords
-        const hasMatchingKeyword = filterKeywords.some(keyword => 
-          pattern.keywords.some(patternKeyword => 
-            patternKeyword.toLowerCase() === keyword.toLowerCase()
-          )
-        );
-        if (hasMatchingKeyword) {
-          return pattern.transcript;
-        }
-      }
-    }
-    
-    return '';
-  }
+
 
   // Hide tweet element
   function hideTweet(tweetElement, reason = 'Blocked keyword detected') {
@@ -831,8 +816,7 @@
         filteringEnabled = newSettings.filteringEnabled !== false;
         debugMode = newSettings.debugMode || false;
         confidenceThreshold = newSettings.confidenceThreshold || 0.9;
-        ocrEnabled = newSettings.ocrEnabled !== false;
-        speechToTextEnabled = newSettings.speechToTextEnabled !== false;
+
         
         console.log('[Twitter Filter] Settings updated from popup:', {
           filterKeywords,
