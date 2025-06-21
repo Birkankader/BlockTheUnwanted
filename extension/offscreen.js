@@ -15,6 +15,10 @@ addEventListener('message', (e) => {
         methods[id].report(report);
       } else if (command === 'result') {
         console.log('[Offscreen] Result received for', id, ':', result);
+        console.log('[Offscreen] Result details - type:', typeof result, 'keys:', result ? Object.keys(result) : 'null');
+        if (result && result.text) {
+          console.log('[Offscreen] Result text preview:', result.text.substring(0, 100));
+        }
         methods[id].resolve(result);
       } else if (command === 'error') {
         console.log('[Offscreen] Error received for', id, ':', message);
@@ -102,6 +106,8 @@ async function handleMessages(message, sender, sendResponse) {
 
   if (message.action === 'recognize') {
     let heartbeatInterval;
+    const requestId = message.requestId;
+    
     try {
       // Start a heartbeat to keep the offscreen document alive
       let i = 0;
@@ -121,10 +127,33 @@ async function handleMessages(message, sender, sendResponse) {
       }, report);
 
       console.log('[Offscreen] OCR engine returned:', result);
-      sendResponse({ data: result || null });
+      console.log('[Offscreen] Result type:', typeof result);
+      console.log('[Offscreen] Result keys:', result ? Object.keys(result) : 'null');
+      console.log('[Offscreen] Result text:', result?.text);
+      
+      const responseData = { data: result || null };
+      console.log('[Offscreen] Sending response to background:', responseData);
+      
+      // Send response back to background script
+      chrome.runtime.sendMessage({
+        action: 'ocrResponse',
+        requestId: requestId,
+        result: responseData
+      }).catch(error => {
+        console.error('[Offscreen] Failed to send response to background:', error);
+      });
+      
     } catch (error) {
       console.error('[Offscreen] Tesseract recognition failed:', error);
-      sendResponse({ error: error.message || 'Unknown offscreen error' });
+      
+      // Send error response back to background script
+      chrome.runtime.sendMessage({
+        action: 'ocrResponse',
+        requestId: requestId,
+        error: error.message || 'Unknown offscreen error'
+      }).catch(sendError => {
+        console.error('[Offscreen] Failed to send error response to background:', sendError);
+      });
     } finally {
       // Stop the heartbeat
       if (heartbeatInterval) {
@@ -132,7 +161,8 @@ async function handleMessages(message, sender, sendResponse) {
         console.log('[Offscreen] Heartbeat stopped.');
       }
     }
-    // Keep the message channel open for the asynchronous response
-    return true;
+    
+    // Don't return true since we're not using sendResponse
+    return false;
   }
 } 

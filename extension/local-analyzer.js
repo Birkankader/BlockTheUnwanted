@@ -126,16 +126,17 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
       // Perform OCR analysis if available
       if (this.tesseractReady) {
         try {
-          const ocrResult = await this._performOCR(safeImageUrl); // Pass safe data URL
+          const ocrResult = await this._performOCR(safeImageUrl, keywords); // Pass safe data URL and keywords
           results.ocrText = ocrResult.text;
           results.analysisDetails += `OCR extracted: "${ocrResult.text.substring(0, 100)}..." `;
 
-          // Check for keywords in OCR text
-          if (ocrResult.text && keywords.length > 0) {
-            const foundKeywords = this._findKeywordsInText(ocrResult.text, keywords);
-            results.detectedKeywords = foundKeywords;
-            results.containsKeywords = foundKeywords.length > 0;
-            results.confidence = Math.max(results.confidence, ocrResult.confidence || 0);
+          // Use the keyword detection from background script
+          results.detectedKeywords = ocrResult.detectedKeywords || [];
+          results.containsKeywords = ocrResult.shouldBlock || false;
+          results.confidence = Math.max(results.confidence, ocrResult.confidence || 0);
+          
+          if (results.containsKeywords) {
+            results.analysisDetails += `⚠️ Detected blocked keywords: ${results.detectedKeywords.join(', ')}. `;
           }
         } catch (error) {
           console.warn('[Local Analyzer] OCR analysis failed:', error);
@@ -190,10 +191,10 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
     });
   }
 
-  async _performOCR(imageUrl) {
+  async _performOCR(imageUrl, keywords = []) {
     return new Promise((resolve, reject) => {
       chrome.runtime.sendMessage(
-        { action: 'localOcrRequest', imageUrl: imageUrl },
+        { action: 'localOcrRequest', imageUrl: imageUrl, keywords: keywords },
         (response) => {
           if (chrome.runtime.lastError) {
             console.warn('[Local Analyzer] OCR request failed:', chrome.runtime.lastError.message);
@@ -201,17 +202,21 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
           }
           
           // Handle cases where the response might be null or have an error
-          if (!response || response.error || !response.data) {
+          if (!response || response.error) {
             const errorMessage = response?.error || 'Unknown OCR error (empty response)';
             console.warn('[Local Analyzer] Background script returned an OCR error:', errorMessage);
             return reject(new Error(errorMessage));
           }
           
           console.log('[Local Analyzer] OCR completed via background script.');
+          console.log('[Local Analyzer] Extracted text:', response.extractedText);
+          console.log('[Local Analyzer] Detected keywords:', response.detectedKeywords);
           
           resolve({
-            text: response.data.text || '',
-            confidence: response.data.confidence || 0,
+            text: response.extractedText || '',
+            confidence: response.confidence || 0,
+            detectedKeywords: response.detectedKeywords || [],
+            shouldBlock: response.shouldBlock || false
           });
         }
       );

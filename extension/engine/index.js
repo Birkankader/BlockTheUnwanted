@@ -70,6 +70,10 @@ try {
         })).data;
 
         console.log('[Engine] Recognition completed. Result:', result);
+        console.log('[Engine] Result type:', typeof result);
+        console.log('[Engine] Result keys:', result ? Object.keys(result) : 'null');
+        console.log('[Engine] Result text:', result?.text);
+        console.log('[Engine] Result confidence:', result?.confidence);
 
         if (['chi_sim', 'chi_tra', 'jpn', 'jpn_vert', 'kor', 'tha'].includes(request.lang)) {
           if (result.hocr) {
