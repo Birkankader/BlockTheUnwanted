@@ -24,8 +24,6 @@
       "matches": ["https://twitter.com/*", "https://x.com/*"],
       "js": [
         "lib/tesseract.min.js",
-        "lib/teseract-core.wasm.js",
-        "lib/worker.min.js",
         "lib/face-api.min.js",
         "local-analyzer.js",
         "premium-analyzer.js",
@@ -48,7 +46,15 @@
 
   "web_accessible_resources": [
     {
-      "resources": ["popup.html", "popup.css", "models/*", "lib/*"],
+      "resources": [
+        "popup.html", 
+        "popup.css",
+        "models/*",
+        "lib/tesseract.min.js",
+        "lib/tesseract-core.wasm.js",
+        "lib/worker.min.js",
+        "lib/face-api.min.js"
+      ],
       "matches": ["https://twitter.com/*", "https://x.com/*"]
     }
   ]
