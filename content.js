@@ -495,7 +495,7 @@
         console.log('[Twitter Filter] Blocked communities:', blockedCommunities);
       }
       
-      // Look for community name above profile name (like "Oyuncuların Merkezi" in screenshot)
+      // Look for community name above profile name
       // This appears in the header area before the user's display name
       const headerSelectors = [
         '[data-testid="socialContext"]',  // Primary social context element

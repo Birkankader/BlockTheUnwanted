@@ -676,7 +676,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const currentTheme = typeof getCurrentTheme === 'function' ? getCurrentTheme() : 'light';
       
       // Extension içindeki website sayfasını dil ve tema parametreleriyle aç
-      const websiteUrl = chrome.runtime.getURL(`extension-website/index.html?lang=${currentLang}&theme=${currentTheme}&from=extension`);
+      const websiteUrl = `https://extension.birkankader.dev?lang=${currentLang}&theme=${currentTheme}&from=extension`;
       chrome.tabs.create({ url: websiteUrl });
       
       console.log('[Popup] ✅ Extension website opened:', websiteUrl);

@@ -7,7 +7,7 @@ chrome.runtime.onInstalled.addListener(() => {
   
   // Initialize default settings
   chrome.storage.local.set({
-    filterKeywords: ['Frog Jump'],
+    filterKeywords: [],
     filteringEnabled: true,
     debugMode: false,
     filteredCount: 0,

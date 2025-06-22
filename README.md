@@ -1,5 +1,12 @@
 # Twitter Content Filter Pro - Chrome Extension
 
+## 🌐 Extension Website
+Visit **[extension.birkankader.dev](https://extension.birkankader.dev)** for:
+- Complete feature documentation
+- Installation guides
+- Support and troubleshooting
+- Extension updates and announcements
+
 ## Quick Start
 
 1. **Install Extension**
