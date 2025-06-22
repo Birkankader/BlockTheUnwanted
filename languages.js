@@ -2,7 +2,7 @@
 const LANGUAGES = {
   'tr': {
     // Header
-    'app_title': 'Filter Pro',
+    'app_title': 'Block The Unwanted',
     'status_text': 'İçerik Engelleyici',
     'status_active': 'Aktif',
     'status_inactive': 'Pasif',
@@ -22,9 +22,9 @@ const LANGUAGES = {
     'cancel_button': 'İptal',
     'save_button': 'Kaydet',
     'no_keywords_added': 'Henüz anahtar kelime eklenmemiş',
-    'no_keywords_subtitle': 'İçerik filtrelemeye başlamak için anahtar kelimeler ekleyin',
+    'no_keywords_subtitle': 'Filtreleme için anahtar kelime ekleyin',
     'no_communities_added': 'Henüz topluluk engellenmemiş',
-    'no_communities_subtitle': 'İçeriklerini engellemek için topluluklar ekleyin',
+    'no_communities_subtitle': 'Engellemek için topluluk ekleyin',
     
     // Filters Tab
     'section_filter_types': 'Filtre Türleri',
@@ -112,6 +112,39 @@ const LANGUAGES = {
     'import_error': 'İçe aktarma hatası',
     'invalid_file': 'Geçersiz dosya formatı',
     
+    // User Analysis
+    'user_behavior_analysis': 'Kullanıcı Davranış Analizi',
+    'user_behavior_analysis_desc': 'Aşırı anahtar kelime kullanımını otomatik tespit et',
+    'section_user_analysis': 'Kullanıcı Analizi Ayarları',
+    'user_analysis_keywords': 'Kullanıcı Analizi Anahtar Kelimeleri',
+    'user_keyword_placeholder': 'Kullanıcı analizi için anahtar kelime girin...',
+    'no_user_keywords_added': 'Henüz kullanıcı analizi anahtar kelimesi eklenmemiş',
+    'no_user_keywords_subtitle': 'Aşırı kullanım tespiti için kelime ekleyin',
+    'analysis_parameters': 'Analiz Parametreleri',
+    'keyword_maniac_threshold': 'Aşırı Kullanım Eşiği',
+    'keyword_maniac_threshold_desc': 'Kullanıcıyı otomatik engellemek için gereken puan',
+    'profile_scan_ratio': 'Profil Analizi Oranı',
+    'profile_scan_ratio_desc': 'Minimum anahtar kelime tweet oranı (0.3 = %30)',
+    'min_tweets_analysis': 'Analiz için Min Tweet',
+    'min_tweets_analysis_desc': 'Engelleme öncesi gereken minimum tweet sayısı',
+    'section_blocked_users': 'Engellenen Kullanıcılar',
+    'section_user_stats': 'Kullanıcı İstatistikleri',
+    'total_analyzed_users': 'Analiz Edilen Kullanıcılar',
+    'total_blocked_users': 'Engellenen Kullanıcılar',
+    'avg_user_score': 'Ort. Kullanıcı Skoru',
+    'protection_level': 'Koruma Seviyesi',
+    'no_blocked_users': 'Henüz engellenen kullanıcı yok',
+    'no_blocked_users_desc': 'Aşırı anahtar kelime kullanımı nedeniyle otomatik engellenen kullanıcılar burada görünecek',
+    'clear_all': 'Tümünü Temizle',
+    
+    // User Filter Messages
+    'blocked_by_user_analysis': 'Kullanıcı Analizi Tarafından Engellendi',
+    'user_detected_as_keyword_abuser': 'Kullanıcı aşırı anahtar kelime kullanıcısı olarak tespit edildi',
+    'excessive_keyword_usage': 'Aşırı anahtar kelime kullanımı tespit edildi',
+    'user_score': 'Kullanıcı Skoru',
+    'user_handle': 'Kullanıcı',
+    'keyword_ratio': 'anahtar kelime oranı',
+    
     // Theme and Language
     'theme_toggle': 'Temayı değiştir',
     'language_toggle': 'Dil değiştir',
@@ -124,7 +157,7 @@ const LANGUAGES = {
   
   'en': {
     // Header
-    'app_title': 'Filter Pro',
+    'app_title': 'Block The Unwanted',
     'status_text': 'Content Blocker',
     'status_active': 'Active',
     'status_inactive': 'Inactive',
@@ -144,9 +177,9 @@ const LANGUAGES = {
     'cancel_button': 'Cancel',
     'save_button': 'Save',
     'no_keywords_added': 'No keywords added yet',
-    'no_keywords_subtitle': 'Add keywords to start filtering content',
+    'no_keywords_subtitle': 'Add keywords to filter content',
     'no_communities_added': 'No communities blocked yet',
-    'no_communities_subtitle': 'Add communities to block their content',
+    'no_communities_subtitle': 'Add communities to block them',
     
     // Filters Tab
     'section_filter_types': 'Filter Types',
@@ -233,6 +266,39 @@ const LANGUAGES = {
     'import_complete': 'Data imported successfully',
     'import_error': 'Import error',
     'invalid_file': 'Invalid file format',
+    
+    // User Analysis
+    'user_behavior_analysis': 'User Behavior Analysis',
+    'user_behavior_analysis_desc': 'Automatically detect excessive keyword usage',
+    'section_user_analysis': 'User Analysis Settings',
+    'user_analysis_keywords': 'User Analysis Keywords',
+    'user_keyword_placeholder': 'Enter keyword for user analysis...',
+    'no_user_keywords_added': 'No user analysis keywords added yet',
+    'no_user_keywords_subtitle': 'Add keywords to detect excessive usage',
+    'analysis_parameters': 'Analysis Parameters',
+    'keyword_maniac_threshold': 'Excessive Usage Threshold',
+    'keyword_maniac_threshold_desc': 'Points needed to auto-block user',
+    'profile_scan_ratio': 'Profile Analysis Ratio',
+    'profile_scan_ratio_desc': 'Minimum ratio of keyword tweets (0.3 = 30%)',
+    'min_tweets_analysis': 'Min Tweets for Analysis',
+    'min_tweets_analysis_desc': 'Minimum tweets needed before blocking',
+    'section_blocked_users': 'Blocked Users',
+    'section_user_stats': 'User Statistics',
+    'total_analyzed_users': 'Analyzed Users',
+    'total_blocked_users': 'Blocked Users',
+    'avg_user_score': 'Avg User Score',
+    'protection_level': 'Protection Level',
+    'no_blocked_users': 'No blocked users yet',
+    'no_blocked_users_desc': 'Users will appear here when they\'re automatically blocked for excessive keyword usage',
+    'clear_all': 'Clear All',
+    
+    // User Filter Messages
+    'blocked_by_user_analysis': 'Blocked by User Analysis',
+    'user_detected_as_keyword_abuser': 'User detected as excessive keyword user',
+    'excessive_keyword_usage': 'Excessive keyword usage detected',
+    'user_score': 'User Score',
+    'user_handle': 'User',
+    'keyword_ratio': 'keyword ratio',
     
     // Theme and Language
     'theme_toggle': 'Toggle theme',

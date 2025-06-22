@@ -1,9 +1,9 @@
-// Twitter Content Filter Pro - Background Service Worker
+// Block The Unwanted - Background Service Worker
 
 // Note: Tesseract.js is no longer imported here. It runs in the offscreen document.
 
 chrome.runtime.onInstalled.addListener(() => {
-  console.log('Twitter Content Filter Pro installed');
+  console.log('Block The Unwanted installed');
   
   // Initialize default settings
   chrome.storage.local.set({
@@ -14,6 +14,15 @@ chrome.runtime.onInstalled.addListener(() => {
     ocrEnabled: true,
     speechToTextEnabled: true,
     confidenceThreshold: 80, // Default 80% confidence threshold
+    // User behavior analysis settings
+    userAnalysisEnabled: true,
+    userAnalysisKeywords: [], // Separate keywords for user analysis
+    keywordManyacThreshold: 3, // Keyword score threshold for auto-block
+    profileScanRatio: 0.3, // 30% of tweets containing keywords = maniac
+    minTweetsForAnalysis: 3, // Minimum tweets to analyze before blocking
+    userScores: {}, // { "@handle": score }
+    blockedUsers: [], // ["@handle1", "@handle2"]
+    profileStats: {}, // { "@handle": { keyword_count, total_tweets, ratio } }
     performanceStats: {
       processingTime: '0ms',
       cpuUsage: '< 1%',
@@ -21,6 +30,10 @@ chrome.runtime.onInstalled.addListener(() => {
     }
   });
 });
+
+// User behavior analysis queue
+const USER_ANALYSIS_QUEUE = new Set();
+let isAnalyzingUsers = false;
 
 // =================================================================
 // Offscreen Document OCR Service
@@ -207,6 +220,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     });
   }
   
+  // User behavior analysis
+  if (message.action === 'queueUserForAnalysis') {
+    console.log('[Background] 👤 Kullanıcı analiz kuyruğuna eklendi:', message.handle);
+    if (!USER_ANALYSIS_QUEUE.has(message.handle)) {
+      USER_ANALYSIS_QUEUE.add(message.handle);
+      processUserAnalysisQueue();
+    }
+    return;
+  }
+  
+  if (message.action === 'updateUserScore') {
+    updateUserScore(message.handle, message.score, message.reason);
+    return;
+  }
+  
   if (message.action === 'analyzeImage') {
     console.log('analyzeImage', message.imageUrl);
     chrome.storage.local.get(['openaiApiKey'], async (result) => {
@@ -311,3 +339,201 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true; // Indicates that the response is sent asynchronously
   }
 });
+
+// =================================================================
+// User Behavior Analysis System
+// =================================================================
+
+// Process user analysis queue
+async function processUserAnalysisQueue() {
+  if (isAnalyzingUsers || USER_ANALYSIS_QUEUE.size === 0) {
+    return;
+  }
+  
+  isAnalyzingUsers = true;
+  console.log(`[Background] 🔄 Kullanıcı analiz kuyruğu işleniyor, ${USER_ANALYSIS_QUEUE.size} kullanıcı var`);
+
+  const handle = USER_ANALYSIS_QUEUE.values().next().value;
+  USER_ANALYSIS_QUEUE.delete(handle);
+  console.log(`[Background] 👤 Analiz ediliyor: ${handle}`);
+
+  try {
+    // Check if user analysis is enabled
+    const { userAnalysisEnabled } = await chrome.storage.local.get(['userAnalysisEnabled']);
+    if (!userAnalysisEnabled) {
+      console.log('[Background] ⚠️ Kullanıcı analizi devre dışı, atlanıyor:', handle);
+      return;
+    }
+
+    // Setup offscreen document for profile analysis
+    await setupOffscreenDocument();
+
+    // Analyze user profile
+    const analysisResult = await analyzeUserProfile(handle);
+    console.log(`[Background] 📊 Profil analiz sonucu:`, analysisResult);
+
+    if (analysisResult && analysisResult.shouldBlock) {
+      console.log(`[Background] 🚫 Kullanıcı aşırı anahtar kelime kullanımı tespit edildi: ${handle}`);
+      await blockUser(handle, analysisResult);
+    }
+
+  } catch (error) {
+    console.error(`[Background] ❌ Kullanıcı analizi hatası (${handle}):`, error);
+  } finally {
+    isAnalyzingUsers = false;
+    
+    // Process next user in queue
+    if (USER_ANALYSIS_QUEUE.size > 0) {
+      setTimeout(() => processUserAnalysisQueue(), 1000); // 1 second delay
+    }
+  }
+}
+
+// Analyze user profile through offscreen document
+async function analyzeUserProfile(handle) {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      console.log('[Background] ⏱️ Profil analizi zaman aşımı:', handle);
+      reject(new Error('Profile analysis timed out'));
+    }, 30000);
+
+    const requestId = `profile_${Date.now()}_${Math.random()}`;
+    console.log('[Background] 🔍 Profil analizi başlatıldı:', requestId, handle);
+
+    // Create message handler for this request
+    const messageHandler = (message, sender, sendResponse) => {
+      if (message.action === 'profileAnalysisResult' && message.requestId === requestId) {
+        console.log('[Background] 📊 Profil analizi sonucu alındı:', requestId, message.result);
+        chrome.runtime.onMessage.removeListener(messageHandler);
+        clearTimeout(timeout);
+        
+        if (message.error) {
+          reject(new Error(message.error));
+        } else {
+          resolve(message.result);
+        }
+      }
+    };
+
+    // Add listener for response
+    chrome.runtime.onMessage.addListener(messageHandler);
+
+    // Send message to offscreen document
+    chrome.runtime.sendMessage({
+      target: 'offscreen',
+      action: 'analyzeProfile',
+      handle: handle,
+      requestId: requestId
+    }).catch(error => {
+      console.error('[Background] ❌ Offscreen mesaj gönderilemedi:', error);
+      chrome.runtime.onMessage.removeListener(messageHandler);
+      clearTimeout(timeout);
+      reject(new Error('Failed to send message to offscreen document'));
+    });
+  });
+}
+
+// Update user score
+async function updateUserScore(handle, deltaScore, reason) {
+  try {
+    const result = await chrome.storage.local.get([
+      'userScores', 
+      'profileStats', 
+      'keywordManyacThreshold',
+      'userAnalysisKeywords'
+    ]);
+    
+    let userScores = result.userScores || {};
+    let profileStats = result.profileStats || {};
+    const threshold = result.keywordManyacThreshold || 3;
+    const keywords = result.userAnalysisKeywords || [];
+
+    // Update score
+    userScores[handle] = (userScores[handle] || 0) + deltaScore;
+    console.log(`[Background] 📈 Kullanıcı skoru güncellendi ${handle}: ${userScores[handle]} (sebep: ${reason})`);
+    
+    // Update stats
+    if (!profileStats[handle]) {
+      profileStats[handle] = { keyword_count: 0, total_tweets: 0, ratio: 0 };
+    }
+    
+    if (reason === 'keyword_detected') {
+      profileStats[handle].keyword_count++;
+    }
+    profileStats[handle].total_tweets++;
+    profileStats[handle].ratio = profileStats[handle].keyword_count / profileStats[handle].total_tweets;
+
+    // Check if user should be blocked
+    if (userScores[handle] >= threshold) {
+      console.log(`[Background] 🚫 Aşırı kullanım eşiği aşıldı: ${handle} (skor: ${userScores[handle]})`);
+      await blockUser(handle, {
+        reason: 'excessive_keyword_usage',
+        score: userScores[handle],
+        keyword_count: profileStats[handle].keyword_count,
+        total_tweets: profileStats[handle].total_tweets,
+        ratio: profileStats[handle].ratio
+      });
+    }
+
+    // Save to storage
+    await chrome.storage.local.set({ 
+      userScores: userScores, 
+      profileStats: profileStats 
+    });
+
+  } catch (error) {
+    console.error('[Background] ❌ Kullanıcı skoru güncelleme hatası:', error);
+  }
+}
+
+// Block user
+async function blockUser(handle, analysisData) {
+  try {
+    const result = await chrome.storage.local.get(['blockedUsers', 'profileStats']);
+    let blockedUsers = result.blockedUsers || [];
+    let profileStats = result.profileStats || {};
+
+    // Add to blocked list if not already blocked
+    if (!blockedUsers.includes(handle)) {
+      blockedUsers.push(handle);
+      console.log(`[Background] 🚫 Kullanıcı bloke edildi: ${handle}`);
+
+      // Update profile stats with analysis data
+      profileStats[handle] = {
+        ...profileStats[handle],
+        blocked: true,
+        blocked_at: new Date().toISOString(),
+        block_reason: analysisData.reason || 'excessive_keyword_usage',
+        ...analysisData
+      };
+
+      // Save to storage
+      await chrome.storage.local.set({ 
+        blockedUsers: blockedUsers,
+        profileStats: profileStats
+      });
+
+      // Notify all Twitter/X tabs about the new block
+      const tabs = await chrome.tabs.query({ 
+        url: ["*://x.com/*", "*://twitter.com/*"] 
+      });
+      
+      console.log(`[Background] 📢 ${tabs.length} tab'a blok mesajı gönderiliyor`);
+      
+      for (const tab of tabs) {
+        try {
+          await chrome.tabs.sendMessage(tab.id, { 
+            action: 'userBlocked', 
+            handle: handle,
+            reason: analysisData.reason || 'excessive_keyword_usage'
+          });
+        } catch (error) {
+          console.log(`[Background] ⚠️ Tab ${tab.id} mesaj gönderilemedi:`, error.message);
+        }
+      }
+    }
+
+  } catch (error) {
+    console.error('[Background] ❌ Kullanıcı bloke etme hatası:', error);
+  }
+}

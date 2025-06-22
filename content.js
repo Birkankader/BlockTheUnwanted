@@ -1048,7 +1048,8 @@
       text: 'blocked_by_keyword',
       image: 'blocked_by_ocr', 
       video: 'blocked_by_video',
-      community: 'blocked_by_community'
+      community: 'blocked_by_community',
+      user: 'blocked_by_user_analysis'
     };
     
     // Tema algıla
@@ -1108,6 +1109,18 @@
         bgOpacity: isDark ? '0.95' : '0.98',
         icon: '👥',
         label: t('community_blocking', 'Community Block')
+      },
+      user: {
+        gradient: isDark 
+          ? 'linear-gradient(135deg, #581c87 0%, #7c3aed 100%)'
+          : 'linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%)',
+        border: isDark ? '#7c3aed' : '#8b5cf6',
+        shadow: isDark ? 'rgba(124, 58, 237, 0.3)' : 'rgba(139, 92, 246, 0.15)',
+        textColor: isDark ? '#c4b5fd' : '#5b21b6',
+        badgeColor: isDark ? '#7c3aed' : '#8b5cf6',
+        bgOpacity: isDark ? '0.95' : '0.98',
+        icon: '👤',
+        label: t('user_behavior_analysis', 'User Analysis')
       }
     };
     
@@ -1311,6 +1324,8 @@
           return speechToTextEnabled !== false;
         case 'community':
           return communityFiltering !== false;
+        case 'user':
+          return userAnalysisEnabled !== false;
         default:
           return true;
       }
@@ -1325,6 +1340,7 @@
           ocrEnabled,
           speechToTextEnabled,
           communityFiltering,
+          userAnalysisEnabled,
           masterFilter: filteringEnabled
         },
         allResults: analysisResults.map(r => ({ type: r.type, keywords: r.detectedKeywords })),
@@ -1334,8 +1350,8 @@
     }
 
     if (activeResults.length > 0) {
-      // Determine priority order: OCR > Text > Video > Community
-      const priorityOrder = ['image', 'text', 'video', 'community'];
+      // Determine priority order: User > OCR > Text > Video > Community
+      const priorityOrder = ['user', 'image', 'text', 'video', 'community'];
       const sortedResults = activeResults.sort((a, b) => {
         const aPriority = priorityOrder.indexOf(a.type);
         const bPriority = priorityOrder.indexOf(b.type);
@@ -2175,5 +2191,271 @@
   setInterval(() => {
     saveStats();
   }, 30000);
+
+  // =================================================================
+  // User Behavior Analysis System
+  // =================================================================
+
+  let userAnalysisEnabled = true; // Default açık
+  let userAnalysisKeywords = [];
+  let blockedUsers = [];
+  let userScores = {};
+  let profileStats = {};
+  let keywordManyacThreshold = 3;
+  let profileScanRatio = 0.3;
+  let minTweetsForAnalysis = 3;
+
+  // Load user analysis settings
+  async function loadUserAnalysisSettings() {
+    try {
+      const result = await chrome.storage.local.get([
+        'userAnalysisEnabled',
+        'userAnalysisKeywords',
+        'blockedUsers',
+        'userScores',
+        'profileStats',
+        'keywordManyacThreshold',
+        'profileScanRatio',
+        'minTweetsForAnalysis'
+      ]);
+
+      userAnalysisEnabled = result.userAnalysisEnabled !== false;
+      userAnalysisKeywords = result.userAnalysisKeywords || [];
+      blockedUsers = result.blockedUsers || [];
+      userScores = result.userScores || {};
+      profileStats = result.profileStats || {};
+      keywordManyacThreshold = result.keywordManyacThreshold || 3;
+      profileScanRatio = result.profileScanRatio || 0.3;
+      minTweetsForAnalysis = result.minTweetsForAnalysis || 3;
+
+      console.log('[Twitter Filter] 👤 Kullanıcı analizi ayarları yüklendi:', {
+        userAnalysisEnabled,
+        userAnalysisKeywordsCount: userAnalysisKeywords.length,
+        userAnalysisKeywords,
+        blockedUsersCount: blockedUsers.length,
+        userScoresCount: Object.keys(userScores).length,
+        keywordManyacThreshold,
+        profileScanRatio,
+        minTweetsForAnalysis
+      });
+    } catch (error) {
+      console.error('[Twitter Filter] ❌ Kullanıcı analizi ayarları yüklenemedi:', error);
+    }
+  }
+
+  // Extract user handle from tweet element
+  function extractUserHandle(tweetElement) {
+    try {
+      // Look for profile link
+      let profileLink = tweetElement.querySelector('a[href*="x.com/"]') || 
+                       tweetElement.querySelector('a[href*="twitter.com/"]');
+      
+      if (!profileLink) {
+        // Try status link
+        const statusLink = tweetElement.querySelector('a[href*="/status/"]');
+        if (statusLink) {
+          const match = statusLink.href.match(/(?:x\.com|twitter\.com)\/([^/]+)/);
+          return match ? `@${match[1]}` : null;
+        }
+        return null;
+      }
+      
+      const match = profileLink.href.match(/(?:x\.com|twitter\.com)\/([^/]+)/);
+      return match ? `@${match[1]}` : null;
+    } catch (error) {
+      console.error('[Twitter Filter] ❌ Handle çıkarma hatası:', error);
+      return null;
+    }
+  }
+
+  // Check if user is already blocked
+  function isUserBlocked(handle) {
+    return blockedUsers.includes(handle);
+  }
+
+  // Hide tweet from blocked user
+  function hideBlockedUserTweet(tweetElement, handle, reason = 'excessive_keyword_usage') {
+    if (tweetElement.dataset.twitterFilterHidden === 'true') {
+      return; // Already hidden
+    }
+
+    // Get user statistics for display
+    const userStats = profileStats[handle] || {};
+    const userScore = userScores[handle] || 0;
+    
+    // Create reason text with user details
+    let reasonText = t('blocked_by_user_analysis', 'Blocked by user analysis');
+    let detailsText = `${t('user_handle', 'User')}: ${handle}`;
+    
+    if (reason === 'excessive_keyword_usage') {
+      reasonText = `${t('excessive_keyword_usage', 'Excessive keyword usage detected')} (${t('user_score', 'Score')}: ${userScore})`;
+      if (userStats.ratio) {
+        detailsText += ` • ${Math.round(userStats.ratio * 100)}% ${t('keyword_ratio', 'keyword ratio')}`;
+      }
+    }
+
+    // Use the same hideTweet function as other filters for consistency
+    // This ensures same modern design, animations, and behavior
+    hideTweet(tweetElement, reasonText, 'user', [handle]);
+
+    // Add specific user analysis data
+    tweetElement.setAttribute('data-blocked-user', 'true');
+    tweetElement.setAttribute('data-user-handle', handle);
+
+    console.log('[Twitter Filter] 👤 Engellenen kullanıcı tweet\'i gizlendi:', handle);
+  }
+
+  // Get matched user analysis keywords from text
+  function getUserAnalysisMatchedKeywords(text) {
+    if (!text || userAnalysisKeywords.length === 0) return [];
+    
+    const lowerText = text.toLowerCase();
+    return userAnalysisKeywords.filter(keyword => 
+      lowerText.includes(keyword.toLowerCase())
+    );
+  }
+
+  // Analyze user behavior from tweet
+  async function analyzeUserBehavior(tweetElement, handle, tweetContent) {
+    if (!userAnalysisEnabled || !handle || isUserBlocked(handle)) {
+      return;
+    }
+
+    try {
+      // Check if tweet contains user analysis keywords
+      const matchedKeywords = getUserAnalysisMatchedKeywords(tweetContent);
+      let shouldUpdateScore = false;
+      let reason = '';
+
+      if (matchedKeywords.length > 0) {
+        shouldUpdateScore = true;
+        reason = 'keyword_detected';
+        
+        console.log('[Twitter Filter] 🎯 User Analysis Keyword tespit edildi:', {
+          handle,
+          keywords: matchedKeywords,
+          tweetPreview: tweetContent.substring(0, 100)
+        });
+      }
+
+      if (shouldUpdateScore) {
+        // Update user score
+        const currentScore = userScores[handle] || 0;
+        const newScore = currentScore + 1;
+        userScores[handle] = newScore;
+
+        console.log('[Twitter Filter] 📈 Kullanıcı skoru güncellendi:', {
+          handle,
+          oldScore: currentScore,
+          newScore: newScore,
+          threshold: keywordManyacThreshold
+        });
+
+        // Send score update to background script
+        chrome.runtime.sendMessage({
+          action: 'updateUserScore',
+          handle: handle,
+          score: 1,
+          reason: reason
+        });
+
+        // Check if user should be queued for profile analysis
+        if (newScore >= 2 && !profileStats[handle]) {
+          console.log('[Twitter Filter] 🔍 Kullanıcı profil analizi için kuyruğa alındı:', handle);
+          chrome.runtime.sendMessage({
+            action: 'queueUserForAnalysis',
+            handle: handle
+          });
+        }
+      }
+
+    } catch (error) {
+      console.error('[Twitter Filter] ❌ Kullanıcı davranış analizi hatası:', error);
+    }
+  }
+
+  // Enhanced tweet processing with user analysis
+  const originalProcessTweets = processTweets;
+  processTweets = async function() {
+    // Load user analysis settings
+    await loadUserAnalysisSettings();
+
+    // Run original tweet processing
+    await originalProcessTweets.call(this);
+
+    // Additional user behavior analysis
+    if (!userAnalysisEnabled) {
+      return;
+    }
+
+    const tweets = document.querySelectorAll('[data-testid="tweet"]:not([data-user-analyzed="true"]), article[role="article"]:not([data-user-analyzed="true"])');
+    
+    if (tweets.length === 0) {
+      return;
+    }
+
+    console.log('[Twitter Filter] 👥 Kullanıcı davranış analizi başlıyor:', tweets.length, 'tweet');
+
+    for (const tweet of tweets) {
+      try {
+        tweet.dataset.userAnalyzed = 'true';
+
+        const handle = extractUserHandle(tweet);
+        if (!handle) {
+          continue; // Skip if can't extract handle
+        }
+
+        // Check if user is already blocked
+        if (isUserBlocked(handle)) {
+          hideBlockedUserTweet(tweet, handle);
+          continue;
+        }
+
+        // Extract tweet content for analysis
+        const tweetContent = tweet.textContent || '';
+        
+        // Analyze user behavior
+        await analyzeUserBehavior(tweet, handle, tweetContent);
+
+      } catch (error) {
+        console.error('[Twitter Filter] ❌ Tweet kullanıcı analizi hatası:', error);
+      }
+    }
+
+    console.log('[Twitter Filter] ✅ Kullanıcı davranış analizi tamamlandı');
+  };
+
+  // Listen for user block notifications from background script
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message.action === 'userBlocked') {
+      console.log('[Twitter Filter] 🚫 Kullanıcı bloke edildi:', message.handle);
+      
+      // Add to blocked users list
+      if (!blockedUsers.includes(message.handle)) {
+        blockedUsers.push(message.handle);
+      }
+
+      // Hide all tweets from this user
+      const tweets = document.querySelectorAll('[data-testid="tweet"], article[role="article"]');
+      tweets.forEach(tweet => {
+        const handle = extractUserHandle(tweet);
+        if (handle === message.handle) {
+                     hideBlockedUserTweet(tweet, handle, message.reason || 'excessive_keyword_usage');
+        }
+      });
+
+      sendResponse({ success: true });
+      return true;
+    }
+  });
+
+  // Initialize user analysis system
+  setTimeout(async () => {
+    try {
+      await loadUserAnalysisSettings();
+    } catch (error) {
+      console.error('[Twitter Filter] ❌ User analysis system initialization failed:', error);
+    }
+  }, 2000);
 
 })();

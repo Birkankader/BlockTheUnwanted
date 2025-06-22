@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Twitter Content Filter Pro",
+  "name": "Block The Unwanted",
   "version": "2.0.0",
   "description": "Advanced Twitter content filtering with OCR and speech-to-text analysis",
   "homepage_url": "https://extension.birkankader.dev",

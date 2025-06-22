@@ -11,8 +11,11 @@ document.addEventListener('DOMContentLoaded', function() {
     setupEventListeners();
     renderKeywords();
     renderCommunities();
+    renderUserKeywords();
+    renderBlockedUsers();
     updateUI();
     updateStats();
+    updateUserStats();
   }
 
   // Dil ve tema sistemini başlat
@@ -125,6 +128,17 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
       `;
     }
+
+    const userKeywordsContainer = document.getElementById('user-keywords-list');
+    if (userKeywordsContainer && userKeywordsContainer.querySelector('.empty-state')) {
+      userKeywordsContainer.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">🎯</div>
+          ${t('no_user_keywords_added')}<br>
+          <small>${t('no_user_keywords_subtitle')}</small>
+        </div>
+      `;
+    }
   }
 
   // Tema değiştirme işleyicisi
@@ -229,7 +243,16 @@ document.addEventListener('DOMContentLoaded', function() {
         'filteredCount',
         'todayCount',
         'ocrDetections',
-        'avgConfidence'
+        'avgConfidence',
+        // User analysis settings
+        'userAnalysisEnabled',
+        'userAnalysisKeywords', // Separate keywords for user analysis
+        'blockedUsers',
+        'userScores',
+        'profileStats',
+        'keywordManyacThreshold',
+        'profileScanRatio',
+        'minTweetsForAnalysis'
       ]);
       
       settings = {
@@ -238,7 +261,7 @@ document.addEventListener('DOMContentLoaded', function() {
         filteringEnabled: result.filteringEnabled !== false,
         textFiltering: result.textFiltering !== false,
         ocrEnabled: result.ocrEnabled !== false,
-        ocrFiltering: result.ocrFiltering || false,
+        ocrFiltering: result.ocrFiltering !== false, // Default açık
         speechToTextEnabled: result.speechToTextEnabled || false,
         videoFiltering: result.videoFiltering || false,
         communityFiltering: result.communityFiltering !== false,
@@ -248,7 +271,16 @@ document.addEventListener('DOMContentLoaded', function() {
         filteredCount: result.filteredCount || 0,
         todayCount: result.todayCount || 0,
         ocrDetections: result.ocrDetections || 0,
-        avgConfidence: result.avgConfidence || 0
+        avgConfidence: result.avgConfidence || 0,
+        // User analysis settings
+        userAnalysisEnabled: result.userAnalysisEnabled !== false, // Default açık
+        userAnalysisKeywords: result.userAnalysisKeywords || [], // Separate keywords for user analysis
+        blockedUsers: result.blockedUsers || [],
+        userScores: result.userScores || {},
+        profileStats: result.profileStats || {},
+        keywordManyacThreshold: result.keywordManyacThreshold || 3,
+        profileScanRatio: result.profileScanRatio || 0.3,
+        minTweetsForAnalysis: result.minTweetsForAnalysis || 3
       };
       
       console.log('Settings loaded:', settings);
@@ -332,15 +364,95 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('premium-tier').addEventListener('click', () => selectTier('premium'));
     document.getElementById('save-api-key').addEventListener('click', saveApiKey);
 
-    // Confidence slider
-    const slider = document.getElementById('confidence-slider');
-    slider.addEventListener('input', async (e) => {
-      console.log('[Popup] Confidence threshold changed to:', e.target.value + '%');
-      settings.confidenceThreshold = parseInt(e.target.value);
-      document.getElementById('confidence-value').textContent = e.target.value + '%';
+    // User analysis settings
+    document.getElementById('user-analysis-enabled').addEventListener('change', async (e) => {
+      console.log('[Popup] User analysis changed to:', e.target.checked);
+      settings.userAnalysisEnabled = e.target.checked;
+      
+      // Show/hide user analysis section
+      const userAnalysisSection = document.getElementById('user-analysis-section');
+      if (userAnalysisSection) {
+        userAnalysisSection.style.display = e.target.checked ? 'block' : 'none';
+      }
+      
       await saveSettings();
       await notifyContentScript();
     });
+
+    document.getElementById('keyword-maniac-threshold').addEventListener('input', async (e) => {
+      settings.keywordManyacThreshold = parseInt(e.target.value);
+      await saveSettings();
+    });
+
+    document.getElementById('profile-scan-ratio').addEventListener('input', async (e) => {
+      settings.profileScanRatio = parseFloat(e.target.value);
+      await saveSettings();
+    });
+
+    document.getElementById('min-tweets-analysis').addEventListener('input', async (e) => {
+      settings.minTweetsForAnalysis = parseInt(e.target.value);
+      await saveSettings();
+    });
+
+    document.getElementById('clear-blocked-users').addEventListener('click', clearBlockedUsers);
+
+    // User analysis keywords
+    console.log('🔧 Setting up User Analysis Keywords event listeners...');
+    
+    const addUserKeywordBtn = document.getElementById('add-user-keyword-btn');
+    const saveUserKeywordBtn = document.getElementById('save-user-keyword');
+    const cancelUserKeywordBtn = document.getElementById('cancel-user-keyword');
+    const newUserKeywordInput = document.getElementById('new-user-keyword');
+    
+    console.log('🔍 User keyword elements found:', {
+      addBtn: !!addUserKeywordBtn,
+      saveBtn: !!saveUserKeywordBtn,
+      cancelBtn: !!cancelUserKeywordBtn,
+      input: !!newUserKeywordInput
+    });
+    
+    if (addUserKeywordBtn) {
+      addUserKeywordBtn.addEventListener('click', (e) => {
+        console.log('🎯 Add user keyword button clicked!', e);
+        showAddUserKeywordForm();
+      });
+      console.log('✅ Add user keyword button event listener attached');
+    } else {
+      console.error('❌ add-user-keyword-btn element not found!');
+    }
+    
+    if (saveUserKeywordBtn) {
+      saveUserKeywordBtn.addEventListener('click', (e) => {
+        console.log('💾 Save user keyword button clicked!', e);
+        saveUserKeyword();
+      });
+      console.log('✅ Save user keyword button event listener attached');
+    } else {
+      console.error('❌ save-user-keyword element not found!');
+    }
+    
+    if (cancelUserKeywordBtn) {
+      cancelUserKeywordBtn.addEventListener('click', (e) => {
+        console.log('❌ Cancel user keyword button clicked!', e);
+        hideAddUserKeywordForm();
+      });
+      console.log('✅ Cancel user keyword button event listener attached');
+    } else {
+      console.error('❌ cancel-user-keyword element not found!');
+    }
+    
+    if (newUserKeywordInput) {
+      newUserKeywordInput.addEventListener('keypress', (e) => {
+        console.log('⌨️ User keyword input keypress:', e.key);
+        if (e.key === 'Enter') {
+          console.log('⏎ Enter pressed, saving user keyword');
+          saveUserKeyword();
+        }
+      });
+      console.log('✅ User keyword input event listener attached');
+    } else {
+      console.error('❌ new-user-keyword element not found!');
+    }
 
     // Action buttons
     document.getElementById('extension-website').addEventListener('click', openExtensionWebsite);
@@ -631,6 +743,9 @@ document.addEventListener('DOMContentLoaded', function() {
     // Update tier display and free tier restrictions
     updateTierDisplay();
     updateFreeTierUI();
+    
+    // Update user analysis UI
+    updateUserAnalysisUI();
   }
   
   // Update UI for free tier restrictions
@@ -731,12 +846,17 @@ document.addEventListener('DOMContentLoaded', function() {
     const data = {
       keywords: settings.filterKeywords,
       communities: settings.blockedCommunities,
+      userAnalysisKeywords: settings.userAnalysisKeywords,
       settings: {
         textFiltering: settings.textFiltering,
         ocrFiltering: settings.ocrFiltering,
         videoFiltering: settings.videoFiltering,
         communityFiltering: settings.communityFiltering,
-        confidenceThreshold: settings.confidenceThreshold
+        confidenceThreshold: settings.confidenceThreshold,
+        userAnalysisEnabled: settings.userAnalysisEnabled,
+        keywordManyacThreshold: settings.keywordManyacThreshold,
+        profileScanRatio: settings.profileScanRatio,
+        minTweetsForAnalysis: settings.minTweetsForAnalysis
       },
       stats: {
         filteredCount: settings.filteredCount,
@@ -808,6 +928,16 @@ document.addEventListener('DOMContentLoaded', function() {
             settings.blockedCommunities = existingCommunities;
           }
           
+          if (data.userAnalysisKeywords && Array.isArray(data.userAnalysisKeywords)) {
+            const existingUserKeywords = settings.userAnalysisKeywords || [];
+            data.userAnalysisKeywords.forEach(keyword => {
+              if (!existingUserKeywords.includes(keyword)) {
+                existingUserKeywords.push(keyword);
+              }
+            });
+            settings.userAnalysisKeywords = existingUserKeywords;
+          }
+          
           // Ayarları güncelle
           if (data.settings) {
             settings.textFiltering = data.settings.textFiltering !== false;
@@ -817,12 +947,19 @@ document.addEventListener('DOMContentLoaded', function() {
             settings.speechToTextEnabled = data.settings.videoFiltering !== false;
             settings.communityFiltering = data.settings.communityFiltering !== false;
             settings.confidenceThreshold = data.settings.confidenceThreshold || 80;
+            
+            // User analysis settings
+            settings.userAnalysisEnabled = data.settings.userAnalysisEnabled !== false;
+            settings.keywordManyacThreshold = data.settings.keywordManyacThreshold || 3;
+            settings.profileScanRatio = data.settings.profileScanRatio || 0.3;
+            settings.minTweetsForAnalysis = data.settings.minTweetsForAnalysis || 3;
           }
           
           await saveSettings();
           await loadSettings();
           renderKeywords();
           renderCommunities();
+          renderUserKeywords();
           updateUI();
           await notifyContentScript();
           
@@ -861,10 +998,270 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   // Utility functions
+  // =================================================================
+  // User Analysis Keywords Management
+  // =================================================================
+
+  function showAddUserKeywordForm() {
+    const form = document.getElementById('add-user-keyword-form');
+    const input = document.getElementById('new-user-keyword');
+    
+    form.style.display = 'block';
+    input.focus();
+    
+    // Add smooth animation
+    form.style.opacity = '0';
+    form.style.transform = 'translateY(-10px)';
+    setTimeout(() => {
+      form.style.transition = 'all 0.3s ease';
+      form.style.opacity = '1';
+      form.style.transform = 'translateY(0)';
+    }, 10);
+  }
+
+  function hideAddUserKeywordForm() {
+    const form = document.getElementById('add-user-keyword-form');
+    const input = document.getElementById('new-user-keyword');
+    
+    form.style.transition = 'all 0.3s ease';
+    form.style.opacity = '0';
+    form.style.transform = 'translateY(-10px)';
+    
+    setTimeout(() => {
+      form.style.display = 'none';
+      input.value = '';
+    }, 300);
+  }
+
+  async function saveUserKeyword() {
+    const input = document.getElementById('new-user-keyword');
+    const keyword = input.value.trim();
+    
+    if (keyword && !settings.userAnalysisKeywords.includes(keyword)) {
+      settings.userAnalysisKeywords.push(keyword);
+      await saveSettings();
+      renderUserKeywords();
+      hideAddUserKeywordForm();
+      await notifyContentScript();
+    }
+  }
+
+  async function deleteUserKeyword(keyword) {
+    settings.userAnalysisKeywords = settings.userAnalysisKeywords.filter(k => k !== keyword);
+    await saveSettings();
+    renderUserKeywords();
+    await notifyContentScript();
+  }
+
+  function renderUserKeywords() {
+    const container = document.getElementById('user-keywords-list');
+    
+    if (settings.userAnalysisKeywords.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">🎯</div>
+          ${t('no_user_keywords_added')}<br>
+          <small>${t('no_user_keywords_subtitle')}</small>
+        </div>
+      `;
+      return;
+    }
+    
+    container.innerHTML = '';
+    settings.userAnalysisKeywords.forEach((keyword, index) => {
+      const keywordDiv = document.createElement('div');
+      keywordDiv.className = 'keyword-item';
+      keywordDiv.innerHTML = `
+        <div class="keyword-text">${escapeHtml(keyword)}</div>
+        <button class="delete-btn" title="Remove keyword">✕</button>
+      `;
+      
+      // Add event listener to delete button
+      const deleteBtn = keywordDiv.querySelector('.delete-btn');
+      deleteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteUserKeyword(keyword);
+      });
+      
+      container.appendChild(keywordDiv);
+    });
+  }
+
   function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
     return div.innerHTML;
+  }
+
+  // =================================================================
+  // User Management Functions
+  // =================================================================
+
+  // Render blocked users list
+  function renderBlockedUsers() {
+    const container = document.getElementById('blocked-users-list');
+    const emptyState = document.getElementById('blocked-users-empty');
+    
+    console.log('[Popup] 📝 Rendering blocked users:', settings.blockedUsers);
+    
+    if (!settings.blockedUsers || settings.blockedUsers.length === 0) {
+      if (container) container.style.display = 'none';
+      if (emptyState) emptyState.style.display = 'block';
+      return;
+    }
+    
+    if (container) {
+      container.style.display = 'block';
+      container.innerHTML = '';
+      
+      settings.blockedUsers.forEach((handle) => {
+        const userStats = settings.profileStats[handle] || {};
+        const userScore = settings.userScores[handle] || 0;
+        
+        const userDiv = document.createElement('div');
+        userDiv.className = 'blocked-user-item';
+        userDiv.innerHTML = `
+          <div class="user-info">
+            <div class="user-handle">${escapeHtml(handle)}</div>
+            <div class="user-stats">
+              <span class="stat">Score: ${userScore}</span>
+              ${userStats.keyword_count ? `<span class="stat">Keywords: ${userStats.keyword_count}/${userStats.total_tweets || 0}</span>` : ''}
+              ${userStats.ratio ? `<span class="stat">Ratio: ${(userStats.ratio * 100).toFixed(1)}%</span>` : ''}
+              ${userStats.blocked_at ? `<span class="stat">Blocked: ${new Date(userStats.blocked_at).toLocaleDateString()}</span>` : ''}
+            </div>
+          </div>
+          <div class="user-actions">
+            <button class="unblock-btn" title="Unblock user" data-handle="${escapeHtml(handle)}">↩️</button>
+          </div>
+        `;
+        
+        // Add event listener to unblock button
+        const unblockBtn = userDiv.querySelector('.unblock-btn');
+        unblockBtn.addEventListener('click', () => unblockUser(handle));
+        
+        container.appendChild(userDiv);
+      });
+    }
+    
+    if (emptyState) emptyState.style.display = 'none';
+  }
+
+  // Unblock user
+  async function unblockUser(handle) {
+    console.log('[Popup] 🔓 Unblocking user:', handle);
+    
+    // Remove from blocked list
+    settings.blockedUsers = settings.blockedUsers.filter(u => u !== handle);
+    
+    // Reset user score
+    if (settings.userScores[handle]) {
+      settings.userScores[handle] = 0;
+    }
+    
+    // Update profile stats
+    if (settings.profileStats[handle]) {
+      settings.profileStats[handle].blocked = false;
+      settings.profileStats[handle].unblocked_at = new Date().toISOString();
+    }
+    
+    await saveSettings();
+    renderBlockedUsers();
+    updateUserStats();
+    await notifyContentScript();
+    
+    console.log('[Popup] ✅ User unblocked successfully:', handle);
+  }
+
+  // Clear all blocked users
+  async function clearBlockedUsers() {
+    if (settings.blockedUsers.length === 0) {
+      return;
+    }
+    
+    const confirmClear = confirm('Bu tüm engellenen kullanıcıları kaldırır. Devam etmek istiyor musunuz?');
+    if (!confirmClear) {
+      return;
+    }
+    
+    console.log('[Popup] 🧹 Clearing all blocked users');
+    
+    // Reset all user scores
+    settings.blockedUsers.forEach(handle => {
+      if (settings.userScores[handle]) {
+        settings.userScores[handle] = 0;
+      }
+      if (settings.profileStats[handle]) {
+        settings.profileStats[handle].blocked = false;
+        settings.profileStats[handle].unblocked_at = new Date().toISOString();
+      }
+    });
+    
+    settings.blockedUsers = [];
+    
+    await saveSettings();
+    renderBlockedUsers();
+    updateUserStats();
+    await notifyContentScript();
+    
+    console.log('[Popup] ✅ All blocked users cleared');
+  }
+
+  // Update user statistics
+  function updateUserStats() {
+    // Total analyzed users
+    const totalAnalyzedUsers = Object.keys(settings.userScores).length;
+    document.getElementById('total-analyzed-users').textContent = totalAnalyzedUsers;
+    
+    // Total blocked users
+    const totalBlockedUsers = settings.blockedUsers.length;
+    document.getElementById('total-blocked-users').textContent = totalBlockedUsers;
+    
+    // Average user score
+    const scores = Object.values(settings.userScores);
+    const avgScore = scores.length > 0 ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : 0;
+    document.getElementById('avg-user-score').textContent = avgScore;
+    
+    // Protection level
+    let protectionLevel = 'Low';
+    if (settings.userAnalysisEnabled) {
+      if (settings.keywordManyacThreshold <= 2) {
+        protectionLevel = 'Very High';
+      } else if (settings.keywordManyacThreshold <= 3) {
+        protectionLevel = 'High';
+      } else if (settings.keywordManyacThreshold <= 5) {
+        protectionLevel = 'Medium';
+      }
+    }
+    document.getElementById('protection-level').textContent = protectionLevel;
+  }
+
+  // Update UI with user analysis settings
+  function updateUserAnalysisUI() {
+    const userAnalysisToggle = document.getElementById('user-analysis-enabled');
+    const userAnalysisSection = document.getElementById('user-analysis-section');
+    const keywordThreshold = document.getElementById('keyword-maniac-threshold');
+    const profileRatio = document.getElementById('profile-scan-ratio');
+    const minTweets = document.getElementById('min-tweets-analysis');
+    
+    if (userAnalysisToggle) {
+      userAnalysisToggle.checked = settings.userAnalysisEnabled;
+    }
+    
+    if (userAnalysisSection) {
+      userAnalysisSection.style.display = settings.userAnalysisEnabled ? 'block' : 'none';
+    }
+    
+    if (keywordThreshold) {
+      keywordThreshold.value = settings.keywordManyacThreshold;
+    }
+    
+    if (profileRatio) {
+      profileRatio.value = settings.profileScanRatio;
+    }
+    
+    if (minTweets) {
+      minTweets.value = settings.minTweetsForAnalysis;
+    }
   }
 
   // Notify content script of settings changes
@@ -906,6 +1303,59 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     }
   }
+
+  // Debug function for manual testing
+  window.debugUserKeywords = {
+    testButton: () => {
+      const btn = document.getElementById('add-user-keyword-btn');
+      console.log('🔍 Button found:', !!btn);
+      if (btn) {
+        console.log('🔍 Button innerHTML:', btn.innerHTML);
+        console.log('🔍 Button classList:', btn.className);
+        console.log('🔍 Button onclick:', btn.onclick);
+        console.log('🔍 Button event listeners:', getEventListeners ? getEventListeners(btn) : 'getEventListeners not available');
+        
+        // Manual click test
+        btn.click();
+        console.log('🔍 Manual click executed');
+      } else {
+        console.error('❌ Button not found!');
+      }
+    },
+    testForm: () => {
+      const form = document.getElementById('add-user-keyword-form');
+      const input = document.getElementById('new-user-keyword');
+      const save = document.getElementById('save-user-keyword');
+      const cancel = document.getElementById('cancel-user-keyword');
+      
+      console.log('🔍 Form elements:', {
+        form: !!form,
+        input: !!input,
+        save: !!save,
+        cancel: !!cancel
+      });
+    },
+    testSettings: () => {
+      console.log('🔍 Settings:', settings);
+      console.log('🔍 User keywords:', settings.userAnalysisKeywords);
+    },
+    manualAdd: (keyword) => {
+      if (!keyword) keyword = 'test-keyword';
+      if (!settings.userAnalysisKeywords.includes(keyword)) {
+        settings.userAnalysisKeywords.push(keyword);
+        saveSettings().then(() => {
+          renderUserKeywords();
+          console.log('✅ Manual keyword added:', keyword);
+        });
+      }
+    }
+  };
+
+  console.log('🛠️ Debug functions available:');
+  console.log('  window.debugUserKeywords.testButton() - Test add button');
+  console.log('  window.debugUserKeywords.testForm() - Test form elements');
+  console.log('  window.debugUserKeywords.testSettings() - Check settings');
+  console.log('  window.debugUserKeywords.manualAdd("keyword") - Manual add');
 
   // Initialize the popup
   init();
