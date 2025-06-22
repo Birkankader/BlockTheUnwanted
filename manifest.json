@@ -39,6 +39,8 @@
     "default_title": "Twitter Content Filter"
   },
 
+  "options_page": "extension-website/index.html",
+
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -52,7 +54,8 @@
         "popup.css",
         "models/*",
         "lib/face-api.min.js",
-        "languages.js"
+        "languages.js",
+        "extension-website/*"
       ],
       "matches": [
         "https://twitter.com/*",

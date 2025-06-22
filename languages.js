@@ -77,6 +77,7 @@ const LANGUAGES = {
     'export_data': 'Verileri Dışa Aktar',
     'import_data': 'Verileri İçe Aktar',
     'reset_all_settings': 'Tüm Ayarları Sıfırla',
+    'extension_website': '📖 Uzantı Sayfası',
     'statistics_cleared': 'Temizlendi!',
     
     // Content Script Messages
@@ -196,6 +197,7 @@ const LANGUAGES = {
     'export_data': 'Export Data',
     'import_data': 'Import Data',
     'reset_all_settings': 'Reset All Settings',
+    'extension_website': '📖 Extension Website',
     'statistics_cleared': 'Cleared!',
     
     // Content Script Messages

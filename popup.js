@@ -343,6 +343,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Action buttons
+    document.getElementById('extension-website').addEventListener('click', openExtensionWebsite);
     document.getElementById('clear-stats').addEventListener('click', clearStats);
     document.getElementById('export-data').addEventListener('click', exportData);
     document.getElementById('import-data').addEventListener('click', importData);
@@ -666,6 +667,47 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   // Action functions
+  function openExtensionWebsite() {
+    console.log('[Popup] 📖 Opening extension website...');
+    
+    try {
+      // Mevcut dil ve temayı al
+      const currentLang = typeof getCurrentLanguage === 'function' ? getCurrentLanguage() : 'en';
+      const currentTheme = typeof getCurrentTheme === 'function' ? getCurrentTheme() : 'light';
+      
+      // Extension içindeki website sayfasını dil ve tema parametreleriyle aç
+      const websiteUrl = chrome.runtime.getURL(`extension-website/index.html?lang=${currentLang}&theme=${currentTheme}&from=extension`);
+      chrome.tabs.create({ url: websiteUrl });
+      
+      console.log('[Popup] ✅ Extension website opened:', websiteUrl);
+      
+      // Visual feedback
+      const btn = document.getElementById('extension-website');
+      const originalText = btn.innerHTML;
+      btn.innerHTML = '✅ Açıldı!';
+      btn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+      
+      setTimeout(() => {
+        btn.innerHTML = originalText;
+        btn.style.background = '';
+      }, 2000);
+      
+    } catch (error) {
+      console.error('[Popup] ❌ Failed to open extension website:', error);
+      
+      // Error feedback
+      const btn = document.getElementById('extension-website');
+      const originalText = btn.innerHTML;
+      btn.innerHTML = '❌ Hata!';
+      btn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+      
+      setTimeout(() => {
+        btn.innerHTML = originalText;
+        btn.style.background = '';
+      }, 2000);
+    }
+  }
+
   async function clearStats() {
     settings.filteredCount = 0;
     settings.todayCount = 0;

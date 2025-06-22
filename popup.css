@@ -647,34 +647,34 @@ input:checked + .slider:before {
 }
 
 .stat-card {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%);
+  background: var(--bg-card);
   backdrop-filter: blur(20px);
   padding: 20px 16px;
   border-radius: 16px;
   text-align: center;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-secondary);
   transition: all 0.3s ease;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 16px var(--shadow-secondary);
 }
 
 .stat-card:hover {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.06) 100%);
-  border-color: rgba(255, 255, 255, 0.15);
+  background: var(--bg-button);
+  border-color: var(--border-hover);
   transform: translateY(-4px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 12px 32px var(--shadow-hover);
 }
 
 .stat-value {
   font-size: 28px;
   font-weight: 800;
-  color: #ffffff;
+  color: var(--text-primary);
   margin-bottom: 6px;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  text-shadow: 0 2px 4px var(--shadow-primary);
 }
 
 .stat-label {
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.8px;
   font-weight: 600;
@@ -727,8 +727,8 @@ input:checked + .slider:before {
 }
 
 .tier-badge {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.08) 100%);
-  color: #fff;
+  background: var(--bg-card);
+  color: var(--text-primary);
   padding: 6px 12px;
   border-radius: 8px;
   font-size: 11px;
@@ -736,7 +736,7 @@ input:checked + .slider:before {
   text-transform: uppercase;
   backdrop-filter: blur(10px);
   letter-spacing: 0.5px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-secondary);
 }
 
 .tier-badge.premium {
@@ -753,14 +753,14 @@ input:checked + .slider:before {
 .tier-title {
   font-size: 15px;
   font-weight: 600;
-  color: #fff;
+  color: var(--text-primary);
   margin-bottom: 4px;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  text-shadow: 0 1px 2px var(--shadow-primary);
 }
 
 .tier-features {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-secondary);
 }
 
 .tier-status {
@@ -792,7 +792,7 @@ input:checked + .slider:before {
 .sensitivity-description p {
   margin: 0 0 10px 0;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--text-secondary);
   line-height: 1.5;
 }
 
@@ -801,7 +801,7 @@ input:checked + .slider:before {
 }
 
 .sensitivity-description strong {
-  color: #ffffff;
+  color: var(--text-primary);
   font-weight: 700;
 }
 
@@ -838,7 +838,7 @@ input:checked + .slider:before {
   justify-content: space-between;
   align-items: center;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-secondary);
   font-weight: 500;
 }
 
@@ -862,9 +862,9 @@ input:checked + .slider:before {
 .action-btn {
   width: 100%;
   padding: 14px 20px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-secondary);
   border-radius: 12px;
   font-size: 14px;
   cursor: pointer;
@@ -872,14 +872,14 @@ input:checked + .slider:before {
   transition: all 0.3s ease;
   backdrop-filter: blur(20px);
   font-weight: 600;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 16px var(--shadow-secondary);
 }
 
 .action-btn:hover {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.06) 100%);
-  border-color: rgba(255, 255, 255, 0.15);
+  background: var(--bg-button);
+  border-color: var(--border-hover);
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 8px 24px var(--shadow-hover);
 }
 
 .action-btn.danger {
@@ -916,19 +916,19 @@ input:checked + .slider:before {
 
 .metric-label {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--text-secondary);
   font-weight: 500;
 }
 
 .metric-value {
   font-size: 14px;
-  color: #ffffff;
+  color: var(--text-primary);
   font-weight: 700;
   padding: 4px 10px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bg-card);
   border-radius: 8px;
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-secondary);
 }
 
 /* API Setup */
@@ -980,7 +980,7 @@ input:checked + .slider:before {
 .empty-state {
   text-align: center;
   padding: 40px 20px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--text-muted);
   font-size: 14px;
 }
 
