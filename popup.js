@@ -397,62 +397,12 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('clear-blocked-users').addEventListener('click', clearBlockedUsers);
 
     // User analysis keywords
-    console.log('🔧 Setting up User Analysis Keywords event listeners...');
-    
-    const addUserKeywordBtn = document.getElementById('add-user-keyword-btn');
-    const saveUserKeywordBtn = document.getElementById('save-user-keyword');
-    const cancelUserKeywordBtn = document.getElementById('cancel-user-keyword');
-    const newUserKeywordInput = document.getElementById('new-user-keyword');
-    
-    console.log('🔍 User keyword elements found:', {
-      addBtn: !!addUserKeywordBtn,
-      saveBtn: !!saveUserKeywordBtn,
-      cancelBtn: !!cancelUserKeywordBtn,
-      input: !!newUserKeywordInput
+    document.getElementById('add-user-keyword-btn').addEventListener('click', showAddUserKeywordForm);
+    document.getElementById('save-user-keyword').addEventListener('click', saveUserKeyword);
+    document.getElementById('cancel-user-keyword').addEventListener('click', hideAddUserKeywordForm);
+    document.getElementById('new-user-keyword').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') saveUserKeyword();
     });
-    
-    if (addUserKeywordBtn) {
-      addUserKeywordBtn.addEventListener('click', (e) => {
-        console.log('🎯 Add user keyword button clicked!', e);
-        showAddUserKeywordForm();
-      });
-      console.log('✅ Add user keyword button event listener attached');
-    } else {
-      console.error('❌ add-user-keyword-btn element not found!');
-    }
-    
-    if (saveUserKeywordBtn) {
-      saveUserKeywordBtn.addEventListener('click', (e) => {
-        console.log('💾 Save user keyword button clicked!', e);
-        saveUserKeyword();
-      });
-      console.log('✅ Save user keyword button event listener attached');
-    } else {
-      console.error('❌ save-user-keyword element not found!');
-    }
-    
-    if (cancelUserKeywordBtn) {
-      cancelUserKeywordBtn.addEventListener('click', (e) => {
-        console.log('❌ Cancel user keyword button clicked!', e);
-        hideAddUserKeywordForm();
-      });
-      console.log('✅ Cancel user keyword button event listener attached');
-    } else {
-      console.error('❌ cancel-user-keyword element not found!');
-    }
-    
-    if (newUserKeywordInput) {
-      newUserKeywordInput.addEventListener('keypress', (e) => {
-        console.log('⌨️ User keyword input keypress:', e.key);
-        if (e.key === 'Enter') {
-          console.log('⏎ Enter pressed, saving user keyword');
-          saveUserKeyword();
-        }
-      });
-      console.log('✅ User keyword input event listener attached');
-    } else {
-      console.error('❌ new-user-keyword element not found!');
-    }
 
     // Action buttons
     document.getElementById('extension-website').addEventListener('click', openExtensionWebsite);
@@ -1303,59 +1253,6 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     }
   }
-
-  // Debug function for manual testing
-  window.debugUserKeywords = {
-    testButton: () => {
-      const btn = document.getElementById('add-user-keyword-btn');
-      console.log('🔍 Button found:', !!btn);
-      if (btn) {
-        console.log('🔍 Button innerHTML:', btn.innerHTML);
-        console.log('🔍 Button classList:', btn.className);
-        console.log('🔍 Button onclick:', btn.onclick);
-        console.log('🔍 Button event listeners:', getEventListeners ? getEventListeners(btn) : 'getEventListeners not available');
-        
-        // Manual click test
-        btn.click();
-        console.log('🔍 Manual click executed');
-      } else {
-        console.error('❌ Button not found!');
-      }
-    },
-    testForm: () => {
-      const form = document.getElementById('add-user-keyword-form');
-      const input = document.getElementById('new-user-keyword');
-      const save = document.getElementById('save-user-keyword');
-      const cancel = document.getElementById('cancel-user-keyword');
-      
-      console.log('🔍 Form elements:', {
-        form: !!form,
-        input: !!input,
-        save: !!save,
-        cancel: !!cancel
-      });
-    },
-    testSettings: () => {
-      console.log('🔍 Settings:', settings);
-      console.log('🔍 User keywords:', settings.userAnalysisKeywords);
-    },
-    manualAdd: (keyword) => {
-      if (!keyword) keyword = 'test-keyword';
-      if (!settings.userAnalysisKeywords.includes(keyword)) {
-        settings.userAnalysisKeywords.push(keyword);
-        saveSettings().then(() => {
-          renderUserKeywords();
-          console.log('✅ Manual keyword added:', keyword);
-        });
-      }
-    }
-  };
-
-  console.log('🛠️ Debug functions available:');
-  console.log('  window.debugUserKeywords.testButton() - Test add button');
-  console.log('  window.debugUserKeywords.testForm() - Test form elements');
-  console.log('  window.debugUserKeywords.testSettings() - Check settings');
-  console.log('  window.debugUserKeywords.manualAdd("keyword") - Manual add');
 
   // Initialize the popup
   init();
