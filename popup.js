@@ -684,7 +684,7 @@ document.addEventListener('DOMContentLoaded', function() {
       // Visual feedback
       const btn = document.getElementById('extension-website');
       const originalText = btn.innerHTML;
-      btn.innerHTML = '✅ Açıldı!';
+      btn.innerHTML = '✅ ' + t('website_opened');
       btn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
       
       setTimeout(() => {
@@ -698,7 +698,7 @@ document.addEventListener('DOMContentLoaded', function() {
       // Error feedback
       const btn = document.getElementById('extension-website');
       const originalText = btn.innerHTML;
-      btn.innerHTML = '❌ Hata!';
+      btn.innerHTML = '❌ ' + t('website_error');
       btn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
       
       setTimeout(() => {

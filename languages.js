@@ -79,6 +79,8 @@ const LANGUAGES = {
     'reset_all_settings': 'Tüm Ayarları Sıfırla',
     'extension_website': '📖 Uzantı Sayfası',
     'statistics_cleared': 'Temizlendi!',
+    'website_opened': 'Açıldı!',
+    'website_error': 'Hata!',
     
     // Content Script Messages
     'blocked_by_keyword': 'Anahtar kelime nedeniyle engellendi',
@@ -199,6 +201,8 @@ const LANGUAGES = {
     'reset_all_settings': 'Reset All Settings',
     'extension_website': '📖 Extension Website',
     'statistics_cleared': 'Cleared!',
+    'website_opened': 'Opened!',
+    'website_error': 'Error!',
     
     // Content Script Messages
     'blocked_by_keyword': 'Blocked by keyword',

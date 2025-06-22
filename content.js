@@ -2021,18 +2021,7 @@
          wrapperTest3: t('community_prefix', 'wrapper_fallback')
        });
        
-       // Force Turkish for testing
-       if (typeof window.setLanguage === 'function') {
-         const forcedLanguage = window.setLanguage('tr');
-         console.log('[Twitter Filter] 🇹🇷 Dil Türkçe olarak zorlandı:', forcedLanguage);
-         
-         // Test after forcing language
-         console.log('[Twitter Filter] 🇹🇷 Türkçe zorlandıktan sonra test:', {
-           forcedTest1: window.t('blocked_by_keyword', 'fallback'),
-           forcedTest2: window.t('community_prefix', 'fallback'),
-           forcedTest3: window.t('show_content', 'fallback')
-         });
-       }
+
           } else {
         console.error('[Twitter Filter] ❌ Translation system NOT loaded!');
       }
