@@ -46,19 +46,23 @@ document.addEventListener('DOMContentLoaded', function() {
   // Tema ikonunu güncelle
   function updateThemeIcon() {
     const themeIcon = document.querySelector('.theme-icon');
+    const themeLabel = document.querySelector('#theme-toggle .preference-label');
     const currentTheme = getCurrentTheme();
     
     if (themeIcon) {
       switch (currentTheme) {
         case 'light':
           themeIcon.textContent = '☀️';
+          if (themeLabel) themeLabel.textContent = t('light_theme');
           break;
         case 'dark':
           themeIcon.textContent = '🌙';
+          if (themeLabel) themeLabel.textContent = t('dark_theme');
           break;
         case 'auto':
         default:
           themeIcon.textContent = '🌓';
+          if (themeLabel) themeLabel.textContent = t('theme_auto');
           break;
       }
     }
@@ -67,10 +71,15 @@ document.addEventListener('DOMContentLoaded', function() {
   // Dil ikonunu güncelle
   function updateLanguageIcon() {
     const languageIcon = document.querySelector('.language-icon');
+    const languageLabel = document.querySelector('#language-toggle .preference-label');
     const currentLang = getCurrentLanguage();
     
     if (languageIcon) {
       languageIcon.textContent = currentLang === 'tr' ? '🇹🇷' : '🇬🇧';
+    }
+    
+    if (languageLabel) {
+      languageLabel.textContent = t('current_language');
     }
   }
 
@@ -344,13 +353,19 @@ document.addEventListener('DOMContentLoaded', function() {
       await notifyContentScript();
     });
 
-    document.getElementById('video-filtering').addEventListener('change', async (e) => {
-      console.log('[Popup] Video filtering changed to:', e.target.checked);
-      settings.speechToTextEnabled = e.target.checked;
-      settings.videoFiltering = e.target.checked;
-      await saveSettings();
-      await notifyContentScript();
-    });
+    // Video filtering - disabled for now (coming soon)
+    const videoFilteringElement = document.getElementById('video-filtering');
+    if (videoFilteringElement && !videoFilteringElement.disabled) {
+      videoFilteringElement.addEventListener('change', async (e) => {
+        console.log('[Popup] Video filtering changed to:', e.target.checked);
+        settings.speechToTextEnabled = e.target.checked;
+        settings.videoFiltering = e.target.checked;
+        await saveSettings();
+        await notifyContentScript();
+      });
+    } else {
+      console.log('[Popup] Video filtering is disabled (coming soon)');
+    }
 
     document.getElementById('community-filtering').addEventListener('change', async (e) => {
       console.log('[Popup] Community filtering changed to:', e.target.checked);
@@ -683,7 +698,15 @@ document.addEventListener('DOMContentLoaded', function() {
     // Update filter toggles
     document.getElementById('text-filtering').checked = settings.textFiltering !== false;
     document.getElementById('ocr-filtering').checked = settings.ocrEnabled !== false;
-    document.getElementById('video-filtering').checked = settings.speechToTextEnabled || settings.videoFiltering || false;
+    
+    // Video filtering - always false when disabled (coming soon)
+    const videoElement = document.getElementById('video-filtering');
+    if (videoElement.disabled) {
+      videoElement.checked = false;
+    } else {
+      videoElement.checked = settings.speechToTextEnabled || settings.videoFiltering || false;
+    }
+    
     document.getElementById('community-filtering').checked = settings.communityFiltering !== false;
     
     // Update confidence slider

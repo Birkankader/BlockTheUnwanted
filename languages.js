@@ -152,7 +152,17 @@ const LANGUAGES = {
     'theme_light': 'Açık Tema',
     'theme_auto': 'Otomatik Tema',
     'language_turkish': 'Türkçe',
-    'language_english': 'English'
+    'language_english': 'English',
+    
+    // Preferences
+    'section_preferences': 'Tercihler',
+    'theme_setting': 'Tema',
+    'theme_setting_desc': 'Açık ve koyu temalar arasında geçiş yapın',
+    'language_setting': 'Dil',
+    'language_setting_desc': 'Arayüz dilini değiştirin',
+    'dark_theme': 'Koyu',
+    'light_theme': 'Açık',
+    'current_language': 'Türkçe'
   },
   
   'en': {
@@ -307,7 +317,17 @@ const LANGUAGES = {
     'theme_light': 'Light Theme',
     'theme_auto': 'Auto Theme',
     'language_turkish': 'Türkçe',
-    'language_english': 'English'
+    'language_english': 'English',
+    
+    // Preferences
+    'section_preferences': 'Preferences',
+    'theme_setting': 'Theme',
+    'theme_setting_desc': 'Switch between light and dark themes',
+    'language_setting': 'Language',
+    'language_setting_desc': 'Change interface language',
+    'dark_theme': 'Dark',
+    'light_theme': 'Light',
+    'current_language': 'English'
   }
 };
 

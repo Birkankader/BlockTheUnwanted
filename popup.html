@@ -12,23 +12,15 @@
   <div class="header">
     <div class="header-content">
       <div class="app-title">
-        <div class="app-icon">🛡️</div>
+        <div class="app-icon">
+          <img src="logo.svg" alt="Block The Unwanted" width="32" height="32">
+        </div>
         <div class="title-text">
           <h1 data-i18n="app_title">Filter Pro</h1>
           <span class="status" id="status-text" data-i18n="status_text">Content Blocker</span>
         </div>
       </div>
       <div class="quick-actions">
-        <!-- Tema ve Dil Seçimi -->
-        <div class="settings-buttons">
-          <button class="settings-btn" id="theme-toggle" data-i18n-title="theme_toggle" title="Toggle theme">
-            <span class="theme-icon">🌙</span>
-          </button>
-          <button class="settings-btn" id="language-toggle" data-i18n-title="language_toggle" title="Change language">
-            <span class="language-icon">🌐</span>
-          </button>
-        </div>
-        
         <span class="status-indicator active" id="status-indicator" data-i18n="status_active">Active</span>
         <button class="quick-toggle active" id="master-toggle" data-i18n-title="toggle_all_filtering" title="Toggle all filtering">
           <div class="toggle-icon"></div>
@@ -177,13 +169,13 @@
             </label>
           </div>
           
-          <div class="filter-option" id="video-filter-option">
+          <div class="filter-option disabled" id="video-filter-option">
             <div class="option-info">
               <div class="option-title" id="video-title" data-i18n="video_analysis">Video Analysis</div>
-              <div class="option-desc" id="video-desc" data-i18n="video_analysis_desc">Speech-to-text processing</div>
+              <div class="option-desc" id="video-desc" data-i18n="video_analysis_desc_coming_soon">Speech-to-text processing (Coming Soon)</div>
             </div>
             <label class="switch">
-              <input type="checkbox" id="video-filtering">
+              <input type="checkbox" id="video-filtering" disabled>
               <span class="slider"></span>
             </label>
           </div>
@@ -356,6 +348,33 @@
           <button class="action-btn" id="export-data" data-i18n="export_data">Export Data</button>
           <button class="action-btn" id="import-data" data-i18n="import_data">Import Data</button>
           <button class="action-btn danger" id="reset-all" data-i18n="reset_all_settings">Reset All Settings</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>⚙️ <span data-i18n="section_preferences">Preferences</span></h2>
+        <div class="preferences-grid">
+          <div class="preference-option">
+            <div class="option-info">
+              <div class="option-title" data-i18n="theme_setting">Theme</div>
+              <div class="option-desc" data-i18n="theme_setting_desc">Switch between light and dark themes</div>
+            </div>
+            <button class="preference-btn" id="theme-toggle" data-i18n-title="theme_toggle" title="Toggle theme">
+              <span class="theme-icon">🌙</span>
+              <span class="preference-label" data-i18n="dark_theme">Dark</span>
+            </button>
+          </div>
+
+          <div class="preference-option">
+            <div class="option-info">
+              <div class="option-title" data-i18n="language_setting">Language</div>
+              <div class="option-desc" data-i18n="language_setting_desc">Change interface language</div>
+            </div>
+            <button class="preference-btn" id="language-toggle" data-i18n-title="language_toggle" title="Change language">
+              <span class="language-icon">🌐</span>
+              <span class="preference-label" data-i18n="current_language">English</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

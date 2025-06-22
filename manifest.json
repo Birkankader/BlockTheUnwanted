@@ -53,6 +53,7 @@
       "resources": [
         "popup.html",
         "popup.css",
+        "logo.svg",
         "models/*",
         "lib/face-api.min.js",
         "languages.js"

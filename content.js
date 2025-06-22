@@ -684,19 +684,7 @@
           }
         }
       }
-      
-      // Final fallback: If this tweet has "Member" and there are blocked communities, 
-      // check if it's likely a community member post
-      // const fullText = tweetElement.textContent || '';
-      // if (fullText.includes('Member') && blockedCommunities.length > 0) {
-      //   // Simple heuristic: if it's a short tweet with Member badge, likely a community reply
-      //   if (fullText.length < 300) {
-      //     if (debugMode) {
-      //       console.log('[Twitter Filter] 🔍 FALLBACK: Short Member tweet detected, blocking as precaution');
-      //     }
-      //     return { blocked: true, reason: 'Member post (precautionary block)', type: 'member-fallback' };
-      //   }
-      // }
+    
       
       return { blocked: false };
     } catch (error) {
