@@ -29,6 +29,19 @@
   
   // Kısa alias
   const t = getTranslation;
+  
+  // Tema sistemini uygula (content script için)
+  function applyContentTheme() {
+    if (typeof window.getCurrentTheme === 'function' && typeof window.applyTheme === 'function') {
+      const theme = window.getCurrentTheme();
+      window.applyTheme(theme);
+    }
+  }
+  
+  // Sayfa yüklendiğinde temayı uygula
+  setTimeout(() => {
+    applyContentTheme();
+  }, 1000);
 
   // Wait for all scripts to load, then check analyzers
   function waitForAnalyzers() {

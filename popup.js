@@ -15,7 +15,7 @@ document.addEventListener('DOMContentLoaded', function() {
     updateStats();
   }
 
-  // Dil sistemini başlat
+  // Dil ve tema sistemini başlat
   function initializeLanguageSystem() {
     // Tarayıcı dilini algıla ve ayarla
     const currentLang = getCurrentLanguage();
@@ -27,8 +27,48 @@ document.addEventListener('DOMContentLoaded', function() {
       htmlElement.setAttribute('lang', currentLang);
     }
     
+    // Tema sistemini başlat
+    const currentTheme = getCurrentTheme();
+    console.log('Current theme:', currentTheme);
+    applyTheme(currentTheme);
+    
+    // Tema ve dil ikonlarını güncelle
+    updateThemeIcon();
+    updateLanguageIcon();
+    
     // Dil çevirilerini uygula
     translatePage();
+  }
+
+  // Tema ikonunu güncelle
+  function updateThemeIcon() {
+    const themeIcon = document.querySelector('.theme-icon');
+    const currentTheme = getCurrentTheme();
+    
+    if (themeIcon) {
+      switch (currentTheme) {
+        case 'light':
+          themeIcon.textContent = '☀️';
+          break;
+        case 'dark':
+          themeIcon.textContent = '🌙';
+          break;
+        case 'auto':
+        default:
+          themeIcon.textContent = '🌓';
+          break;
+      }
+    }
+  }
+
+  // Dil ikonunu güncelle
+  function updateLanguageIcon() {
+    const languageIcon = document.querySelector('.language-icon');
+    const currentLang = getCurrentLanguage();
+    
+    if (languageIcon) {
+      languageIcon.textContent = currentLang === 'tr' ? '🇹🇷' : '🇬🇧';
+    }
   }
 
   // Sayfayı çevir
@@ -85,6 +125,43 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
       `;
     }
+  }
+
+  // Tema değiştirme işleyicisi
+  function handleThemeToggle() {
+    const newTheme = toggleTheme();
+    updateThemeIcon();
+    
+    // Buton title'ını güncelle
+    const themeButton = document.getElementById('theme-toggle');
+    if (themeButton) {
+      themeButton.title = t('theme_toggle');
+    }
+    
+    console.log('Theme changed to:', newTheme);
+  }
+
+  // Dil değiştirme işleyicisi
+  function handleLanguageToggle() {
+    const newLang = toggleLanguage();
+    updateLanguageIcon();
+    
+    // HTML lang attribute'ünü güncelle
+    const htmlElement = document.getElementById('html-root');
+    if (htmlElement) {
+      htmlElement.setAttribute('lang', newLang);
+    }
+    
+    // Sayfayı yeniden çevir
+    translatePage();
+    
+    // Buton title'ını güncelle
+    const languageButton = document.getElementById('language-toggle');
+    if (languageButton) {
+      languageButton.title = t('language_toggle');
+    }
+    
+    console.log('Language changed to:', newLang);
   }
 
   // Load settings from Chrome storage
@@ -224,6 +301,10 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('export-data').addEventListener('click', exportData);
     document.getElementById('import-data').addEventListener('click', importData);
     document.getElementById('reset-all').addEventListener('click', resetAllSettings);
+
+    // Tema ve dil butonları
+    document.getElementById('theme-toggle').addEventListener('click', handleThemeToggle);
+    document.getElementById('language-toggle').addEventListener('click', handleLanguageToggle);
   }
 
   // Tab switching

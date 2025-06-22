@@ -96,7 +96,16 @@ const LANGUAGES = {
     'export_complete': 'Veriler dışa aktarıldı',
     'import_complete': 'Veriler içe aktarıldı',
     'import_error': 'İçe aktarma hatası',
-    'invalid_file': 'Geçersiz dosya formatı'
+    'invalid_file': 'Geçersiz dosya formatı',
+    
+    // Theme and Language
+    'theme_toggle': 'Temayı değiştir',
+    'language_toggle': 'Dil değiştir',
+    'theme_dark': 'Koyu Tema',
+    'theme_light': 'Açık Tema',
+    'theme_auto': 'Otomatik Tema',
+    'language_turkish': 'Türkçe',
+    'language_english': 'English'
   },
   
   'en': {
@@ -195,7 +204,16 @@ const LANGUAGES = {
     'export_complete': 'Data exported successfully',
     'import_complete': 'Data imported successfully',
     'import_error': 'Import error',
-    'invalid_file': 'Invalid file format'
+    'invalid_file': 'Invalid file format',
+    
+    // Theme and Language
+    'theme_toggle': 'Toggle theme',
+    'language_toggle': 'Change language',
+    'theme_dark': 'Dark Theme',
+    'theme_light': 'Light Theme',
+    'theme_auto': 'Auto Theme',
+    'language_turkish': 'Türkçe',
+    'language_english': 'English'
   }
 };
 
@@ -240,11 +258,92 @@ function t(key, fallback = null) {
   return fallback || key;
 }
 
-// Sayfa yüklendiğinde dili ayarla
+// Tema sistemi fonksiyonları
+function detectBrowserTheme() {
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function getCurrentTheme() {
+  return localStorage.getItem('twitter-filter-theme') || 'auto';
+}
+
+function setTheme(theme) {
+  if (['light', 'dark', 'auto'].includes(theme)) {
+    localStorage.setItem('twitter-filter-theme', theme);
+    applyTheme(theme);
+    return theme;
+  }
+  return getCurrentTheme();
+}
+
+function applyTheme(theme) {
+  const root = document.documentElement;
+  const body = document.body;
+  
+  // Mevcut tema sınıflarını temizle
+  root.removeAttribute('data-theme');
+  body.classList.remove('theme-light', 'theme-dark', 'theme-auto');
+  
+  if (theme === 'auto') {
+    // Tarayıcı temasını algıla
+    const browserTheme = detectBrowserTheme();
+    if (browserTheme === 'light') {
+      root.setAttribute('data-theme', 'light');
+      body.classList.add('theme-light');
+    } else {
+      body.classList.add('theme-dark');
+    }
+    body.classList.add('theme-auto');
+  } else if (theme === 'light') {
+    root.setAttribute('data-theme', 'light');
+    body.classList.add('theme-light');
+  } else {
+    body.classList.add('theme-dark');
+  }
+}
+
+function toggleTheme() {
+  const currentTheme = getCurrentTheme();
+  const themes = ['auto', 'light', 'dark'];
+  const currentIndex = themes.indexOf(currentTheme);
+  const nextTheme = themes[(currentIndex + 1) % themes.length];
+  return setTheme(nextTheme);
+}
+
+function toggleLanguage() {
+  const currentLang = getCurrentLanguage();
+  const newLang = currentLang === 'tr' ? 'en' : 'tr';
+  return setLanguage(newLang);
+}
+
+// Tema değişikliğini dinle
+if (typeof window !== 'undefined' && window.matchMedia) {
+  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => {
+    if (getCurrentTheme() === 'auto') {
+      applyTheme('auto');
+    }
+  });
+}
+
+// Sayfa yüklendiğinde dil ve temayı ayarla
 if (typeof window !== 'undefined') {
   window.LANGUAGES = LANGUAGES;
   window.detectBrowserLanguage = detectBrowserLanguage;
   window.getCurrentLanguage = getCurrentLanguage;
   window.setLanguage = setLanguage;
   window.t = t;
+  
+  // Tema fonksiyonları
+  window.detectBrowserTheme = detectBrowserTheme;
+  window.getCurrentTheme = getCurrentTheme;
+  window.setTheme = setTheme;
+  window.applyTheme = applyTheme;
+  window.toggleTheme = toggleTheme;
+  window.toggleLanguage = toggleLanguage;
+  
+  // Sayfa yüklendiğinde temayı uygula
+  document.addEventListener('DOMContentLoaded', () => {
+    const theme = getCurrentTheme();
+    applyTheme(theme);
+  });
 } 
