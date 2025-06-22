@@ -2,6 +2,10 @@
 
 // Note: Tesseract.js is no longer imported here. It runs in the offscreen document.
 
+// User Analysis Queue
+const USER_ANALYSIS_QUEUE = new Set();
+let isAnalyzingUsers = false;
+
 chrome.runtime.onInstalled.addListener(() => {
   console.log('Block The Unwanted installed');
   
@@ -30,10 +34,6 @@ chrome.runtime.onInstalled.addListener(() => {
     }
   });
 });
-
-// User behavior analysis queue
-const USER_ANALYSIS_QUEUE = new Set();
-let isAnalyzingUsers = false;
 
 // =================================================================
 // Offscreen Document OCR Service
@@ -231,7 +231,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   
   if (message.action === 'updateUserScore') {
-    updateUserScore(message.handle, message.score, message.reason);
+    updateUserScore(message.handle, message.score, message.reason, message.detectedKeywords, message.tweetContent);
     return;
   }
   
@@ -434,7 +434,7 @@ async function analyzeUserProfile(handle) {
 }
 
 // Update user score
-async function updateUserScore(handle, deltaScore, reason) {
+async function updateUserScore(handle, deltaScore, reason, detectedKeywords = [], tweetContent = '') {
   try {
     const result = await chrome.storage.local.get([
       'userScores', 
@@ -446,31 +446,103 @@ async function updateUserScore(handle, deltaScore, reason) {
     let userScores = result.userScores || {};
     let profileStats = result.profileStats || {};
     const threshold = result.keywordManyacThreshold || 3;
-    const keywords = result.userAnalysisKeywords || [];
+    const currentKeywords = result.userAnalysisKeywords || [];
 
-    // Update score
-    userScores[handle] = (userScores[handle] || 0) + deltaScore;
-    console.log(`[Background] 📈 Kullanıcı skoru güncellendi ${handle}: ${userScores[handle]} (sebep: ${reason})`);
-    
-    // Update stats
+    console.log(`[Background] 📊 User score update request:`, {
+      handle,
+      detectedKeywords,
+      currentKeywords,
+      tweetPreview: tweetContent.substring(0, 100)
+    });
+
+    // Validate detected keywords against current user analysis keywords
+    const validKeywords = detectedKeywords.filter(keyword => 
+      currentKeywords.some(currentKeyword => 
+        currentKeyword.toLowerCase() === keyword.toLowerCase()
+      )
+    );
+
+    if (validKeywords.length === 0) {
+      console.log(`[Background] ⚠️ Detected keywords not in current analysis list, skipping score update:`, {
+        handle,
+        detectedKeywords,
+        currentKeywords
+      });
+      return;
+    }
+
+    console.log(`[Background] ✅ Valid keywords found:`, validKeywords);
+
+    // Initialize user data if not exists
+    if (!userScores[handle]) {
+      userScores[handle] = {};
+    }
     if (!profileStats[handle]) {
-      profileStats[handle] = { keyword_count: 0, total_tweets: 0, ratio: 0 };
+      profileStats[handle] = { 
+        keyword_counts: {},  // keyword-specific counts
+        total_tweets: 0, 
+        total_keyword_tweets: 0,
+        ratio: 0,
+        first_detected: new Date().toISOString()
+      };
     }
-    
-    if (reason === 'keyword_detected') {
-      profileStats[handle].keyword_count++;
-    }
-    profileStats[handle].total_tweets++;
-    profileStats[handle].ratio = profileStats[handle].keyword_count / profileStats[handle].total_tweets;
 
-    // Check if user should be blocked
-    if (userScores[handle] >= threshold) {
-      console.log(`[Background] 🚫 Aşırı kullanım eşiği aşıldı: ${handle} (skor: ${userScores[handle]})`);
+    // Update keyword-specific scores
+    let totalNewScore = 0;
+    validKeywords.forEach(keyword => {
+      const normalizedKeyword = keyword.toLowerCase();
+      
+      // Initialize keyword score if not exists
+      if (!userScores[handle][normalizedKeyword]) {
+        userScores[handle][normalizedKeyword] = 0;
+      }
+      if (!profileStats[handle].keyword_counts[normalizedKeyword]) {
+        profileStats[handle].keyword_counts[normalizedKeyword] = 0;
+      }
+
+      // Update scores
+      userScores[handle][normalizedKeyword] += deltaScore;
+      profileStats[handle].keyword_counts[normalizedKeyword] += deltaScore;
+      totalNewScore += userScores[handle][normalizedKeyword];
+    });
+
+    // Update general stats
+    profileStats[handle].total_tweets++;
+    profileStats[handle].total_keyword_tweets++;
+    profileStats[handle].ratio = profileStats[handle].total_keyword_tweets / profileStats[handle].total_tweets;
+    profileStats[handle].last_detected = new Date().toISOString();
+
+    console.log(`[Background] 📈 Keyword-specific scores updated:`, {
+      handle,
+      keywordScores: userScores[handle],
+      stats: profileStats[handle],
+      threshold
+    });
+
+    // Check if any keyword score exceeds threshold
+    const shouldBlock = Object.values(userScores[handle]).some(score => score >= threshold);
+
+    if (shouldBlock) {
+      const maxScore = Math.max(...Object.values(userScores[handle]));
+      const triggeredKeywords = Object.keys(userScores[handle]).filter(
+        keyword => userScores[handle][keyword] >= threshold
+      );
+
+      console.log(`[Background] 🚫 Threshold exceeded for user ${handle}:`, {
+        maxScore,
+        threshold,
+        triggeredKeywords,
+        allScores: userScores[handle]
+      });
+
       await blockUser(handle, {
         reason: 'excessive_keyword_usage',
-        score: userScores[handle],
-        keyword_count: profileStats[handle].keyword_count,
+        triggered_keywords: triggeredKeywords,
+        keyword_scores: userScores[handle],
+        max_score: maxScore,
+        threshold,
         total_tweets: profileStats[handle].total_tweets,
+        keyword_tweet_count: profileStats[handle].total_keyword_tweets,
         ratio: profileStats[handle].ratio
       });
     }

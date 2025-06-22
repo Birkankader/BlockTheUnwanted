@@ -2336,15 +2336,18 @@
           handle,
           oldScore: currentScore,
           newScore: newScore,
-          threshold: keywordManyacThreshold
+          threshold: keywordManyacThreshold,
+          detectedKeywords: matchedKeywords
         });
 
-        // Send score update to background script
+        // Send score update to background script with detected keywords
         chrome.runtime.sendMessage({
           action: 'updateUserScore',
           handle: handle,
           score: 1,
-          reason: reason
+          reason: reason,
+          detectedKeywords: matchedKeywords, // Add detected keywords
+          tweetContent: tweetContent.substring(0, 200) // For debugging
         });
 
         // Check if user should be queued for profile analysis

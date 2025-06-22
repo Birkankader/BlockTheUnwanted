@@ -814,7 +814,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const currentTheme = typeof getCurrentTheme === 'function' ? getCurrentTheme() : 'light';
       
       // Extension içindeki website sayfasını dil ve tema parametreleriyle aç
-      const websiteUrl = `https://extension.birkankader.dev?lang=${currentLang}&theme=${currentTheme}&from=extension`;
+      const websiteUrl = `https://blocktheunwanted.birkankader.dev?lang=${currentLang}&theme=${currentTheme}&from=extension`;
       chrome.tabs.create({ url: websiteUrl });
       
       console.log('[Popup] ✅ Extension website opened:', websiteUrl);
@@ -1139,7 +1139,32 @@ document.addEventListener('DOMContentLoaded', function() {
       
       settings.blockedUsers.forEach((handle) => {
         const userStats = settings.profileStats[handle] || {};
-        const userScore = settings.userScores[handle] || 0;
+        const userScores = settings.userScores[handle] || {};
+        
+        // Calculate total score and triggered keywords
+        let totalScore = 0;
+        let triggeredKeywords = [];
+        let scoreDetails = '';
+        
+        if (typeof userScores === 'object' && userScores !== null) {
+          // New keyword-specific format
+          Object.entries(userScores).forEach(([keyword, score]) => {
+            totalScore += score;
+            if (score >= (settings.keywordManyacThreshold || 3)) {
+              triggeredKeywords.push(keyword);
+            }
+          });
+          
+          // Create score details
+          const keywordScores = Object.entries(userScores)
+            .map(([keyword, score]) => `${keyword}: ${score}`)
+            .join(', ');
+          scoreDetails = keywordScores || `Total: ${totalScore}`;
+        } else if (typeof userScores === 'number') {
+          // Legacy format
+          totalScore = userScores;
+          scoreDetails = `Score: ${totalScore}`;
+        }
         
         const userDiv = document.createElement('div');
         userDiv.className = 'blocked-user-item';
@@ -1147,8 +1172,9 @@ document.addEventListener('DOMContentLoaded', function() {
           <div class="user-info">
             <div class="user-handle">${escapeHtml(handle)}</div>
             <div class="user-stats">
-              <span class="stat">Score: ${userScore}</span>
-              ${userStats.keyword_count ? `<span class="stat">Keywords: ${userStats.keyword_count}/${userStats.total_tweets || 0}</span>` : ''}
+              <span class="stat">${scoreDetails}</span>
+              ${triggeredKeywords.length > 0 ? `<span class="stat">Triggered: ${triggeredKeywords.join(', ')}</span>` : ''}
+              ${userStats.total_tweets ? `<span class="stat">Tweets: ${userStats.total_keyword_tweets || userStats.keyword_count || 0}/${userStats.total_tweets}</span>` : ''}
               ${userStats.ratio ? `<span class="stat">Ratio: ${(userStats.ratio * 100).toFixed(1)}%</span>` : ''}
               ${userStats.blocked_at ? `<span class="stat">Blocked: ${new Date(userStats.blocked_at).toLocaleDateString()}</span>` : ''}
             </div>
@@ -1201,32 +1227,36 @@ document.addEventListener('DOMContentLoaded', function() {
       return;
     }
     
-    const confirmClear = confirm('Bu tüm engellenen kullanıcıları kaldırır. Devam etmek istiyor musunuz?');
+    const confirmClear = confirm('Bu tüm engellenen kullanıcıları kaldırır ve user skorlarını sıfırlar. Devam etmek istiyor musunuz?');
     if (!confirmClear) {
       return;
     }
     
-    console.log('[Popup] 🧹 Clearing all blocked users');
+    console.log('[Popup] 🧹 Clearing all blocked users and scores');
     
-    // Reset all user scores
-    settings.blockedUsers.forEach(handle => {
-      if (settings.userScores[handle]) {
-        settings.userScores[handle] = 0;
-      }
-      if (settings.profileStats[handle]) {
-        settings.profileStats[handle].blocked = false;
-        settings.profileStats[handle].unblocked_at = new Date().toISOString();
-      }
-    });
-    
+    // Reset all user scores and stats completely
     settings.blockedUsers = [];
+    settings.userScores = {};
+    settings.profileStats = {};
     
     await saveSettings();
     renderBlockedUsers();
     updateUserStats();
     await notifyContentScript();
     
-    console.log('[Popup] ✅ All blocked users cleared');
+    console.log('[Popup] ✅ All blocked users, scores, and stats cleared');
+    
+    // Show success feedback
+    const btn = document.getElementById('clear-blocked-users-btn');
+    if (btn) {
+      const originalText = btn.textContent;
+      btn.textContent = '✓ Cleared!';
+      btn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+      setTimeout(() => {
+        btn.textContent = originalText;
+        btn.style.background = '';
+      }, 2000);
+    }
   }
 
   // Update user statistics
@@ -1245,9 +1275,28 @@ document.addEventListener('DOMContentLoaded', function() {
       totalBlockedElement.textContent = totalBlockedUsers;
     }
     
-    // Average user score
-    const scores = Object.values(settings.userScores);
-    const avgScore = scores.length > 0 ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : 0;
+    // Average user score (calculate from keyword-specific scores)
+    let totalScores = 0;
+    let userCount = 0;
+    
+    Object.values(settings.userScores).forEach(userKeywordScores => {
+      if (typeof userKeywordScores === 'object' && userKeywordScores !== null) {
+        // New keyword-specific format
+        const userTotalScore = Object.values(userKeywordScores).reduce((sum, score) => sum + score, 0);
+        if (userTotalScore > 0) {
+          totalScores += userTotalScore;
+          userCount++;
+        }
+      } else if (typeof userKeywordScores === 'number') {
+        // Legacy format compatibility
+        if (userKeywordScores > 0) {
+          totalScores += userKeywordScores;
+          userCount++;
+        }
+      }
+    });
+    
+    const avgScore = userCount > 0 ? (totalScores / userCount).toFixed(1) : 0;
     const avgScoreElement = document.getElementById('avg-user-score');
     if (avgScoreElement) {
       avgScoreElement.textContent = avgScore;
