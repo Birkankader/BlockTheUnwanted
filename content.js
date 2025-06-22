@@ -5,30 +5,76 @@
   console.log('[Twitter Filter] Content script starting...');
 
   // Çeviri fonksiyonu - languages.js'den yüklenen global fonksiyonu kullan
-  function getTranslation(key, fallback = null) {
-    if (typeof window.t === 'function') {
-      return window.t(key, fallback);
-    }
-    // Fallback - İngilizce metinler
-    const fallbacks = {
-      'blocked_by_keyword': 'Blocked by keyword',
-      'blocked_by_community': 'Blocked by community',
-      'blocked_by_ocr': 'Blocked by image content',
-      'blocked_by_video': 'Blocked by video content',
-      'show_content': 'Show Content',
-      'hide_content': 'Hide Content',
-      'detected_keywords': 'Detected keywords',
-      'confidence_score': 'Confidence score',
-      'text_analysis': 'Text Analysis',
-      'image_ocr': 'Image OCR',
-      'video_analysis': 'Video Analysis',
-      'community_blocking': 'Community Blocking'  
-    };
-    return fallbacks[key] || fallback || key;
+  function waitForTranslations() {
+    return new Promise((resolve) => {
+      if (typeof window.t === 'function') {
+        resolve();
+        return;
+      }
+      
+      let attempts = 0;
+      const maxAttempts = 50;
+      
+      const checkForTranslations = () => {
+        attempts++;
+        if (typeof window.t === 'function') {
+          resolve();
+        } else if (attempts >= maxAttempts) {
+          console.warn('[Twitter Filter] Çeviri sistemi yüklenemedi, İngilizce fallback kullanılacak');
+          // Basit fallback fonksiyonu
+                     window.t = function(key, fallback) {
+             const simpleFallbacks = {
+               'blocked_by_keyword': 'Blocked by keyword',
+               'blocked_by_community': 'Blocked by community',
+               'blocked_by_ocr': 'Blocked by image content',
+               'blocked_by_video': 'Blocked by video content',
+               'show_content': 'Show Content',
+               'detected_keywords': 'Detected keywords',
+               'text_analysis': 'Text Analysis',
+               'image_ocr': 'Image OCR',
+               'video_analysis': 'Video Analysis',
+               'community_blocking': 'Community Blocking',
+               'blocked_keyword_detected': 'Blocked keyword detected',
+               'blocked_community_content': 'Blocked community content',
+               'text_contains_blocked_keywords': 'Text contains blocked keywords',
+               'image_ocr_detected_blocked': 'Image OCR detected blocked content',
+               'video_analysis_detected_blocked': 'Video analysis detected blocked content',
+               'community_prefix': 'Community:',
+               'following_community_prefix': 'Following Community:',
+               'member_following_prefix': 'Member following',
+               'member_following_filtered': 'Member following filtered content',
+               'community_id_prefix': 'Community ID:',
+               'confidence_suffix': '% confidence'
+             };
+             console.log(`[Twitter Filter] 🆘 FALLBACK çeviri kullanıldı: ${key} -> ${simpleFallbacks[key] || fallback || key}`);
+             return simpleFallbacks[key] || fallback || key;
+           };
+          resolve();
+        } else {
+          setTimeout(checkForTranslations, 50);
+        }
+      };
+      
+      checkForTranslations();
+    });
   }
   
-  // Kısa alias
-  const t = getTranslation;
+  // Translation alias - languages.js'den yüklenir
+  function t(key, fallback) {
+    // Her çağrıda window.t'yi kontrol et
+    if (typeof window.t === 'function') {
+      const result = window.t(key, fallback);
+      if (debugMode && result !== fallback && result !== key) {
+        console.log(`[Twitter Filter] ✅ Çeviri kullanıldı: ${key} -> ${result}`);
+      }
+      return result;
+    }
+    
+    if (debugMode) {
+      console.warn(`[Twitter Filter] ⚠️ window.t mevcut değil, fallback kullanılıyor: ${key} -> ${fallback || key}`);
+    }
+    return fallback || key;
+  }
   
   // Tema sistemini uygula (content script için)
   function applyContentTheme() {
@@ -38,10 +84,107 @@
     }
   }
   
+  // Tema algılama için helper fonksiyonlar
+  function detectCurrentTheme() {
+    // languages.js'den tema al
+    if (typeof window.getCurrentTheme === 'function') {
+      const themeMode = window.getCurrentTheme();
+      if (themeMode === 'dark') return 'dark';
+      if (themeMode === 'light') return 'light';
+      if (themeMode === 'auto') {
+        // Browser'ın tema tercihini kontrol et
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+    }
+    
+    // Fallback: browser tema algılama
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  
+  // Dinamik dil değiştirme fonksiyonu
+  function updateAllFilterMessages() {
+    console.log('[Twitter Filter] 🌐 Tüm filtre mesajları güncelleniyor...');
+    
+    // Mevcut filtrelenmiş tweet'lerdeki mesajları güncelle
+    const filteredElements = document.querySelectorAll('.twitter-filter-hidden');
+    
+    filteredElements.forEach(element => {
+      const tweet = element.nextElementSibling; // Orijinal tweet elementi
+      if (tweet && tweet.dataset.twitterFilterHidden === 'true') {
+        try {
+          // Analiz sonuçlarını yeniden parse et
+          const analysisData = tweet.dataset.twitterFilterAnalysis;
+          if (analysisData) {
+            const analysisResults = JSON.parse(analysisData);
+            
+            // Eski filter mesajını kaldır
+            element.remove();
+            
+            // Yeni dilde mesajı yeniden oluştur
+            tweet.style.display = 'none'; // Ensure it's hidden
+            tweet.dataset.twitterFilterHidden = 'false'; // Reset flag
+            
+            // Re-apply filtering with new language
+            applyFilteringRules(tweet, analysisResults);
+          }
+        } catch (error) {
+          console.warn('[Twitter Filter] Error updating filter message:', error);
+        }
+      }
+    });
+    
+    console.log(`[Twitter Filter] ✅ ${filteredElements.length} filtre mesajı güncellendi`);
+  }
+  
+  // Dinamik tema değiştirme fonksiyonu
+  function updateAllFilterThemes() {
+    console.log('[Twitter Filter] 🎨 Tüm filtre temaları güncelleniyor...');
+    
+    // Mevcut filtrelenmiş tweet'lerdeki temaları güncelle
+    const filteredElements = document.querySelectorAll('.twitter-filter-hidden');
+    
+    filteredElements.forEach(element => {
+      const tweet = element.nextElementSibling; // Orijinal tweet elementi
+      if (tweet && tweet.dataset.twitterFilterHidden === 'true') {
+        try {
+          // Analiz sonuçlarını yeniden parse et
+          const analysisData = tweet.dataset.twitterFilterAnalysis;
+          if (analysisData) {
+            const analysisResults = JSON.parse(analysisData);
+            
+            // Eski filter mesajını kaldır
+            element.remove();
+            
+            // Yeni temada mesajı yeniden oluştur
+            tweet.style.display = 'none'; // Ensure it's hidden
+            tweet.dataset.twitterFilterHidden = 'false'; // Reset flag
+            
+            // Re-apply filtering with new theme
+            applyFilteringRules(tweet, analysisResults);
+          }
+        } catch (error) {
+          console.warn('[Twitter Filter] Error updating filter theme:', error);
+        }
+      }
+    });
+    
+    console.log(`[Twitter Filter] ✅ ${filteredElements.length} filtre teması güncellendi`);
+  }
+  
   // Sayfa yüklendiğinde temayı uygula
   setTimeout(() => {
     applyContentTheme();
   }, 1000);
+  
+  // Tema değişikliğini dinle
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+      if (typeof window.getCurrentTheme === 'function' && window.getCurrentTheme() === 'auto') {
+        console.log('[Twitter Filter] 🌓 Browser tema değişikliği algılandı, filtreler güncelleniyor...');
+        setTimeout(updateAllFilterThemes, 100);
+      }
+    });
+  }
 
   // Wait for all scripts to load, then check analyzers
   function waitForAnalyzers() {
@@ -389,7 +532,7 @@
               if (debugMode) {
                 console.log('[Twitter Filter] Found community above profile name:', community, 'in element:', elementText);
               }
-              return { blocked: true, reason: `Community: ${community}`, type: 'header-community' };
+              return { blocked: true, reason: `${t('community_prefix', 'Community:')} ${community}`, type: 'header-community' };
             }
           }
         }
@@ -416,7 +559,7 @@
               if (debugMode) {
                 console.log('[Twitter Filter] Found community before username:', community, 'in:', elementText, 'before:', nextText);
               }
-              return { blocked: true, reason: `Community: ${community}`, type: 'community-before-username' };
+              return { blocked: true, reason: `${t('community_prefix', 'Community:')} ${community}`, type: 'community-before-username' };
             }
           }
         }
@@ -454,7 +597,7 @@
                   console.log('[Twitter Filter] Previous tweet:', prevText.substring(0, 100));
                   console.log('[Twitter Filter] Current tweet:', currentText.substring(0, 100));
                 }
-                return { blocked: true, reason: `Following Community: ${community}`, type: 'after-community' };
+                return { blocked: true, reason: `${t('following_community_prefix', 'Following Community:')} ${community}`, type: 'after-community' };
               }
             }
           }
@@ -502,7 +645,7 @@
                 console.log('[Twitter Filter] 🚫 BLOCKING MEMBER TWEET');
               }
               
-              return { blocked: true, reason: `Member following ${community}`, type: 'member-after-community' };
+              return { blocked: true, reason: `${t('member_following_prefix', 'Member following')} ${community}`, type: 'member-after-community' };
             }
           }
           
@@ -515,7 +658,7 @@
             if (debugMode) {
               console.log('[Twitter Filter] 🚫 BLOCKING MEMBER TWEET - Previous tweet was filtered');
             }
-            return { blocked: true, reason: 'Member following filtered content', type: 'member-after-filtered' };
+            return { blocked: true, reason: t('member_following_filtered', 'Member following filtered content'), type: 'member-after-filtered' };
           }
         }
         
@@ -536,7 +679,7 @@
               if (debugMode) {
                 console.log('[Twitter Filter] Found blocked community by ID:', communityIdentifier);
               }
-              return { blocked: true, reason: `Community ID: ${communityId[1]}`, type: 'community-link' };
+              return { blocked: true, reason: `${t('community_id_prefix', 'Community ID:')} ${communityId[1]}`, type: 'community-link' };
             }
           }
         }
@@ -881,47 +1024,88 @@
   }
 
   // Hide tweet element with modern color-coded filter types
-  function hideTweet(tweetElement, reason = 'Blocked keyword detected', filterType = 'text', detectedKeywords = []) {
+  function hideTweet(tweetElement, reason = null, filterType = 'text', detectedKeywords = []) {
+    // Use translation for default reason if none provided
+    if (!reason) {
+      if (debugMode) {
+        console.log('[Twitter Filter] 🔍 hideTweet: çeviri sistemi kontrolü', {
+          hasWindowT: typeof window.t === 'function',
+          hasTranslationFunction: typeof t === 'function'
+        });
+      }
+      reason = t('blocked_keyword_detected', 'Blocked keyword detected');
+      if (debugMode) {
+        console.log('[Twitter Filter] 🔍 hideTweet: default reason çevirisi yapıldı:', reason);
+      }
+    }
     if (tweetElement.dataset.twitterFilterHidden === 'true') return;
     
     tweetElement.dataset.twitterFilterHidden = 'true';
     tweetElement.style.display = 'none';
     
-    // Define modern styles for different filter types
+    // Map filter types to correct translation keys
+    const filterTypeToTranslationKey = {
+      text: 'blocked_by_keyword',
+      image: 'blocked_by_ocr', 
+      video: 'blocked_by_video',
+      community: 'blocked_by_community'
+    };
+    
+    // Tema algıla
+    const currentTheme = detectCurrentTheme();
+    const isDark = currentTheme === 'dark';
+    
+    if (debugMode) {
+      console.log(`[Twitter Filter] 🎨 Tema algılandı: ${currentTheme} (isDark: ${isDark})`);
+    }
+    
+    // Define modern styles for different filter types (Light & Dark theme support)
     const filterStyles = {
       text: {
-        gradient: 'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)',
-        border: '#f59e0b',
-        shadow: 'rgba(245, 158, 11, 0.15)',
-        textColor: '#92400e',
-        badgeColor: '#f59e0b',
+        gradient: isDark 
+          ? 'linear-gradient(135deg, #451a03 0%, #78350f 100%)'
+          : 'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)',
+        border: isDark ? '#d97706' : '#f59e0b',
+        shadow: isDark ? 'rgba(217, 119, 6, 0.3)' : 'rgba(245, 158, 11, 0.15)',
+        textColor: isDark ? '#fbbf24' : '#92400e',
+        badgeColor: isDark ? '#d97706' : '#f59e0b',
+        bgOpacity: isDark ? '0.95' : '0.98',
         icon: '📝',
         label: t('text_analysis', 'Text Filter')
       },
       image: {
-        gradient: 'linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)',
-        border: '#3b82f6',
-        shadow: 'rgba(59, 130, 246, 0.15)',
-        textColor: '#1e40af',
-        badgeColor: '#3b82f6',
+        gradient: isDark 
+          ? 'linear-gradient(135deg, #0c1945 0%, #1e3a8a 100%)'
+          : 'linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)',
+        border: isDark ? '#2563eb' : '#3b82f6',
+        shadow: isDark ? 'rgba(37, 99, 235, 0.3)' : 'rgba(59, 130, 246, 0.15)',
+        textColor: isDark ? '#60a5fa' : '#1e40af',
+        badgeColor: isDark ? '#2563eb' : '#3b82f6',
+        bgOpacity: isDark ? '0.95' : '0.98',
         icon: '🖼️',
         label: t('image_ocr', 'Image OCR')
       },
       video: {
-        gradient: 'linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%)',
-        border: '#8b5cf6',
-        shadow: 'rgba(139, 92, 246, 0.15)',
-        textColor: '#5b21b6',
-        badgeColor: '#8b5cf6',
+        gradient: isDark 
+          ? 'linear-gradient(135deg, #3b0764 0%, #6b21a8 100%)'
+          : 'linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%)',
+        border: isDark ? '#7c3aed' : '#8b5cf6',
+        shadow: isDark ? 'rgba(124, 58, 237, 0.3)' : 'rgba(139, 92, 246, 0.15)',
+        textColor: isDark ? '#c4b5fd' : '#5b21b6',
+        badgeColor: isDark ? '#7c3aed' : '#8b5cf6',
+        bgOpacity: isDark ? '0.95' : '0.98',
         icon: '🎥',
         label: t('video_analysis', 'Video Analysis')
       },
       community: {
-        gradient: 'linear-gradient(135deg, #fecaca 0%, #fca5a5 100%)',
-        border: '#ef4444',
-        shadow: 'rgba(239, 68, 68, 0.15)',
-        textColor: '#dc2626',
-        badgeColor: '#ef4444',
+        gradient: isDark 
+          ? 'linear-gradient(135deg, #7f1d1d 0%, #dc2626 100%)'
+          : 'linear-gradient(135deg, #fecaca 0%, #fca5a5 100%)',
+        border: isDark ? '#dc2626' : '#ef4444',
+        shadow: isDark ? 'rgba(220, 38, 38, 0.3)' : 'rgba(239, 68, 68, 0.15)',
+        textColor: isDark ? '#fca5a5' : '#dc2626',
+        badgeColor: isDark ? '#dc2626' : '#ef4444',
+        bgOpacity: isDark ? '0.95' : '0.98',
         icon: '👥',
         label: t('community_blocking', 'Community Block')
       }
@@ -994,13 +1178,13 @@
             <div style="
               width: 40px;
               height: 40px;
-              background: white;
+              background: ${isDark ? 'rgba(55, 65, 81, 0.8)' : 'white'};
               border-radius: 12px;
               display: flex;
               align-items: center;
               justify-content: center;
               font-size: 18px;
-              box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+              box-shadow: 0 2px 8px rgba(0,0,0,${isDark ? '0.4' : '0.1'});
             ">${style.icon}</div>
             <div>
               <div style="
@@ -1013,11 +1197,18 @@
                 color: ${style.textColor};
                 font-size: 12px;
                 opacity: 0.7;
-              ">${t('blocked_by_' + filterType, 'Content blocked by filter')}</div>
+              ">${(() => {
+                const translationKey = filterTypeToTranslationKey[filterType] || 'blocked_by_keyword';
+                const translatedText = t(translationKey, 'Content blocked by filter');
+                if (debugMode) {
+                  console.log(`[Twitter Filter] 🎨 UI Çeviri: ${filterType} -> ${translationKey} -> ${translatedText}`);
+                }
+                return translatedText;
+              })()}</div>
             </div>
           </div>
           <button class="show-anyway-btn" style="
-            background: rgba(255, 255, 255, 0.9);
+            background: ${isDark ? 'rgba(31, 41, 55, 0.9)' : 'rgba(255, 255, 255, 0.9)'};
             color: ${style.textColor};
             border: none;
             padding: 8px 16px;
@@ -1025,11 +1216,11 @@
             font-size: 12px;
             cursor: pointer;
             font-weight: 600;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 8px rgba(0,0,0,${isDark ? '0.4' : '0.1'});
             transition: all 0.2s ease;
             backdrop-filter: blur(10px);
-          " onmouseover="this.style.background='white'; this.style.transform='translateY(-1px)'" 
-             onmouseout="this.style.background='rgba(255, 255, 255, 0.9)'; this.style.transform='translateY(0)'">
+          " onmouseover="this.style.background='${isDark ? 'rgba(55, 65, 81, 1)' : 'white'}'; this.style.transform='translateY(-1px)'" 
+             onmouseout="this.style.background='${isDark ? 'rgba(31, 41, 55, 0.9)' : 'rgba(255, 255, 255, 0.9)'}'; this.style.transform='translateY(0)'">
             ${t('show_content', 'Show Anyway')}
           </button>
         </div>
@@ -1052,7 +1243,7 @@
           right: -20px;
           width: 60px;
           height: 60px;
-          background: rgba(255, 255, 255, 0.1);
+          background: ${isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.1)'};
           border-radius: 50%;
           pointer-events: none;
         "></div>
@@ -1468,7 +1659,7 @@
               type: 'community',
               matched: true,
               content: communityCheck.reason,
-              reason: `Blocked community content`,
+              reason: t('blocked_community_content', 'Blocked community content'),
               communityType: communityCheck.type,
               detectedKeywords: [communityName]
             });
@@ -1493,7 +1684,7 @@
               type: 'text',
               matched: true,
               content: content.text,
-              reason: `Text contains blocked keywords`,
+              reason: t('text_contains_blocked_keywords', 'Text contains blocked keywords'),
               detectedKeywords: textKeywords
             });
           }
@@ -1527,10 +1718,11 @@
               }
               
               // Store OCR result for keyword change handling
+              const ocrReasonText = `${t('image_ocr_detected_blocked', 'Image OCR detected blocked content')} (${Math.round(ocrResult.confidence * 100)}${t('confidence_suffix', '% confidence')})`;
               imageOcrResults.set(imageUrl, {
                 keywords: [...ocrResult.keywords], // Copy array
                 tweetElement: tweet,
-                reason: `Image OCR detected blocked content (${Math.round(ocrResult.confidence * 100)}% confidence)`,
+                reason: ocrReasonText,
                 extractedText: ocrResult.extractedText,
                 confidence: ocrResult.confidence
               });
@@ -1539,7 +1731,7 @@
                 type: 'image',
                 matched: true,
                 content: ocrResult.extractedText,
-                reason: `Image OCR detected blocked content (${Math.round(ocrResult.confidence * 100)}% confidence)`,
+                reason: ocrReasonText,
                 confidence: ocrResult.confidence,
                 detectedKeywords: ocrResult.keywords
               });
@@ -1568,10 +1760,11 @@
               }
               
               // Store video result for keyword change handling
+              const videoReasonText = `${t('video_analysis_detected_blocked', 'Video analysis detected blocked content')} (${Math.round(videoResult.confidence * 100)}${t('confidence_suffix', '% confidence')})`;
               videoAnalysisResults.set(videoUrl, {
                 keywords: [...videoResult.keywords], // Copy array
                 tweetElement: tweet,
-                reason: `Video analysis detected blocked content (${Math.round(videoResult.confidence * 100)}% confidence)`,
+                reason: videoReasonText,
                 transcript: videoResult.transcript,
                 confidence: videoResult.confidence
               });
@@ -1580,7 +1773,7 @@
                 type: 'video',
                 matched: true,
                 content: videoResult.transcript,
-                reason: `Video analysis detected blocked content (${Math.round(videoResult.confidence * 100)}% confidence)`,
+                reason: videoReasonText,
                 confidence: videoResult.confidence,
                 detectedKeywords: videoResult.keywords
               });
@@ -1685,6 +1878,57 @@
       return true; // Indicates that response is sent asynchronously
     }
     
+    // Dinamik dil değiştirme
+    if (message.action === 'languageChanged') {
+      console.log('[Twitter Filter] 🌐 Language changed:', message.language);
+      
+      // Dili güncelle
+      if (typeof window.setLanguage === 'function') {
+        window.setLanguage(message.language);
+        console.log('[Twitter Filter] ✅ Language set to:', message.language);
+        
+        // Tüm filtre mesajlarını yeniden render et
+        setTimeout(() => {
+          updateAllFilterMessages();
+        }, 100);
+        
+        sendResponse({ success: true, message: 'Language updated dynamically' });
+      } else {
+        console.error('[Twitter Filter] ❌ setLanguage function not available');
+        sendResponse({ success: false, error: 'Language function not available' });
+      }
+      
+      return true;
+    }
+    
+    // Dinamik tema değiştirme  
+    if (message.action === 'themeChanged') {
+      console.log('[Twitter Filter] 🎨 Theme changed:', message.theme);
+      
+      // Temayı güncelle
+      if (typeof window.setTheme === 'function') {
+        window.setTheme(message.theme);
+        console.log('[Twitter Filter] ✅ Theme set to:', message.theme);
+        
+        // Sayfa temasını uygula
+        if (typeof window.applyTheme === 'function') {
+          window.applyTheme(message.theme);
+        }
+        
+        // Tüm filtre mesajlarını yeniden render et (yeni tema ile)
+        setTimeout(() => {
+          updateAllFilterThemes();
+        }, 100);
+        
+        sendResponse({ success: true, message: 'Theme updated dynamically' });
+      } else {
+        console.error('[Twitter Filter] ❌ setTheme function not available');
+        sendResponse({ success: false, error: 'Theme function not available' });
+      }
+      
+      return true;
+    }
+    
     // Handle other message types
     switch (message.action) {
       case 'tierChanged':
@@ -1754,6 +1998,109 @@
   // Initialize content filter
   async function initializeFilter() {
     console.log('[Twitter Filter] Starting filter initialization...');
+    
+    // Çeviri sisteminin yüklenmesini bekle
+    await waitForTranslations();
+    console.log('[Twitter Filter] Translation system loaded:', typeof window.t === 'function');
+    
+    // Test çevirileri
+    if (typeof window.t === 'function') {
+      console.log('[Twitter Filter] 🌐 Translation system active!');
+      console.log('[Twitter Filter] Test çevirileri:', {
+        currentLanguage: typeof window.getCurrentLanguage === 'function' ? window.getCurrentLanguage() : 'unknown',
+        testTranslation: window.t('blocked_by_keyword', 'fallback'),
+        testTranslation2: window.t('show_content', 'fallback'),
+        testNewTranslation: window.t('blocked_keyword_detected', 'fallback'),
+        testCommunityPrefix: window.t('community_prefix', 'fallback')
+      });
+      
+             // Test our wrapper function
+       console.log('[Twitter Filter] 🔧 Testing our wrapper function:', {
+         wrapperTest1: t('blocked_by_keyword', 'wrapper_fallback'),
+         wrapperTest2: t('show_content', 'wrapper_fallback'),
+         wrapperTest3: t('community_prefix', 'wrapper_fallback')
+       });
+       
+       // Force Turkish for testing
+       if (typeof window.setLanguage === 'function') {
+         const forcedLanguage = window.setLanguage('tr');
+         console.log('[Twitter Filter] 🇹🇷 Dil Türkçe olarak zorlandı:', forcedLanguage);
+         
+         // Test after forcing language
+         console.log('[Twitter Filter] 🇹🇷 Türkçe zorlandıktan sonra test:', {
+           forcedTest1: window.t('blocked_by_keyword', 'fallback'),
+           forcedTest2: window.t('community_prefix', 'fallback'),
+           forcedTest3: window.t('show_content', 'fallback')
+         });
+       }
+          } else {
+        console.error('[Twitter Filter] ❌ Translation system NOT loaded!');
+      }
+      
+      // Global debug functions for console testing
+      window.twitterFilterDebug = {
+        testTranslation: (key, fallback) => {
+          console.log(`[DEBUG] Testing key: ${key}`);
+          console.log(`[DEBUG] window.t exists: ${typeof window.t === 'function'}`);
+          console.log(`[DEBUG] our t exists: ${typeof t === 'function'}`);
+          if (typeof window.t === 'function') {
+            console.log(`[DEBUG] window.t result: ${window.t(key, fallback)}`);
+          }
+          console.log(`[DEBUG] our t result: ${t(key, fallback)}`);
+          return t(key, fallback);
+        },
+        forceLanguage: (lang) => {
+          if (typeof window.setLanguage === 'function') {
+            const result = window.setLanguage(lang);
+            console.log(`[DEBUG] Language forced to: ${result}`);
+            // Trigger dynamic update
+            updateAllFilterMessages();
+            return result;
+          }
+          console.log('[DEBUG] setLanguage function not available');
+        },
+        forceTheme: (theme) => {
+          if (typeof window.setTheme === 'function') {
+            const result = window.setTheme(theme);
+            console.log(`[DEBUG] Theme forced to: ${result}`);
+            // Trigger dynamic update
+            updateAllFilterThemes();
+            return result;
+          }
+          console.log('[DEBUG] setTheme function not available');
+        },
+        getCurrentLang: () => {
+          if (typeof window.getCurrentLanguage === 'function') {
+            return window.getCurrentLanguage();
+          }
+          return 'unknown';
+        },
+        getCurrentTheme: () => {
+          if (typeof window.getCurrentTheme === 'function') {
+            return window.getCurrentTheme();
+          }
+          return 'unknown';
+        },
+        detectTheme: () => {
+          return detectCurrentTheme();
+        },
+        updateAllMessages: () => {
+          updateAllFilterMessages();
+        },
+        updateAllThemes: () => {
+          updateAllFilterThemes();
+        }
+      };
+      
+      console.log('[Twitter Filter] 🛠️ Debug functions available in window.twitterFilterDebug');
+      console.log('[Twitter Filter] 🎯 Kullanılabilir debug komutları:');
+      console.log('  window.twitterFilterDebug.forceLanguage("tr") - Türkçe\'ye zorla');
+      console.log('  window.twitterFilterDebug.forceLanguage("en") - İngilizce\'ye zorla');
+      console.log('  window.twitterFilterDebug.forceTheme("dark") - Dark tema\'ya zorla');
+      console.log('  window.twitterFilterDebug.forceTheme("light") - Light tema\'ya zorla');
+      console.log('  window.twitterFilterDebug.detectTheme() - Şu anki temayı algıla');
+      console.log('  window.twitterFilterDebug.updateAllMessages() - Tüm filtreleri yeniden çevir');
+      console.log('  window.twitterFilterDebug.updateAllThemes() - Tüm filtre temalarını güncelle');
     
     await loadSettings();
     

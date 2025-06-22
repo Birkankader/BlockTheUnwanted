@@ -128,7 +128,7 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   // Tema değiştirme işleyicisi
-  function handleThemeToggle() {
+  async function handleThemeToggle() {
     const newTheme = toggleTheme();
     updateThemeIcon();
     
@@ -138,11 +138,14 @@ document.addEventListener('DOMContentLoaded', function() {
       themeButton.title = t('theme_toggle');
     }
     
-    console.log('Theme changed to:', newTheme);
+    console.log('[Popup] 🎨 Theme changed to:', newTheme);
+    
+    // Content script'e tema değişikliğini bildir
+    await notifyContentScriptThemeChange(newTheme);
   }
 
   // Dil değiştirme işleyicisi
-  function handleLanguageToggle() {
+  async function handleLanguageToggle() {
     const newLang = toggleLanguage();
     updateLanguageIcon();
     
@@ -161,7 +164,50 @@ document.addEventListener('DOMContentLoaded', function() {
       languageButton.title = t('language_toggle');
     }
     
-    console.log('Language changed to:', newLang);
+    console.log('[Popup] 🌐 Language changed to:', newLang);
+    
+    // Content script'e dil değişikliğini bildir
+    await notifyContentScriptLanguageChange(newLang);
+  }
+  
+  // Content script'e dil değişikliğini bildir
+  async function notifyContentScriptLanguageChange(language) {
+    try {
+      console.log('[Popup] 🌐 Notifying content script of language change:', language);
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      
+      if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
+        const response = await chrome.tabs.sendMessage(tab.id, {
+          action: 'languageChanged',
+          language: language
+        });
+        console.log('[Popup] ✅ Language change notified. Response:', response);
+      } else {
+        console.log('[Popup] ⚠️ Not on Twitter/X, skipping language notification');
+      }
+    } catch (error) {
+      console.error('[Popup] ❌ Could not notify content script of language change:', error);
+    }
+  }
+  
+  // Content script'e tema değişikliğini bildir
+  async function notifyContentScriptThemeChange(theme) {
+    try {
+      console.log('[Popup] 🎨 Notifying content script of theme change:', theme);
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      
+      if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
+        const response = await chrome.tabs.sendMessage(tab.id, {
+          action: 'themeChanged',
+          theme: theme
+        });
+        console.log('[Popup] ✅ Theme change notified. Response:', response);
+      } else {
+        console.log('[Popup] ⚠️ Not on Twitter/X, skipping theme notification');
+      }
+    } catch (error) {
+      console.error('[Popup] ❌ Could not notify content script of theme change:', error);
+    }
   }
 
   // Load settings from Chrome storage
