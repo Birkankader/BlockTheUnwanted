@@ -72,6 +72,8 @@
   let observer = null;
   let ocrAnalysisCache = new Map();
   let videoAnalysisCache = new Map();
+  let imageOcrResults = new Map(); // imageUrl -> {keywords, tweetElement, reason, extractedText}
+  let videoAnalysisResults = new Map(); // videoUrl -> {keywords, tweetElement, reason, transcript}
   let confidenceThreshold = 0.8; // Default 80%
   let ocrEnabled = true;
   let speechToTextEnabled = true;
@@ -1145,6 +1147,163 @@
     }
   }
 
+  // Handle hidden Image OCR tweets when keywords change
+  function handleImageOcrKeywordChanges() {
+    if (imageOcrResults.size === 0) {
+      if (debugMode) {
+        console.log('[Twitter Filter] 📋 No stored Image OCR results to check');
+      }
+      return;
+    }
+    
+    console.log(`[Twitter Filter] 🔍 Checking ${imageOcrResults.size} stored Image OCR results for keyword changes`);
+    
+    let unchanged = 0;
+    let shown = 0;
+    let stillHidden = 0;
+    
+    for (const [imageUrl, ocrResult] of imageOcrResults.entries()) {
+      try {
+        // Check if any of the original OCR keywords are still in the current filter list
+        const stillMatchingKeywords = ocrResult.keywords.filter(keyword => 
+          filterKeywords.some(filterKeyword => 
+            filterKeyword.toLowerCase() === keyword.toLowerCase()
+          )
+        );
+        
+        const tweet = ocrResult.tweetElement;
+        const isCurrentlyHidden = tweet.dataset.twitterFilterHidden === 'true';
+        
+        if (stillMatchingKeywords.length > 0) {
+          // Keywords still match - tweet should remain hidden
+          if (!isCurrentlyHidden) {
+            // Tweet is visible but should be hidden
+            hideTweet(tweet, ocrResult.reason, 'image', stillMatchingKeywords);
+            if (debugMode) {
+              console.log('[Twitter Filter] 🙈 Re-hiding OCR tweet:', {
+                imageUrl: imageUrl.substring(0, 50) + '...',
+                originalKeywords: ocrResult.keywords,
+                stillMatching: stillMatchingKeywords
+              });
+            }
+          } else {
+            unchanged++;
+          }
+          stillHidden++;
+        } else {
+          // No keywords match anymore - tweet should be shown
+          if (isCurrentlyHidden) {
+            showTweet(tweet);
+            if (debugMode) {
+              console.log('[Twitter Filter] 👁️ Showing previously hidden OCR tweet:', {
+                imageUrl: imageUrl.substring(0, 50) + '...',
+                originalKeywords: ocrResult.keywords,
+                currentFilterKeywords: filterKeywords
+              });
+            }
+            shown++;
+          } else {
+            unchanged++;
+          }
+          
+          // Remove from map since it's no longer relevant
+          imageOcrResults.delete(imageUrl);
+        }
+      } catch (error) {
+        console.error('[Twitter Filter] Error handling OCR result:', error);
+        // Remove problematic entry
+        imageOcrResults.delete(imageUrl);
+      }
+    }
+    
+    console.log(`[Twitter Filter] ✅ Image OCR keyword change handling complete:`, {
+      totalChecked: imageOcrResults.size + shown, // shown ones were removed from map
+      stillHidden,
+      shown,
+      unchanged,
+      remainingInMap: imageOcrResults.size,
+      currentKeywords: filterKeywords
+    });
+  }
+
+  // Handle hidden Video analysis tweets when keywords change
+  function handleVideoAnalysisKeywordChanges() {
+    if (videoAnalysisResults.size === 0) {
+      if (debugMode) {
+        console.log('[Twitter Filter] 📋 No stored Video analysis results to check');
+      }
+      return;
+    }
+    
+    console.log(`[Twitter Filter] 🎥 Checking ${videoAnalysisResults.size} stored Video analysis results for keyword changes`);
+    
+    let unchanged = 0;
+    let shown = 0;
+    let stillHidden = 0;
+    
+    for (const [videoUrl, videoResult] of videoAnalysisResults.entries()) {
+      try {
+        // Check if any of the original video keywords are still in the current filter list
+        const stillMatchingKeywords = videoResult.keywords.filter(keyword => 
+          filterKeywords.some(filterKeyword => 
+            filterKeyword.toLowerCase() === keyword.toLowerCase()
+          )
+        );
+        
+        const tweet = videoResult.tweetElement;
+        const isCurrentlyHidden = tweet.dataset.twitterFilterHidden === 'true';
+        
+        if (stillMatchingKeywords.length > 0) {
+          // Keywords still match - tweet should remain hidden
+          if (!isCurrentlyHidden) {
+            // Tweet is visible but should be hidden
+            hideTweet(tweet, videoResult.reason, 'video', stillMatchingKeywords);
+            if (debugMode) {
+              console.log('[Twitter Filter] 🙈 Re-hiding video tweet:', {
+                videoUrl: videoUrl.substring(0, 50) + '...',
+                originalKeywords: videoResult.keywords,
+                stillMatching: stillMatchingKeywords
+              });
+            }
+          } else {
+            unchanged++;
+          }
+          stillHidden++;
+        } else {
+          // No keywords match anymore - tweet should be shown
+          if (isCurrentlyHidden) {
+            showTweet(tweet);
+            if (debugMode) {
+              console.log('[Twitter Filter] 👁️ Showing previously hidden video tweet:', {
+                videoUrl: videoUrl.substring(0, 50) + '...',
+                originalKeywords: videoResult.keywords,
+                currentFilterKeywords: filterKeywords
+              });
+            }
+            shown++;
+          } else {
+            unchanged++;
+          }
+          
+          // Remove from map since it's no longer relevant
+          videoAnalysisResults.delete(videoUrl);
+        }
+      } catch (error) {
+        console.error('[Twitter Filter] Error handling video result:', error);
+        // Remove problematic entry
+        videoAnalysisResults.delete(videoUrl);
+      }
+    }
+    
+    console.log(`[Twitter Filter] ✅ Video analysis keyword change handling complete:`, {
+      totalChecked: videoAnalysisResults.size + shown, // shown ones were removed from map
+      stillHidden,
+      shown,
+      unchanged,
+      currentKeywords: filterKeywords
+    });
+  }
+
   // Re-evaluate all tweets when settings change
   function reEvaluateAllTweets() {
     console.log('[Twitter Filter] 🔄 RE-EVALUATING ALL TWEETS due to settings change');
@@ -1155,6 +1314,27 @@
       communityFiltering,
       filteringEnabled
     });
+    
+    // Handle OCR/Video toggle disabled - show all hidden tweets from these sources
+    if (ocrEnabled === false && imageOcrResults.size > 0) {
+      console.log('[Twitter Filter] 🖼️ OCR disabled - showing all OCR-hidden tweets');
+      for (const [imageUrl, ocrResult] of imageOcrResults.entries()) {
+        if (ocrResult.tweetElement.dataset.twitterFilterHidden === 'true') {
+          showTweet(ocrResult.tweetElement);
+        }
+      }
+      imageOcrResults.clear(); // Clear since OCR is disabled
+    }
+    
+    if (speechToTextEnabled === false && videoAnalysisResults.size > 0) {
+      console.log('[Twitter Filter] 🎥 Video analysis disabled - showing all video-hidden tweets');
+      for (const [videoUrl, videoResult] of videoAnalysisResults.entries()) {
+        if (videoResult.tweetElement.dataset.twitterFilterHidden === 'true') {
+          showTweet(videoResult.tweetElement);
+        }
+      }
+      videoAnalysisResults.clear(); // Clear since video analysis is disabled
+    }
 
     const tweets = document.querySelectorAll('[data-testid="tweet"]');
     let reEvaluatedCount = 0;
@@ -1214,6 +1394,21 @@
     const analysisPromises = tweets.map(async (tweet) => {
       // Skip if already processed AND has cached analysis (not cleared)
       if (tweet.dataset.twitterFilterProcessed === 'true' && tweet.dataset.twitterFilterAnalysis) {
+        return null;
+      }
+      
+      // Skip if tweet is already hidden by OCR/Video and stored in our results maps
+      const isHiddenByOcr = Array.from(imageOcrResults.values()).some(result => 
+        result.tweetElement === tweet && tweet.dataset.twitterFilterHidden === 'true'
+      );
+      const isHiddenByVideo = Array.from(videoAnalysisResults.values()).some(result => 
+        result.tweetElement === tweet && tweet.dataset.twitterFilterHidden === 'true'
+      );
+      
+      if (isHiddenByOcr || isHiddenByVideo) {
+        if (debugMode) {
+          console.log('[Twitter Filter] ⏭️ Skipping already hidden OCR/Video tweet');
+        }
         return null;
       }
       
@@ -1291,6 +1486,16 @@
               if (debugMode) {
                 console.log(`[Twitter Filter] Image contains blocked keywords:`, ocrResult.keywords);
               }
+              
+              // Store OCR result for keyword change handling
+              imageOcrResults.set(imageUrl, {
+                keywords: [...ocrResult.keywords], // Copy array
+                tweetElement: tweet,
+                reason: `Image OCR detected blocked content (${Math.round(ocrResult.confidence * 100)}% confidence)`,
+                extractedText: ocrResult.extractedText,
+                confidence: ocrResult.confidence
+              });
+              
               analysisResults.push({
                 type: 'image',
                 matched: true,
@@ -1322,6 +1527,16 @@
               if (debugMode) {
                 console.log(`[Twitter Filter] Video contains blocked keywords:`, videoResult.keywords);
               }
+              
+              // Store video result for keyword change handling
+              videoAnalysisResults.set(videoUrl, {
+                keywords: [...videoResult.keywords], // Copy array
+                tweetElement: tweet,
+                reason: `Video analysis detected blocked content (${Math.round(videoResult.confidence * 100)}% confidence)`,
+                transcript: videoResult.transcript,
+                confidence: videoResult.confidence
+              });
+              
               analysisResults.push({
                 type: 'video',
                 matched: true,
@@ -1400,9 +1615,9 @@
         
         console.log('[Twitter Filter] 🧹 Cleared analysis caches for fresh OCR/video analysis with new keywords');
         
-        // Re-evaluate all tweets with new settings
+        // Re-evaluate all tweets with new settings first
         reEvaluateAllTweets();
-        
+
         // Force comprehensive re-processing of all tweets including OCR
         setTimeout(() => {
           console.log('[Twitter Filter] 🔄 Starting comprehensive re-processing with new keywords...');
@@ -1414,6 +1629,13 @@
           console.log('[Twitter Filter] 🔍 Secondary scan for expanded tweets with images...');
           processTweets();
         }, 500);
+        
+        // Handle hidden OCR and video tweets AFTER all processing is complete
+        setTimeout(() => {
+          console.log('[Twitter Filter] 🎯 Final check: Handling hidden OCR/video tweets...');
+          handleImageOcrKeywordChanges();
+          // handleVideoAnalysisKeywordChanges();
+        }, 600);
         
         sendResponse({ success: true, message: 'Settings reloaded and tweets re-evaluated' });
       }).catch(error => {

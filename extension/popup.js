@@ -36,8 +36,8 @@ document.addEventListener('DOMContentLoaded', function() {
       ]);
       
       settings = {
-        filterKeywords: result.filterKeywords,
-        blockedCommunities: result.blockedCommunities , 
+        filterKeywords: result.filterKeywords || [], // Start with empty keywords list
+        blockedCommunities: result.blockedCommunities || [],
         filteringEnabled: result.filteringEnabled !== false,
         textFiltering: result.textFiltering !== false,
         ocrEnabled: result.ocrEnabled !== false,
@@ -148,6 +148,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Action buttons
     document.getElementById('clear-stats').addEventListener('click', clearStats);
     document.getElementById('export-data').addEventListener('click', exportData);
+    document.getElementById('import-data').addEventListener('click', importData);
     document.getElementById('reset-all').addEventListener('click', resetAllSettings);
   }
 
@@ -225,7 +226,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const keyword = input.value.trim();
     
     if (keyword && !settings.filterKeywords.includes(keyword)) {
+      console.log('[Popup] 🆕 Adding new keyword:', keyword);
+      console.log('[Popup] Keywords before:', settings.filterKeywords);
       settings.filterKeywords.push(keyword);
+      console.log('[Popup] Keywords after:', settings.filterKeywords);
       await saveSettings();
       renderKeywords();
       hideAddKeywordForm();
@@ -234,7 +238,10 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   async function deleteKeyword(keyword) {
+    console.log('[Popup] 🗑️ Deleting keyword:', keyword);
+    console.log('[Popup] Keywords before delete:', settings.filterKeywords);
     settings.filterKeywords = settings.filterKeywords.filter(k => k !== keyword);
+    console.log('[Popup] Keywords after delete:', settings.filterKeywords);
     await saveSettings();
     renderKeywords();
     notifyContentScript();
@@ -314,12 +321,10 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   async function deleteCommunity(community) {
-    if (confirm(`Are you sure you want to remove "${community}" from your blocked communities?`)) {
-      settings.blockedCommunities = settings.blockedCommunities.filter(c => c !== community);
-      await saveSettings();
-      renderCommunities();
-      notifyContentScript();
-    }
+    settings.blockedCommunities = settings.blockedCommunities.filter(c => c !== community);
+    await saveSettings();
+    renderCommunities();
+    notifyContentScript();
   }
 
   function renderCommunities() {
@@ -516,6 +521,85 @@ document.addEventListener('DOMContentLoaded', function() {
       btn.textContent = originalText;
       btn.style.background = '';
     }, 2000);
+  }
+
+  function importData() {
+    // Dosya seçici input elementi oluştur
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    
+    input.onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        
+        // Veri doğrulama
+        if (!data.keywords || !data.settings) {
+          throw new Error('Geçersiz veri formatı');
+        }
+        
+        // Import işlemi
+        if (confirm('⚠️ Bu işlem mevcut ayarlarınızı değiştirecek. Devam etmek istiyor musunuz?')) {
+          // Keywords ve communities ekle (mevcut olanlarla birleştir)
+          if (data.keywords && Array.isArray(data.keywords)) {
+            const existingKeywords = settings.filterKeywords || [];
+            data.keywords.forEach(keyword => {
+              if (!existingKeywords.includes(keyword)) {
+                existingKeywords.push(keyword);
+              }
+            });
+            settings.filterKeywords = existingKeywords;
+          }
+          
+          if (data.communities && Array.isArray(data.communities)) {
+            const existingCommunities = settings.blockedCommunities || [];
+            data.communities.forEach(community => {
+              if (!existingCommunities.includes(community)) {
+                existingCommunities.push(community);
+              }
+            });
+            settings.blockedCommunities = existingCommunities;
+          }
+          
+          // Ayarları güncelle
+          if (data.settings) {
+            settings.textFiltering = data.settings.textFiltering !== false;
+            settings.ocrFiltering = data.settings.ocrFiltering !== false;
+            settings.ocrEnabled = data.settings.ocrFiltering !== false;
+            settings.videoFiltering = data.settings.videoFiltering !== false;
+            settings.speechToTextEnabled = data.settings.videoFiltering !== false;
+            settings.communityFiltering = data.settings.communityFiltering !== false;
+            settings.confidenceThreshold = data.settings.confidenceThreshold || 80;
+          }
+          
+          await saveSettings();
+          await loadSettings();
+          renderKeywords();
+          renderCommunities();
+          updateUI();
+          await notifyContentScript();
+          
+          // Başarı mesajı
+          const btn = document.getElementById('import-data');
+          const originalText = btn.textContent;
+          btn.textContent = '✓ İçe Aktarıldı!';
+          btn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+          setTimeout(() => {
+            btn.textContent = originalText;
+            btn.style.background = '';
+          }, 2000);
+        }
+      } catch (error) {
+        alert('❌ Veri içe aktarılırken hata oluştu: ' + error.message);
+        console.error('[Popup] Import error:', error);
+      }
+    };
+    
+    input.click();
   }
 
   async function resetAllSettings() {
