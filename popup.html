@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" id="html-root">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Twitter Filter Pro</title>
   <link rel="stylesheet" href="popup.css">
+  <script src="languages.js"></script>
 </head>
 <body>
   <!-- Header -->
@@ -13,13 +14,13 @@
       <div class="app-title">
         <div class="app-icon">🛡️</div>
         <div class="title-text">
-          <h1>Filter Pro</h1>
-          <span class="status" id="status-text">Content Blocker</span>
+          <h1 data-i18n="app_title">Filter Pro</h1>
+          <span class="status" id="status-text" data-i18n="status_text">Content Blocker</span>
         </div>
       </div>
       <div class="quick-actions">
-        <span class="status-indicator active" id="status-indicator">Active</span>
-        <button class="quick-toggle active" id="master-toggle" title="Toggle all filtering">
+        <span class="status-indicator active" id="status-indicator" data-i18n="status_active">Active</span>
+        <button class="quick-toggle active" id="master-toggle" data-i18n-title="toggle_all_filtering" title="Toggle all filtering">
           <div class="toggle-icon"></div>
         </button>
       </div>
@@ -31,15 +32,15 @@
     <div class="nav-container">
       <button class="nav-tab active" data-tab="keywords">
         <span class="tab-icon">🔑</span>
-        Keywords
+        <span data-i18n="nav_keywords">Keywords</span>
       </button>
       <button class="nav-tab" data-tab="filters">
         <span class="tab-icon">⚙️</span>
-        Filters
+        <span data-i18n="nav_filters">Filters</span>
       </button>
       <button class="nav-tab" data-tab="stats">
         <span class="tab-icon">📊</span>
-        Stats
+        <span data-i18n="nav_stats">Stats</span>
       </button>
     </div>
   </nav>
@@ -50,18 +51,18 @@
     <div class="tab-panel active" id="keywords-tab">
       <div class="section">
         <div class="section-header">
-          <h2>🔑 Keywords</h2>
+          <h2>🔑 <span data-i18n="section_keywords">Keywords</span></h2>
           <button class="add-btn" id="add-keyword-btn">
             <span>+</span>
-            Add
+            <span data-i18n="add_button">Add</span>
           </button>
         </div>
         <div class="keywords-container">
           <div class="add-keyword-form" id="add-keyword-form" style="display: none;">
-            <input type="text" id="new-keyword" placeholder="Enter keyword to block...">
+            <input type="text" id="new-keyword" data-i18n-placeholder="keyword_placeholder" placeholder="Enter keyword to block...">
             <div class="form-actions">
-              <button class="btn-secondary" id="cancel-keyword">Cancel</button>
-              <button class="btn-primary" id="save-keyword">✓ Save</button>
+              <button class="btn-secondary" id="cancel-keyword" data-i18n="cancel_button">Cancel</button>
+              <button class="btn-primary" id="save-keyword">✓ <span data-i18n="save_button">Save</span></button>
             </div>
           </div>
           <div class="keywords-list" id="keywords-list">
@@ -72,18 +73,18 @@
 
       <div class="section">
         <div class="section-header">
-          <h2>👥 Communities</h2>
+          <h2>👥 <span data-i18n="section_communities">Communities</span></h2>
           <button class="add-btn" id="add-community-btn">
             <span>+</span>
-            Add
+            <span data-i18n="add_button">Add</span>
           </button>
         </div>
         <div class="communities-container">
           <div class="add-community-form" id="add-community-form" style="display: none;">
-            <input type="text" id="new-community" placeholder="Community name or link...">
+            <input type="text" id="new-community" data-i18n-placeholder="community_placeholder" placeholder="Community name or link...">
             <div class="form-actions">
-              <button class="btn-secondary" id="cancel-community">Cancel</button>
-              <button class="btn-primary" id="save-community">✓ Save</button>
+              <button class="btn-secondary" id="cancel-community" data-i18n="cancel_button">Cancel</button>
+              <button class="btn-primary" id="save-community">✓ <span data-i18n="save_button">Save</span></button>
             </div>
           </div>
           <div class="communities-list" id="communities-list">
@@ -96,12 +97,12 @@
     <!-- Filters Tab -->
     <div class="tab-panel" id="filters-tab">
       <div class="section">
-        <h2>⚙️ Filter Types</h2>
+        <h2>⚙️ <span data-i18n="section_filter_types">Filter Types</span></h2>
         <div class="filter-options">
           <div class="filter-option">
             <div class="option-info">
-              <div class="option-title">Text Analysis</div>
-              <div class="option-desc">Scan tweet text for keywords</div>
+              <div class="option-title" data-i18n="text_analysis">Text Analysis</div>
+              <div class="option-desc" data-i18n="text_analysis_desc">Scan tweet text for keywords</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="text-filtering" checked>
@@ -111,8 +112,8 @@
           
           <div class="filter-option">
             <div class="option-info">
-              <div class="option-title">Community Blocking</div>
-              <div class="option-desc">Block specific communities</div>
+              <div class="option-title" data-i18n="community_blocking">Community Blocking</div>
+              <div class="option-desc" data-i18n="community_blocking_desc">Block specific communities</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="community-filtering" checked>
@@ -122,8 +123,8 @@
           
           <div class="filter-option">
             <div class="option-info">
-              <div class="option-title">Image OCR</div>
-              <div class="option-desc" id="ocr-desc">Extract text from images locally</div>
+              <div class="option-title" data-i18n="image_ocr">Image OCR</div>
+              <div class="option-desc" id="ocr-desc" data-i18n="image_ocr_desc">Extract text from images locally</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="ocr-filtering">
@@ -133,8 +134,8 @@
           
           <div class="filter-option" id="video-filter-option">
             <div class="option-info">
-              <div class="option-title" id="video-title">Video Analysis</div>
-              <div class="option-desc" id="video-desc">Speech-to-text processing</div>
+              <div class="option-title" id="video-title" data-i18n="video_analysis">Video Analysis</div>
+              <div class="option-desc" id="video-desc" data-i18n="video_analysis_desc">Speech-to-text processing</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="video-filtering">
@@ -145,46 +146,46 @@
       </div>
 
       <div class="section">
-        <h2>🎯 Tier Settings</h2>
+        <h2>🎯 <span data-i18n="section_tier_settings">Tier Settings</span></h2>
         <div class="tier-selector">
           <div class="tier-option active" id="free-tier">
-            <div class="tier-badge">Free</div>
+            <div class="tier-badge" data-i18n="free_tier">Free</div>
             <div class="tier-info">
-              <div class="tier-title">Local Processing</div>
-              <div class="tier-features">Text + Basic OCR</div>
+              <div class="tier-title" data-i18n="local_processing">Local Processing</div>
+              <div class="tier-features" data-i18n="free_features">Text + Basic OCR</div>
             </div>
-            <div class="tier-status" id="free-status">Active</div>
+            <div class="tier-status" id="free-status" data-i18n="tier_active">Active</div>
           </div>
           
           <div class="tier-option disabled" id="premium-tier">
-            <div class="tier-badge premium">Pro</div>
+            <div class="tier-badge premium" data-i18n="premium_tier">Pro</div>
             <div class="tier-info">
-              <div class="tier-title">AI-Powered</div>
-              <div class="tier-features">Coming Soon - Advanced OCR + Video</div>
+              <div class="tier-title" data-i18n="ai_powered">AI-Powered</div>
+              <div class="tier-features" data-i18n="premium_features">Coming Soon - Advanced OCR + Video</div>
             </div>
-            <div class="tier-status" id="premium-status">Coming Soon</div>
+            <div class="tier-status" id="premium-status" data-i18n="tier_coming_soon">Coming Soon</div>
           </div>
         </div>
         
         <div class="api-setup" id="api-setup" style="display: none;">
-          <input type="password" id="api-key" placeholder="Enter OpenAI API Key">
-          <button class="btn-primary" id="save-api-key">Activate Pro</button>
+          <input type="password" id="api-key" data-i18n-placeholder="enter_api_key" placeholder="Enter OpenAI API Key">
+          <button class="btn-primary" id="save-api-key" data-i18n="activate_pro">Activate Pro</button>
         </div>
       </div>
 
       <div class="section">
-        <h2>🎚️ Detection Sensitivity</h2>
+        <h2>🎚️ <span data-i18n="section_detection_sensitivity">Detection Sensitivity</span></h2>
         <div class="sensitivity-control">
           <div class="sensitivity-description">
-            <p>Controls how strict the filtering is when detecting keywords in images and videos.</p>
-            <p><strong>Lower values</strong> = More sensitive (may catch more content but with false positives)</p>
-            <p><strong>Higher values</strong> = More precise (only catches clear matches)</p>
+            <p data-i18n="sensitivity_description">Controls how strict the filtering is when detecting keywords in images and videos.</p>
+            <p><strong data-i18n="sensitivity_lower">Lower values</strong> = More sensitive (may catch more content but with false positives)</p>
+            <p><strong data-i18n="sensitivity_higher">Higher values</strong> = More precise (only catches clear matches)</p>
           </div>
           <input type="range" id="confidence-slider" min="50" max="95" value="80" class="slider-range">
           <div class="sensitivity-labels">
-            <span>More Sensitive</span>
+            <span data-i18n="more_sensitive">More Sensitive</span>
             <span id="confidence-value">80%</span>
-            <span>More Precise</span>
+            <span data-i18n="more_precise">More Precise</span>
           </div>
         </div>
       </div>
@@ -193,52 +194,52 @@
     <!-- Stats Tab -->
     <div class="tab-panel" id="stats-tab">
       <div class="section">
-        <h2>📊 Statistics</h2>
+        <h2>📊 <span data-i18n="section_statistics">Statistics</span></h2>
         <div class="stats-grid">
           <div class="stat-card">
             <div class="stat-value" id="total-blocked">0</div>
-            <div class="stat-label">Total Blocked</div>
+            <div class="stat-label" data-i18n="total_blocked">Total Blocked</div>
           </div>
           <div class="stat-card">
             <div class="stat-value" id="today-blocked">0</div>
-            <div class="stat-label">Blocked Today</div>
+            <div class="stat-label" data-i18n="blocked_today">Blocked Today</div>
           </div>
           <div class="stat-card">
             <div class="stat-value" id="ocr-detections">0</div>
-            <div class="stat-label">OCR Detections</div>
+            <div class="stat-label" data-i18n="ocr_detections">OCR Detections</div>
           </div>
           <div class="stat-card">
             <div class="stat-value" id="avg-confidence">0%</div>
-            <div class="stat-label">Avg Confidence</div>
+            <div class="stat-label" data-i18n="avg_confidence">Avg Confidence</div>
           </div>
         </div>
       </div>
 
       <div class="section">
-        <h2>⚡ Performance</h2>
+        <h2>⚡ <span data-i18n="section_performance">Performance</span></h2>
         <div class="performance-metrics">
           <div class="metric">
-            <span class="metric-label">Processing Speed</span>
-            <span class="metric-value" id="processing-speed">Fast</span>
+            <span class="metric-label" data-i18n="processing_speed">Processing Speed</span>
+            <span class="metric-value" id="processing-speed" data-i18n="performance_fast">Fast</span>
           </div>
           <div class="metric">
-            <span class="metric-label">Memory Usage</span>
-            <span class="metric-value" id="memory-usage">Low</span>
+            <span class="metric-label" data-i18n="memory_usage">Memory Usage</span>
+            <span class="metric-value" id="memory-usage" data-i18n="performance_low">Low</span>
           </div>
           <div class="metric">
-            <span class="metric-label">Accuracy</span>
-            <span class="metric-value" id="accuracy">High</span>
+            <span class="metric-label" data-i18n="accuracy">Accuracy</span>
+            <span class="metric-value" id="accuracy" data-i18n="performance_high">High</span>
           </div>
         </div>
       </div>
 
       <div class="section">
-        <h2>🔧 Actions</h2>
+        <h2>🔧 <span data-i18n="section_actions">Actions</span></h2>
         <div class="action-buttons">
-          <button class="action-btn" id="clear-stats">Clear Statistics</button>
-          <button class="action-btn" id="export-data">Export Data</button>
-          <button class="action-btn" id="import-data">Import Data</button>
-          <button class="action-btn danger" id="reset-all">Reset All Settings</button>
+          <button class="action-btn" id="clear-stats" data-i18n="clear_statistics">Clear Statistics</button>
+          <button class="action-btn" id="export-data" data-i18n="export_data">Export Data</button>
+          <button class="action-btn" id="import-data" data-i18n="import_data">Import Data</button>
+          <button class="action-btn danger" id="reset-all" data-i18n="reset_all_settings">Reset All Settings</button>
         </div>
       </div>
     </div>

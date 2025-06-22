@@ -24,6 +24,7 @@
     {
       "matches": ["https://twitter.com/*", "https://x.com/*"],
       "js": [
+        "languages.js",
         "lib/face-api.min.js",
         "local-analyzer.js",
         "premium-analyzer.js",
@@ -50,7 +51,8 @@
         "popup.html",
         "popup.css",
         "models/*",
-        "lib/face-api.min.js"
+        "lib/face-api.min.js",
+        "languages.js"
       ],
       "matches": [
         "https://twitter.com/*",

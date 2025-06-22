@@ -4,6 +4,32 @@
   
   console.log('[Twitter Filter] Content script starting...');
 
+  // Çeviri fonksiyonu - languages.js'den yüklenen global fonksiyonu kullan
+  function getTranslation(key, fallback = null) {
+    if (typeof window.t === 'function') {
+      return window.t(key, fallback);
+    }
+    // Fallback - İngilizce metinler
+    const fallbacks = {
+      'blocked_by_keyword': 'Blocked by keyword',
+      'blocked_by_community': 'Blocked by community',
+      'blocked_by_ocr': 'Blocked by image content',
+      'blocked_by_video': 'Blocked by video content',
+      'show_content': 'Show Content',
+      'hide_content': 'Hide Content',
+      'detected_keywords': 'Detected keywords',
+      'confidence_score': 'Confidence score',
+      'text_analysis': 'Text Analysis',
+      'image_ocr': 'Image OCR',
+      'video_analysis': 'Video Analysis',
+      'community_blocking': 'Community Blocking'  
+    };
+    return fallbacks[key] || fallback || key;
+  }
+  
+  // Kısa alias
+  const t = getTranslation;
+
   // Wait for all scripts to load, then check analyzers
   function waitForAnalyzers() {
     return new Promise((resolve) => {
@@ -857,7 +883,7 @@
         textColor: '#92400e',
         badgeColor: '#f59e0b',
         icon: '📝',
-        label: 'Text Filter'
+        label: t('text_analysis', 'Text Filter')
       },
       image: {
         gradient: 'linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)',
@@ -866,7 +892,7 @@
         textColor: '#1e40af',
         badgeColor: '#3b82f6',
         icon: '🖼️',
-        label: 'Image OCR'
+        label: t('image_ocr', 'Image OCR')
       },
       video: {
         gradient: 'linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%)',
@@ -875,7 +901,7 @@
         textColor: '#5b21b6',
         badgeColor: '#8b5cf6',
         icon: '🎥',
-        label: 'Video Analysis'
+        label: t('video_analysis', 'Video Analysis')
       },
       community: {
         gradient: 'linear-gradient(135deg, #fecaca 0%, #fca5a5 100%)',
@@ -884,7 +910,7 @@
         textColor: '#dc2626',
         badgeColor: '#ef4444',
         icon: '👥',
-        label: 'Community Block'
+        label: t('community_blocking', 'Community Block')
       }
     };
     
@@ -908,7 +934,7 @@
             font-weight: 500;
             text-transform: uppercase;
             letter-spacing: 0.5px;
-          ">Detected:</span>
+          ">${t('detected_keywords', 'Detected')}:</span>
           ${detectedKeywords.map(keyword => `
             <span style="
               background: ${style.badgeColor};
@@ -974,7 +1000,7 @@
                 color: ${style.textColor};
                 font-size: 12px;
                 opacity: 0.7;
-              ">Content blocked by filter</div>
+              ">${t('blocked_by_' + filterType, 'Content blocked by filter')}</div>
             </div>
           </div>
           <button class="show-anyway-btn" style="
@@ -991,7 +1017,7 @@
             backdrop-filter: blur(10px);
           " onmouseover="this.style.background='white'; this.style.transform='translateY(-1px)'" 
              onmouseout="this.style.background='rgba(255, 255, 255, 0.9)'; this.style.transform='translateY(0)'">
-            Show Anyway
+            ${t('show_content', 'Show Anyway')}
           </button>
         </div>
         

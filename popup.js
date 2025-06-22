@@ -5,12 +5,86 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Initialize the popup
   async function init() {
+    // Dil sistemini başlat
+    initializeLanguageSystem();
     await loadSettings();
     setupEventListeners();
     renderKeywords();
     renderCommunities();
     updateUI();
     updateStats();
+  }
+
+  // Dil sistemini başlat
+  function initializeLanguageSystem() {
+    // Tarayıcı dilini algıla ve ayarla
+    const currentLang = getCurrentLanguage();
+    console.log('Current language:', currentLang);
+    
+    // HTML lang attribute'ünü güncelle
+    const htmlElement = document.getElementById('html-root');
+    if (htmlElement) {
+      htmlElement.setAttribute('lang', currentLang);
+    }
+    
+    // Dil çevirilerini uygula
+    translatePage();
+  }
+
+  // Sayfayı çevir
+  function translatePage() {
+    const elements = document.querySelectorAll('[data-i18n]');
+    elements.forEach(element => {
+      const key = element.getAttribute('data-i18n');
+      const translation = t(key);
+      element.textContent = translation;
+    });
+
+    // Placeholder çevirileri
+    const placeholderElements = document.querySelectorAll('[data-i18n-placeholder]');
+    placeholderElements.forEach(element => {
+      const key = element.getAttribute('data-i18n-placeholder');
+      const translation = t(key);
+      element.placeholder = translation;
+    });
+
+    // Title çevirileri
+    const titleElements = document.querySelectorAll('[data-i18n-title]');
+    titleElements.forEach(element => {
+      const key = element.getAttribute('data-i18n-title');
+      const translation = t(key);
+      element.title = translation;
+    });
+
+    // Empty state mesajlarını güncelle
+    setTimeout(() => {
+      updateEmptyStateMessages();
+    }, 100);
+  }
+
+  // Empty state mesajlarını güncelle
+  function updateEmptyStateMessages() {
+    const keywordsContainer = document.getElementById('keywords-list');
+    if (keywordsContainer && keywordsContainer.querySelector('.empty-state')) {
+      keywordsContainer.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">🔍</div>
+          ${t('no_keywords_added')}<br>
+          <small>${t('no_keywords_subtitle')}</small>
+        </div>
+      `;
+    }
+
+    const communitiesContainer = document.getElementById('communities-list');
+    if (communitiesContainer && communitiesContainer.querySelector('.empty-state')) {
+      communitiesContainer.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">👥</div>
+          ${t('no_communities_added')}<br>
+          <small>${t('no_communities_subtitle')}</small>
+        </div>
+      `;
+    }
   }
 
   // Load settings from Chrome storage
@@ -186,7 +260,7 @@ document.addEventListener('DOMContentLoaded', function() {
   // Update status text
   function updateStatusText() {
     const statusIndicator = document.getElementById('status-indicator');
-    statusIndicator.textContent = settings.filteringEnabled ? 'Active' : 'Inactive';
+    statusIndicator.textContent = settings.filteringEnabled ? t('status_active') : t('status_inactive');
   }
 
   // Keywords management
@@ -251,7 +325,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const container = document.getElementById('keywords-list');
     
     if (settings.filterKeywords.length === 0) {
-      container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔍</div>No keywords added yet<br><small>Add keywords to start filtering content</small></div>';
+      container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">🔍</div>${t('no_keywords_added')}<br><small>${t('no_keywords_subtitle')}</small></div>`;
       return;
     }
     
@@ -331,7 +405,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const container = document.getElementById('communities-list');
     
     if (settings.blockedCommunities.length === 0) {
-      container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">👥</div>No communities blocked yet<br><small>Add communities to block their content</small></div>';
+      container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">👥</div>${t('no_communities_added')}<br><small>${t('no_communities_subtitle')}</small></div>`;
       return;
     }
     
@@ -359,7 +433,7 @@ document.addEventListener('DOMContentLoaded', function() {
   function selectTier(tier) {
     if (tier === 'premium') {
       // Premium tier is coming soon
-      alert('🚀 AI-Powered features are coming soon! Currently only Free tier is available with local processing.');
+      alert(t('premium_coming_soon'));
       return;
     } else {
       settings.premiumTier = false;
@@ -393,8 +467,8 @@ document.addEventListener('DOMContentLoaded', function() {
     freeOption.classList.add('active');
     premiumOption.classList.remove('active');
     premiumOption.classList.add('disabled');
-    freeStatus.textContent = 'Active';
-    premiumStatus.textContent = 'Coming Soon';
+    freeStatus.textContent = t('tier_active');
+    premiumStatus.textContent = t('tier_coming_soon');
     
     // Force free tier settings
     settings.premiumTier = false;
@@ -444,7 +518,7 @@ document.addEventListener('DOMContentLoaded', function() {
     videoOption.classList.add('disabled');
     videoTitle.style.color = 'rgba(255, 255, 255, 0.3)';
     videoDesc.style.color = 'rgba(255, 255, 255, 0.3)';
-    videoDesc.textContent = 'Speech-to-text processing (Coming Soon)';
+    videoDesc.textContent = t('video_analysis_desc_coming_soon');
     videoToggle.disabled = true;
     videoToggle.checked = false;
     
@@ -453,7 +527,7 @@ document.addEventListener('DOMContentLoaded', function() {
     settings.videoFiltering = false;
     
     // Update OCR description to show it's local
-    ocrDesc.textContent = 'Extract text from images locally (no server required)';
+    ocrDesc.textContent = t('image_ocr_desc');
   }
 
   // Update statistics
@@ -476,7 +550,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Show success feedback
     const btn = document.getElementById('clear-stats');
     const originalText = btn.textContent;
-    btn.textContent = '✓ Cleared!';
+    btn.textContent = '✓ ' + t('statistics_cleared');
     btn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
     setTimeout(() => {
       btn.textContent = originalText;
