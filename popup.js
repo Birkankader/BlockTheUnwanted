@@ -465,7 +465,9 @@ document.addEventListener('DOMContentLoaded', function() {
   // Update status text
   function updateStatusText() {
     const statusIndicator = document.getElementById('status-indicator');
-    statusIndicator.textContent = settings.filteringEnabled ? t('status_active') : t('status_inactive');
+    if (statusIndicator) {
+      statusIndicator.textContent = settings.filteringEnabled ? t('status_active') : t('status_inactive');
+    }
   }
 
   // Keywords management
@@ -689,29 +691,52 @@ document.addEventListener('DOMContentLoaded', function() {
     const masterToggle = document.getElementById('master-toggle');
     const statusIndicator = document.getElementById('status-indicator');
     
-    masterToggle.classList.toggle('active', settings.filteringEnabled);
-    statusIndicator.classList.toggle('active', settings.filteringEnabled);
+    if (masterToggle) {
+      masterToggle.classList.toggle('active', settings.filteringEnabled);
+    }
+    if (statusIndicator) {
+      statusIndicator.classList.toggle('active', settings.filteringEnabled);
+    }
     
     // Update status
     updateStatusText();
     
     // Update filter toggles
-    document.getElementById('text-filtering').checked = settings.textFiltering !== false;
-    document.getElementById('ocr-filtering').checked = settings.ocrEnabled !== false;
+    const textFilteringElement = document.getElementById('text-filtering');
+    if (textFilteringElement) {
+      textFilteringElement.checked = settings.textFiltering !== false;
+    }
+    
+    const ocrFilteringElement = document.getElementById('ocr-filtering');
+    if (ocrFilteringElement) {
+      ocrFilteringElement.checked = settings.ocrEnabled !== false;
+    }
     
     // Video filtering - always false when disabled (coming soon)
     const videoElement = document.getElementById('video-filtering');
-    if (videoElement.disabled) {
-      videoElement.checked = false;
-    } else {
-      videoElement.checked = settings.speechToTextEnabled || settings.videoFiltering || false;
+    if (videoElement) {
+      if (videoElement.disabled) {
+        videoElement.checked = false;
+      } else {
+        videoElement.checked = settings.speechToTextEnabled || settings.videoFiltering || false;
+      }
     }
     
-    document.getElementById('community-filtering').checked = settings.communityFiltering !== false;
+    const communityFilteringElement = document.getElementById('community-filtering');
+    if (communityFilteringElement) {
+      communityFilteringElement.checked = settings.communityFiltering !== false;
+    }
     
     // Update confidence slider
-    document.getElementById('confidence-slider').value = settings.confidenceThreshold;
-    document.getElementById('confidence-value').textContent = settings.confidenceThreshold + '%';
+    const confidenceSlider = document.getElementById('confidence-slider');
+    if (confidenceSlider) {
+      confidenceSlider.value = settings.confidenceThreshold;
+    }
+    
+    const confidenceValue = document.getElementById('confidence-value');
+    if (confidenceValue) {
+      confidenceValue.textContent = settings.confidenceThreshold + '%';
+    }
     
     // Update tier display and free tier restrictions
     updateTierDisplay();
@@ -731,27 +756,52 @@ document.addEventListener('DOMContentLoaded', function() {
     const ocrDesc = document.getElementById('ocr-desc');
     
     // Disable video analysis for free tier
-    videoOption.classList.add('disabled');
-    videoTitle.style.color = 'rgba(255, 255, 255, 0.3)';
-    videoDesc.style.color = 'rgba(255, 255, 255, 0.3)';
-    videoDesc.textContent = t('video_analysis_desc_coming_soon');
-    videoToggle.disabled = true;
-    videoToggle.checked = false;
+    if (videoOption) {
+      videoOption.classList.add('disabled');
+    }
+    if (videoTitle) {
+      videoTitle.style.color = 'rgba(255, 255, 255, 0.3)';
+    }
+    if (videoDesc) {
+      videoDesc.style.color = 'rgba(255, 255, 255, 0.3)';
+      videoDesc.textContent = t('video_analysis_desc_coming_soon');
+    }
+    if (videoToggle) {
+      videoToggle.disabled = true;
+      videoToggle.checked = false;
+    }
     
     // Force video settings to false
     settings.speechToTextEnabled = false;
     settings.videoFiltering = false;
     
     // Update OCR description to show it's local
-    ocrDesc.textContent = t('image_ocr_desc');
+    if (ocrDesc) {
+      ocrDesc.textContent = t('image_ocr_desc');
+    }
   }
 
   // Update statistics
   function updateStats() {
-    document.getElementById('total-blocked').textContent = settings.filteredCount;
-    document.getElementById('today-blocked').textContent = settings.todayCount;
-    document.getElementById('ocr-detections').textContent = settings.ocrDetections;
-    document.getElementById('avg-confidence').textContent = settings.avgConfidence + '%';
+    const totalBlocked = document.getElementById('total-blocked');
+    if (totalBlocked) {
+      totalBlocked.textContent = settings.filteredCount;
+    }
+    
+    const todayBlocked = document.getElementById('today-blocked');
+    if (todayBlocked) {
+      todayBlocked.textContent = settings.todayCount;
+    }
+    
+    const ocrDetections = document.getElementById('ocr-detections');
+    if (ocrDetections) {
+      ocrDetections.textContent = settings.ocrDetections;
+    }
+    
+    const avgConfidence = document.getElementById('avg-confidence');
+    if (avgConfidence) {
+      avgConfidence.textContent = settings.avgConfidence + '%';
+    }
   }
 
   // Action functions
@@ -1183,16 +1233,25 @@ document.addEventListener('DOMContentLoaded', function() {
   function updateUserStats() {
     // Total analyzed users
     const totalAnalyzedUsers = Object.keys(settings.userScores).length;
-    document.getElementById('total-analyzed-users').textContent = totalAnalyzedUsers;
+    const totalAnalyzedElement = document.getElementById('total-analyzed-users');
+    if (totalAnalyzedElement) {
+      totalAnalyzedElement.textContent = totalAnalyzedUsers;
+    }
     
     // Total blocked users
     const totalBlockedUsers = settings.blockedUsers.length;
-    document.getElementById('total-blocked-users').textContent = totalBlockedUsers;
+    const totalBlockedElement = document.getElementById('total-blocked-users');
+    if (totalBlockedElement) {
+      totalBlockedElement.textContent = totalBlockedUsers;
+    }
     
     // Average user score
     const scores = Object.values(settings.userScores);
     const avgScore = scores.length > 0 ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : 0;
-    document.getElementById('avg-user-score').textContent = avgScore;
+    const avgScoreElement = document.getElementById('avg-user-score');
+    if (avgScoreElement) {
+      avgScoreElement.textContent = avgScore;
+    }
     
     // Protection level
     let protectionLevel = 'Low';
@@ -1205,7 +1264,10 @@ document.addEventListener('DOMContentLoaded', function() {
         protectionLevel = 'Medium';
       }
     }
-    document.getElementById('protection-level').textContent = protectionLevel;
+    const protectionElement = document.getElementById('protection-level');
+    if (protectionElement) {
+      protectionElement.textContent = protectionLevel;
+    }
   }
 
   // Update UI with user analysis settings
