@@ -12,23 +12,15 @@
   <div class="header">
     <div class="header-content">
       <div class="app-title">
-        <div class="app-icon">🛡️</div>
+        <div class="app-icon">
+          <img src="logo.svg" alt="Block The Unwanted" width="32" height="32">
+        </div>
         <div class="title-text">
           <h1 data-i18n="app_title">Filter Pro</h1>
           <span class="status" id="status-text" data-i18n="status_text">Content Blocker</span>
         </div>
       </div>
       <div class="quick-actions">
-        <!-- Tema ve Dil Seçimi -->
-        <div class="settings-buttons">
-          <button class="settings-btn" id="theme-toggle" data-i18n-title="theme_toggle" title="Toggle theme">
-            <span class="theme-icon">🌙</span>
-          </button>
-          <button class="settings-btn" id="language-toggle" data-i18n-title="language_toggle" title="Change language">
-            <span class="language-icon">🌐</span>
-          </button>
-        </div>
-        
         <span class="status-indicator active" id="status-indicator" data-i18n="status_active">Active</span>
         <button class="quick-toggle active" id="master-toggle" data-i18n-title="toggle_all_filtering" title="Toggle all filtering">
           <div class="toggle-icon"></div>
@@ -102,7 +94,31 @@
           </div>
         </div>
       </div>
+
+      <div class="section">
+        <div class="section-header">
+          <h2>🎯 <span data-i18n="user_analysis_keywords">User Analysis Keywords</span></h2>
+          <button class="add-btn" id="add-user-keyword-btn">
+            <span>+</span>
+            <span data-i18n="add_button">Add</span>
+          </button>
+        </div>
+        <div class="keywords-container">
+          <div class="add-keyword-form" id="add-user-keyword-form" style="display: none;">
+            <input type="text" id="new-user-keyword" data-i18n-placeholder="user_keyword_placeholder" placeholder="Enter keyword for user analysis...">
+            <div class="form-actions">
+              <button class="btn-secondary" id="cancel-user-keyword" data-i18n="cancel_button">Cancel</button>
+              <button class="btn-primary" id="save-user-keyword">✓ <span data-i18n="save_button">Save</span></button>
+            </div>
+          </div>
+          <div class="keywords-list" id="user-keywords-list">
+            <!-- User analysis keywords will be populated here -->
+          </div>
+        </div>
+      </div>
     </div>
+
+
 
     <!-- Filters Tab -->
     <div class="tab-panel" id="filters-tab">
@@ -137,20 +153,101 @@
               <div class="option-desc" id="ocr-desc" data-i18n="image_ocr_desc">Extract text from images locally</div>
             </div>
             <label class="switch">
-              <input type="checkbox" id="ocr-filtering">
+              <input type="checkbox" id="ocr-filtering" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="filter-option" id="user-analysis-option">
+            <div class="option-info">
+              <div class="option-title" data-i18n="user_behavior_analysis">User Behavior Analysis</div>
+              <div class="option-desc" data-i18n="user_behavior_analysis_desc">Automatically block keyword abusers</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="user-analysis-enabled" checked>
               <span class="slider"></span>
             </label>
           </div>
           
-          <div class="filter-option" id="video-filter-option">
+          <div class="filter-option disabled" id="video-filter-option">
             <div class="option-info">
               <div class="option-title" id="video-title" data-i18n="video_analysis">Video Analysis</div>
-              <div class="option-desc" id="video-desc" data-i18n="video_analysis_desc">Speech-to-text processing</div>
+              <div class="option-desc" id="video-desc" data-i18n="video_analysis_desc_coming_soon">Speech-to-text processing (Coming Soon)</div>
             </div>
             <label class="switch">
-              <input type="checkbox" id="video-filtering">
+              <input type="checkbox" id="video-filtering" disabled>
               <span class="slider"></span>
             </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- User Analysis Settings (collapsible) -->
+      <div class="section" id="user-analysis-section" style="display: block;">
+        <h2>👤 <span data-i18n="section_user_analysis">User Analysis Settings</span></h2>
+        
+        <!-- User Analysis Parameters -->
+        <div class="subsection">
+          <h3>⚙️ <span data-i18n="analysis_parameters">Analysis Parameters</span></h3>
+          <div class="user-analysis-settings">
+            <div class="setting-item">
+              <label for="keyword-maniac-threshold" data-i18n="keyword_maniac_threshold">Keyword Abuse Threshold:</label>
+              <input type="number" id="keyword-maniac-threshold" min="1" max="10" value="3">
+              <span class="setting-desc" data-i18n="keyword_maniac_threshold_desc">Points needed to auto-block user</span>
+            </div>
+            <div class="setting-item">
+              <label for="profile-scan-ratio" data-i18n="profile_scan_ratio">Profile Analysis Ratio:</label>
+              <input type="number" id="profile-scan-ratio" min="0.1" max="1.0" step="0.1" value="0.3">
+              <span class="setting-desc" data-i18n="profile_scan_ratio_desc">Minimum ratio of keyword tweets (0.3 = 30%)</span>
+            </div>
+            <div class="setting-item">
+              <label for="min-tweets-analysis" data-i18n="min_tweets_analysis">Min Tweets for Analysis:</label>
+              <input type="number" id="min-tweets-analysis" min="1" max="20" value="3">
+              <span class="setting-desc" data-i18n="min_tweets_analysis_desc">Minimum tweets needed before blocking</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Blocked Users -->
+        <div class="subsection">
+          <div class="section-header">
+            <h3>🚫 <span data-i18n="section_blocked_users">Blocked Users</span></h3>
+            <button class="clear-btn" id="clear-blocked-users" data-i18n="clear_all">Clear All</button>
+          </div>
+          <div class="blocked-users-container">
+            <div class="blocked-users-list" id="blocked-users-list">
+              <!-- Blocked users will be populated here -->
+            </div>
+            <div class="blocked-users-empty" id="blocked-users-empty">
+              <div class="empty-state">
+                <div class="empty-state-icon">👥</div>
+                <span data-i18n="no_blocked_users">No blocked users yet</span><br>
+                <small data-i18n="no_blocked_users_desc">Users will appear here when they're automatically blocked for keyword abuse</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- User Statistics -->
+        <div class="subsection">
+          <h3>📊 <span data-i18n="section_user_stats">User Statistics</span></h3>
+          <div class="user-stats-grid">
+            <div class="stat-card">
+              <div class="stat-value" id="total-analyzed-users">0</div>
+              <div class="stat-label" data-i18n="total_analyzed_users">Analyzed Users</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value" id="total-blocked-users">0</div>
+              <div class="stat-label" data-i18n="total_blocked_users">Blocked Users</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value" id="avg-user-score">0</div>
+              <div class="stat-label" data-i18n="avg_user_score">Avg User Score</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value" id="protection-level">High</div>
+              <div class="stat-label" data-i18n="protection_level">Protection Level</div>
+            </div>
           </div>
         </div>
       </div>
@@ -183,7 +280,7 @@
         </div>
       </div>
 
-      <div class="section">
+      <!-- <div class="section">
         <h2>🎚️ <span data-i18n="section_detection_sensitivity">Detection Sensitivity</span></h2>
         <div class="sensitivity-control">
           <div class="sensitivity-description">
@@ -198,7 +295,7 @@
             <span data-i18n="more_precise">More Precise</span>
           </div>
         </div>
-      </div>
+      </div> -->
     </div>
 
     <!-- Stats Tab -->
@@ -251,6 +348,33 @@
           <button class="action-btn" id="export-data" data-i18n="export_data">Export Data</button>
           <button class="action-btn" id="import-data" data-i18n="import_data">Import Data</button>
           <button class="action-btn danger" id="reset-all" data-i18n="reset_all_settings">Reset All Settings</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>⚙️ <span data-i18n="section_preferences">Preferences</span></h2>
+        <div class="preferences-grid">
+          <div class="preference-option">
+            <div class="option-info">
+              <div class="option-title" data-i18n="theme_setting">Theme</div>
+              <div class="option-desc" data-i18n="theme_setting_desc">Switch between light and dark themes</div>
+            </div>
+            <button class="preference-btn" id="theme-toggle" data-i18n-title="theme_toggle" title="Toggle theme">
+              <span class="theme-icon">🌙</span>
+              <span class="preference-label" data-i18n="dark_theme">Dark</span>
+            </button>
+          </div>
+
+          <div class="preference-option">
+            <div class="option-info">
+              <div class="option-title" data-i18n="language_setting">Language</div>
+              <div class="option-desc" data-i18n="language_setting_desc">Change interface language</div>
+            </div>
+            <button class="preference-btn" id="language-toggle" data-i18n-title="language_toggle" title="Change language">
+              <span class="language-icon">🌐</span>
+              <span class="preference-label" data-i18n="current_language">English</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

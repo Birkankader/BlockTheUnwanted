@@ -165,4 +165,188 @@ async function handleMessages(message, sender, sendResponse) {
     // Don't return true since we're not using sendResponse
     return false;
   }
+  
+  // Profile analysis
+  if (message.action === 'analyzeProfile') {
+    const requestId = message.requestId;
+    const handle = message.handle;
+    
+    console.log('[Offscreen] 🔍 Profil analizi başlatıldı:', handle);
+    
+    try {
+      const analysisResult = await analyzeUserProfile(handle);
+      console.log('[Offscreen] 📊 Profil analizi tamamlandı:', analysisResult);
+      
+      // Send response back to background script
+      chrome.runtime.sendMessage({
+        action: 'profileAnalysisResult',
+        requestId: requestId,
+        result: analysisResult
+      }).catch(error => {
+        console.error('[Offscreen] Failed to send profile analysis response:', error);
+      });
+      
+    } catch (error) {
+      console.error('[Offscreen] Profile analysis failed:', error);
+      
+      // Send error response back to background script
+      chrome.runtime.sendMessage({
+        action: 'profileAnalysisResult',
+        requestId: requestId,
+        error: error.message || 'Profile analysis failed'
+      }).catch(sendError => {
+        console.error('[Offscreen] Failed to send profile analysis error response:', sendError);
+      });
+    }
+    
+    return false;
+  }
+}
+
+// =================================================================
+// Profile Analysis Functions
+// =================================================================
+
+async function analyzeUserProfile(handle) {
+  console.log('[Offscreen] 👤 Profil analizi başlıyor:', handle);
+  
+  try {
+    // Get current settings
+    const settings = await chrome.storage.local.get([
+      'userAnalysisKeywords',
+      'profileScanRatio',
+      'minTweetsForAnalysis',
+      'keywordManyacThreshold'
+    ]);
+    
+    const keywords = settings.userAnalysisKeywords || [];
+    const requiredRatio = settings.profileScanRatio || 0.3;
+    const minTweets = settings.minTweetsForAnalysis || 3;
+    
+    if (keywords.length === 0) {
+      console.log('[Offscreen] ⚠️ Filtreleme keywordu yok, profil analizi atlanıyor');
+      return { shouldBlock: false, reason: 'no_keywords' };
+    }
+    
+    console.log('[Offscreen] 🔍 Profil taranıyor:', handle, 'Keywords:', keywords);
+    
+    // Simulate profile fetching (in real implementation, this would scrape the profile)
+    const profileData = await fetchUserProfileData(handle);
+    
+    if (!profileData || profileData.tweets.length < minTweets) {
+      console.log('[Offscreen] ⚠️ Yeterli tweet yok analiz için:', profileData?.tweets?.length || 0);
+      return { shouldBlock: false, reason: 'insufficient_data', tweetsFound: profileData?.tweets?.length || 0 };
+    }
+    
+    // Analyze tweets for keywords
+    let keywordMatches = 0;
+    let totalTweets = profileData.tweets.length;
+    const matchedTweets = [];
+    
+    for (const tweet of profileData.tweets) {
+      const tweetText = tweet.text.toLowerCase();
+      const matchedKeywords = keywords.filter(keyword => 
+        tweetText.includes(keyword.toLowerCase())
+      );
+      
+      if (matchedKeywords.length > 0) {
+        keywordMatches++;
+        matchedTweets.push({
+          text: tweet.text.substring(0, 100) + '...',
+          keywords: matchedKeywords,
+          date: tweet.date
+        });
+      }
+    }
+    
+    const keywordRatio = keywordMatches / totalTweets;
+    const shouldBlock = keywordRatio >= requiredRatio && keywordMatches >= minTweets;
+    
+    console.log('[Offscreen] 📊 Analiz sonucu:', {
+      handle,
+      keywordMatches,
+      totalTweets,
+      keywordRatio: keywordRatio.toFixed(2),
+      requiredRatio,
+      shouldBlock
+    });
+    
+    return {
+      shouldBlock,
+      reason: shouldBlock ? 'excessive_keyword_usage' : 'clean_user',
+      handle,
+      keywordMatches,
+      totalTweets,
+      keywordRatio,
+      matchedTweets: shouldBlock ? matchedTweets : [],
+      analysisDate: new Date().toISOString()
+    };
+    
+  } catch (error) {
+    console.error('[Offscreen] ❌ Profil analizi hatası:', error);
+    throw error;
+  }
+}
+
+async function fetchUserProfileData(handle) {
+  console.log('[Offscreen] 📡 Profil verisi çekiliyor:', handle);
+  
+  try {
+    // In a real implementation, this would scrape the user's profile
+    // For now, we'll simulate this with a mock response
+    
+    // Remove @ symbol if present
+    const username = handle.replace('@', '');
+    
+    // Simulate profile URL fetch
+    const profileUrl = `https://x.com/${username}`;
+    console.log('[Offscreen] 🌐 Profil URL:', profileUrl);
+    
+    // For demonstration, create mock profile data
+    // In real implementation, you would scrape the actual profile
+    const mockTweets = await generateMockProfileData(handle);
+    
+    return {
+      handle,
+      profileUrl,
+      tweets: mockTweets,
+      fetchedAt: new Date().toISOString()
+    };
+    
+  } catch (error) {
+    console.error('[Offscreen] ❌ Profil verisi çekme hatası:', error);
+    throw error;
+  }
+}
+
+async function generateMockProfileData(handle) {
+  // This is a mock function to simulate profile data
+  // In real implementation, you would scrape actual tweets
+  
+  const mockTweets = [];
+  const sampleTexts = [
+    "Bu harika bir gün! Yeni projeler üzerinde çalışıyorum.",
+    "Kahve içmeyi seviyorum, özellikle sabahları.",
+    "Teknoloji dünyası çok hızlı değişiyor.",
+    "Spor yapmak için zamanım yok maalesef.",
+    "Müzik dinlemeyi çok seviyorum, jazz favorim.",
+    "Yemek yapmayı öğrenmeye çalışıyorum.",
+    "Hava bugün çok güzel, dışarı çıkacağım.",
+    "Kitap okumak için daha fazla vakit ayırmalıyım."
+  ];
+  
+  // Generate 5-10 mock tweets
+  const tweetCount = Math.floor(Math.random() * 6) + 5;
+  
+  for (let i = 0; i < tweetCount; i++) {
+    const randomText = sampleTexts[Math.floor(Math.random() * sampleTexts.length)];
+    mockTweets.push({
+      text: randomText,
+      date: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(), // Random date within last week
+      id: `mock_${i}_${Date.now()}`
+    });
+  }
+  
+  console.log('[Offscreen] 🎭 Mock profil verisi oluşturuldu:', mockTweets.length, 'tweet');
+  return mockTweets;
 } 

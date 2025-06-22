@@ -1,7 +1,7 @@
-# Twitter Content Filter Pro - Chrome Extension
+# Block The Unwanted - Chrome Extension
 
 ## 🌐 Extension Website
-Visit **[extension.birkankader.dev](https://extension.birkankader.dev)** for:
+Visit **[blocktheunwanted.birkankader.dev](https://blocktheunwanted.birkankader.dev)** for:
 - Complete feature documentation
 - Installation guides
 - Support and troubleshooting
