@@ -19,7 +19,11 @@
 
   "host_permissions": [
     "https://twitter.com/*",
-    "https://x.com/*"
+    "https://x.com/*",
+    "https://pbs.twimg.com/*",
+    "https://tessdata.projectnaptha.com/*",
+    "https://github.com/*",
+    "https://api.openai.com/*"
   ],
 
   "background": {
@@ -81,6 +85,6 @@
   ],
 
   "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://pbs.twimg.com https://tessdata.projectnaptha.com https://github.com https://api.openai.com;"
   }
 }
