@@ -1,21 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Block The Unwanted",
-  "version": "2.0.0",
+  "version": "1.0.0",
   "description": "Advanced Twitter content filtering with OCR and speech-to-text analysis",
   "homepage_url": "https://blocktheunwanted.birkankader.dev",
   
-  "permissions": ["activeTab", "storage", "scripting", "tabs", "offscreen"],
-  
-  "permissions_justifications": {
-    "activeTab": "Needed to access and filter content on Twitter/X tabs when user clicks the extension",
-    "storage": "Required to save user filter settings, keywords, blocked communities, and statistics locally",
-    "scripting": "Essential for injecting content filtering scripts into Twitter/X pages to block unwanted content",
-    "tabs": "Necessary to communicate with Twitter/X tabs and apply filtering rules across multiple tabs",
-    "offscreen": "Required for OCR processing of images using Tesseract.js in a separate context for better performance"
-  },
-
-  "single_purpose": "Filter and block unwanted content on Twitter/X including text, images, communities, and spam users based on user-defined criteria",
+  "permissions": ["activeTab", "storage", "tabs", "offscreen"],
 
   "host_permissions": [
     "https://twitter.com/*",
@@ -35,7 +25,6 @@
       "matches": ["https://twitter.com/*", "https://x.com/*"],
       "js": [
         "languages.js",
-        "lib/face-api.min.js",
         "local-analyzer.js",
         "premium-analyzer.js",
         "content.js"
@@ -46,7 +35,7 @@
 
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Twitter Content Filter"
+    "default_title": "Block The Unwanted"
   },
 
   "icons": {
@@ -62,7 +51,6 @@
         "popup.css",
         "logo.svg",
         "models/*",
-        "lib/face-api.min.js",
         "languages.js"
       ],
       "matches": [

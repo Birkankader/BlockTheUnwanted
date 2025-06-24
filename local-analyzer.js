@@ -1,6 +1,6 @@
 /**
  * Local Content Analysis Engine
- * Free tier using face-api.js and tesseract.js for offline processing
+ * Free tier using tesseract.js for offline processing
  */
 
 window.LocalContentAnalyzer = class LocalContentAnalyzer {
@@ -38,14 +38,6 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
         this.tesseractReady = false;
       }
       
-      // Initialize face-api.js for face detection (graceful failure)
-      try {
-        await this._initializeFaceApi();
-        faceApiInitialized = true;
-      } catch (error) {
-        console.warn('[Local Analyzer] Face-API initialization failed, continuing without face detection:', error);
-      }
-      
       this.initialized = true;
       console.log('[Local Analyzer] Local analyzer initialized with capabilities:', {
         ocr: tesseractInitialized,
@@ -61,30 +53,6 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
       console.error('[Local Analyzer] Critical initialization failure:', error);
       // Still mark as initialized for text-only analysis
       this.initialized = true;
-    }
-  }
-
-  async _initializeTesseract() {
-    // This method is now obsolete. The background script handles Tesseract initialization.
-    // The 'tesseractReady' flag is now used to gate sending messages to the background script.
-  }
-
-  async _initializeFaceApi() {
-    try {
-      if (typeof faceapi === 'undefined') {
-        console.warn('[Local Analyzer] face-api.js not available - face detection disabled');
-        return;
-      }
-
-      console.log('[Local Analyzer] Attempting Face-API model loading...');
-      
-      // Skip Face-API model loading due to CSP restrictions in extension context
-      console.log('[Local Analyzer] Skipping Face-API model loading (CSP restrictions in extension context)');
-      console.log('[Local Analyzer] Face detection disabled - using text and basic image analysis only');
-      this.faceApiLoaded = false;
-    } catch (error) {
-      console.warn('[Local Analyzer] Face-API initialization failed, continuing without face detection:', error);
-      this.faceApiLoaded = false;
     }
   }
 
