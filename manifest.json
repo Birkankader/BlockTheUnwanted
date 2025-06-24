@@ -2,11 +2,11 @@
   "manifest_version": 3,
   "name": "Block The Unwanted",
   "version": "1.0.0",
+
   "description": "Advanced Twitter content filtering with OCR and speech-to-text analysis",
   "homepage_url": "https://blocktheunwanted.birkankader.dev",
   
   "permissions": ["activeTab", "storage", "tabs", "offscreen"],
-
   "host_permissions": [
     "https://twitter.com/*",
     "https://x.com/*",
