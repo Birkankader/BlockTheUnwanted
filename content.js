@@ -565,45 +565,6 @@
         }
       }
       
-      // Simple check for tweets that appear after community posts
-      // This handles reply threads and member posts following filtered community content
-      const allTweets = document.querySelectorAll('[data-testid="tweet"]');
-      const currentIndex = Array.from(allTweets).indexOf(tweetElement);
-      
-      if (currentIndex > 0) {
-        // Check the immediately previous tweet for community content
-        const prevTweet = allTweets[currentIndex - 1];
-        if (prevTweet) {
-          const prevText = prevTweet.textContent || '';
-          
-          // Check if previous tweet contains blocked community
-          for (const community of blockedCommunities) {
-            const communityLower = community.toLowerCase();
-            const cleanCommunity = community.startsWith('Community-') ? 
-              community.substring(10) : community;
-            const cleanCommunityLower = cleanCommunity.toLowerCase();
-            
-            if (prevText.toLowerCase().includes(communityLower) || 
-                prevText.toLowerCase().includes(cleanCommunityLower)) {
-              
-              // Check if current tweet has connection indicators
-              const currentText = tweetElement.textContent || '';
-              if (currentText.includes('Member') || 
-                  currentText.includes('@') ||
-                  currentText.length < 500) { // Likely a reply/short response
-                
-                if (debugMode) {
-                  console.log('[Twitter Filter] Found tweet after community post:', community);
-                  console.log('[Twitter Filter] Previous tweet:', prevText.substring(0, 100));
-                  console.log('[Twitter Filter] Current tweet:', currentText.substring(0, 100));
-                }
-                return { blocked: true, reason: `${t('following_community_prefix', 'Following Community:')} ${community}`, type: 'after-community' };
-              }
-            }
-          }
-        }
-      }
-      
       // Enhanced Member tweet detection with aggressive filtering
       const tweetText = tweetElement.textContent || '';
       if (tweetText.includes('Member')) {
