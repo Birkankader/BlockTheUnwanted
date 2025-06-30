@@ -83,6 +83,46 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
+  // Settings tab tema ikonunu güncelle
+  function updateThemeIconSettings() {
+    const themeIcon = document.querySelector('#theme-toggle-settings .theme-icon');
+    const themeLabel = document.querySelector('#theme-toggle-settings .preference-label');
+    const currentTheme = getCurrentTheme();
+    
+    if (themeIcon) {
+      switch (currentTheme) {
+        case 'light':
+          themeIcon.textContent = '☀️';
+          if (themeLabel) themeLabel.textContent = t('light_theme');
+          break;
+        case 'dark':
+          themeIcon.textContent = '🌙';
+          if (themeLabel) themeLabel.textContent = t('dark_theme');
+          break;
+        case 'auto':
+        default:
+          themeIcon.textContent = '🌓';
+          if (themeLabel) themeLabel.textContent = t('theme_auto');
+          break;
+      }
+    }
+  }
+
+  // Settings tab dil ikonunu güncelle
+  function updateLanguageIconSettings() {
+    const languageIcon = document.querySelector('#language-toggle-settings .language-icon');
+    const languageLabel = document.querySelector('#language-toggle-settings .preference-label');
+    const currentLang = getCurrentLanguage();
+    
+    if (languageIcon) {
+      languageIcon.textContent = currentLang === 'tr' ? '🇹🇷' : '🇬🇧';
+    }
+    
+    if (languageLabel) {
+      languageLabel.textContent = t('current_language');
+    }
+  }
+
   // Sayfayı çevir
   function translatePage() {
     const elements = document.querySelectorAll('[data-i18n]');
@@ -154,11 +194,17 @@ document.addEventListener('DOMContentLoaded', function() {
   async function handleThemeToggle() {
     const newTheme = toggleTheme();
     updateThemeIcon();
+    updateThemeIconSettings(); // Also update settings tab
     
-    // Buton title'ını güncelle
+    // Buton title'larını güncelle
     const themeButton = document.getElementById('theme-toggle');
     if (themeButton) {
       themeButton.title = t('theme_toggle');
+    }
+    
+    const themeButtonSettings = document.getElementById('theme-toggle-settings');
+    if (themeButtonSettings) {
+      themeButtonSettings.title = t('theme_toggle');
     }
     
     console.log('[Popup] 🎨 Theme changed to:', newTheme);
@@ -171,6 +217,7 @@ document.addEventListener('DOMContentLoaded', function() {
   async function handleLanguageToggle() {
     const newLang = toggleLanguage();
     updateLanguageIcon();
+    updateLanguageIconSettings(); // Also update settings tab
     
     // HTML lang attribute'ünü güncelle
     const htmlElement = document.getElementById('html-root');
@@ -181,10 +228,15 @@ document.addEventListener('DOMContentLoaded', function() {
     // Sayfayı yeniden çevir
     translatePage();
     
-    // Buton title'ını güncelle
+    // Buton title'larını güncelle
     const languageButton = document.getElementById('language-toggle');
     if (languageButton) {
       languageButton.title = t('language_toggle');
+    }
+    
+    const languageButtonSettings = document.getElementById('language-toggle-settings');
+    if (languageButtonSettings) {
+      languageButtonSettings.title = t('language_toggle');
     }
     
     console.log('[Popup] 🌐 Language changed to:', newLang);
@@ -261,7 +313,11 @@ document.addEventListener('DOMContentLoaded', function() {
         'profileStats',
         'keywordManyacThreshold',
         'profileScanRatio',
-        'minTweetsForAnalysis'
+        'minTweetsForAnalysis',
+        // Visibility settings
+        'hideFilteredCompletely',
+        // Ad blocking
+        'blockAdvertisements'
       ]);
       
       settings = {
@@ -289,7 +345,11 @@ document.addEventListener('DOMContentLoaded', function() {
         profileStats: result.profileStats || {},
         keywordManyacThreshold: result.keywordManyacThreshold || 3,
         profileScanRatio: result.profileScanRatio || 0.3,
-        minTweetsForAnalysis: result.minTweetsForAnalysis || 3
+        minTweetsForAnalysis: result.minTweetsForAnalysis || 3,
+        // Visibility settings
+        hideFilteredCompletely: result.hideFilteredCompletely || false,
+        // Ad blocking
+        blockAdvertisements: result.blockAdvertisements !== false // Default enabled
       };
       
       console.log('Settings loaded:', settings);
@@ -374,10 +434,6 @@ document.addEventListener('DOMContentLoaded', function() {
       await notifyContentScript();
     });
 
-    // Tier selection
-    document.getElementById('free-tier').addEventListener('click', () => selectTier('free'));
-    document.getElementById('premium-tier').addEventListener('click', () => selectTier('premium'));
-    document.getElementById('save-api-key').addEventListener('click', saveApiKey);
 
     // User analysis settings
     document.getElementById('user-analysis-enabled').addEventListener('change', async (e) => {
@@ -411,6 +467,22 @@ document.addEventListener('DOMContentLoaded', function() {
 
     document.getElementById('clear-blocked-users').addEventListener('click', clearBlockedUsers);
 
+    // Visibility settings
+    document.getElementById('hide-filtered-completely').addEventListener('change', async (e) => {
+      console.log('[Popup] Hide filtered completely changed to:', e.target.checked);
+      settings.hideFilteredCompletely = e.target.checked;
+      await saveSettings();
+      await notifyContentScript();
+    });
+
+    // Ad blocking
+    document.getElementById('block-advertisements').addEventListener('change', async (e) => {
+      console.log('[Popup] Block advertisements changed to:', e.target.checked);
+      settings.blockAdvertisements = e.target.checked;
+      await saveSettings();
+      await notifyContentScript();
+    });
+
     // User analysis keywords
     document.getElementById('add-user-keyword-btn').addEventListener('click', showAddUserKeywordForm);
     document.getElementById('save-user-keyword').addEventListener('click', saveUserKeyword);
@@ -422,13 +494,61 @@ document.addEventListener('DOMContentLoaded', function() {
     // Action buttons
     document.getElementById('extension-website').addEventListener('click', openExtensionWebsite);
     document.getElementById('clear-stats').addEventListener('click', clearStats);
-    document.getElementById('export-data').addEventListener('click', exportData);
-    document.getElementById('import-data').addEventListener('click', importData);
-    document.getElementById('reset-all').addEventListener('click', resetAllSettings);
 
-    // Tema ve dil butonları
-    document.getElementById('theme-toggle').addEventListener('click', handleThemeToggle);
-    document.getElementById('language-toggle').addEventListener('click', handleLanguageToggle);
+    // Settings tab event listeners
+    // Theme and language toggles in settings
+    const themeToggleSettings = document.getElementById('theme-toggle-settings');
+    if (themeToggleSettings) {
+      themeToggleSettings.addEventListener('click', handleThemeToggle);
+    }
+    
+    const languageToggleSettings = document.getElementById('language-toggle-settings');
+    if (languageToggleSettings) {
+      languageToggleSettings.addEventListener('click', handleLanguageToggle);
+    }
+
+    // Tier selection in settings
+    const freeTierSettings = document.getElementById('free-tier-settings');
+    if (freeTierSettings) {
+      freeTierSettings.addEventListener('click', () => selectTierSettings('free'));
+    }
+    
+    const premiumTierSettings = document.getElementById('premium-tier-settings');
+    if (premiumTierSettings) {
+      premiumTierSettings.addEventListener('click', () => selectTierSettings('premium'));
+    }
+    
+    const saveApiKeySettings = document.getElementById('save-api-key-settings');
+    if (saveApiKeySettings) {
+      saveApiKeySettings.addEventListener('click', saveApiKeySettingsFunction);
+    }
+
+    // Data management buttons in settings
+    const exportDataSettings = document.getElementById('export-data-settings');
+    if (exportDataSettings) {
+      exportDataSettings.addEventListener('click', exportData);
+    }
+    
+    const importDataSettings = document.getElementById('import-data-settings');
+    if (importDataSettings) {
+      importDataSettings.addEventListener('click', importData);
+    }
+    
+    const resetAllSettingsSettings = document.getElementById('reset-all-settings-settings');
+    if (resetAllSettingsSettings) {
+      resetAllSettingsSettings.addEventListener('click', resetAllSettings);
+    }
+
+    // Legacy theme and language buttons (keeping for compatibility)
+    const themeToggleLegacy = document.getElementById('theme-toggle');
+    if (themeToggleLegacy) {
+      themeToggleLegacy.addEventListener('click', handleThemeToggle);
+    }
+    
+    const languageToggleLegacy = document.getElementById('language-toggle');
+    if (languageToggleLegacy) {
+      languageToggleLegacy.addEventListener('click', handleLanguageToggle);
+    }
   }
 
   // Tab switching
@@ -588,16 +708,103 @@ document.addEventListener('DOMContentLoaded', function() {
     }, 300);
   }
 
+  // Process community input (handle both links and names)
+  function processCommunityInput(input) {
+    const trimmed = input.trim();
+    if (!trimmed) return null;
+    
+    // Check if input is a community link
+    const linkRegex = /(?:https?:\/\/)?(?:www\.)?(?:twitter\.com|x\.com)?\/i\/communities\/(\d+)/i;
+    const match = trimmed.match(linkRegex);
+    
+    if (match) {
+      // Extract community ID from link
+      const communityId = match[1];
+      console.log('[Popup] 🔗 Community link detected, extracted ID:', communityId);
+      
+      // Try to fetch community name from Twitter (future enhancement)
+      // For now, we'll store the ID and let content script extract the name when needed
+      return {
+        type: 'link',
+        id: communityId,
+        original: trimmed,
+        processed: communityId, // Store just the ID for matching
+        displayName: null // Will be extracted by content script
+      };
+    }
+    
+    // Handle direct /i/communities/123456789 format
+    const directLinkRegex = /^\/i\/communities\/(\d+)$/i;
+    const directMatch = trimmed.match(directLinkRegex);
+    
+    if (directMatch) {
+      const communityId = directMatch[1];
+      console.log('[Popup] 🔗 Direct community link detected, extracted ID:', communityId);
+      return {
+        type: 'direct_link',
+        id: communityId,
+        original: trimmed,
+        processed: communityId,
+        displayName: null
+      };
+    }
+    
+    // Handle community names or other text
+    console.log('[Popup] 📝 Community name detected:', trimmed);
+    return {
+      type: 'name',
+      original: trimmed,
+      processed: trimmed,
+      displayName: trimmed // For names, display name is the same as processed
+    };
+  }
+
   async function saveCommunity() {
     const input = document.getElementById('new-community');
-    const community = input.value.trim();
+    const rawInput = input.value.trim();
     
-    if (community && !settings.blockedCommunities.includes(community)) {
-      settings.blockedCommunities.push(community);
+    if (!rawInput) return;
+    
+    try {
+      const processedCommunity = processCommunityInput(rawInput);
+      
+      if (!processedCommunity) {
+        console.warn('[Popup] ⚠️ Invalid community input');
+        return;
+      }
+      
+      const communityToBlock = processedCommunity.processed;
+      
+      // Check if already exists
+      if (settings.blockedCommunities.includes(communityToBlock)) {
+        console.log('[Popup] ℹ️ Community already blocked:', communityToBlock);
+        hideAddCommunityForm();
+        return;
+      }
+      
+      // Add to blocked communities
+      settings.blockedCommunities.push(communityToBlock);
       await saveSettings();
       renderCommunities();
       hideAddCommunityForm();
-      notifyContentScript();
+      await notifyContentScript();
+      
+      console.log('[Popup] ✅ Community blocked:', {
+        original: processedCommunity.original,
+        processed: communityToBlock,
+        type: processedCommunity.type
+      });
+      
+      // Show feedback based on type
+      if (processedCommunity.type === 'link' || processedCommunity.type === 'direct_link') {
+        // Could show a brief success message for link processing
+        console.log('[Popup] 🔗 ' + t('community_link_processed') + ':', processedCommunity.id);
+      }
+      
+    } catch (error) {
+      console.error('[Popup] ❌ Error processing community:', error);
+      // Could show error message to user
+      alert(t('invalid_community_link'));
     }
   }
 
@@ -620,8 +827,28 @@ document.addEventListener('DOMContentLoaded', function() {
     settings.blockedCommunities.forEach((community, index) => {
       const communityDiv = document.createElement('div');
       communityDiv.className = 'community-item';
+      
+      // Format display text for better readability
+      let displayText = community;
+      let communityType = 'name';
+      
+      if (/^\d+$/.test(community)) {
+        // If it's a numeric ID, show a more user-friendly format
+        displayText = `📍 Community (ID: ${community})`;
+        communityType = 'id';
+      } else if (community.startsWith('Community-')) {
+        // If it has the old prefix format, show just the ID
+        const id = community.substring(10);
+        displayText = `📍 Community (ID: ${id})`;
+        communityType = 'id';
+      } else {
+        // For named communities, add an icon
+        displayText = `👥 ${community}`;
+        communityType = 'name';
+      }
+      
       communityDiv.innerHTML = `
-        <div class="community-text">${escapeHtml(community)}</div>
+        <div class="community-text ${communityType}">${escapeHtml(displayText)}</div>
         <button class="delete-btn" title="Remove community">✕</button>
       `;
       
@@ -629,7 +856,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const deleteBtn = communityDiv.querySelector('.delete-btn');
       deleteBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        deleteCommunity(community);
+        deleteCommunity(community); // Delete using the original value
       });
       
       container.appendChild(communityDiv);
@@ -651,6 +878,21 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
+  // Settings tab tier management
+  function selectTierSettings(tier) {
+    if (tier === 'premium') {
+      // Premium tier is coming soon
+      alert(t('premium_coming_soon'));
+      return;
+    } else {
+      settings.premiumTier = false;
+      settings.openaiApiKey = '';
+      updateTierDisplaySettings();
+      saveSettings();
+      notifyContentScript();
+    }
+  }
+
   async function saveApiKey() {
     const apiKey = document.getElementById('api-key').value.trim();
     
@@ -664,18 +906,34 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
+  async function saveApiKeySettingsFunction() {
+    const apiKey = document.getElementById('api-key-settings').value.trim();
+    
+    if (apiKey) {
+      settings.openaiApiKey = apiKey;
+      settings.premiumTier = true;
+      await saveSettings();
+      updateTierDisplaySettings();
+      updateTierDisplay(); // Also update legacy display
+      document.getElementById('api-setup-settings').style.display = 'none';
+      notifyContentScript();
+    }
+  }
+
   function updateTierDisplay() {
     const freeOption = document.getElementById('free-tier');
     const premiumOption = document.getElementById('premium-tier');
     const freeStatus = document.getElementById('free-status');
     const premiumStatus = document.getElementById('premium-status');
     
-    // Always use free tier for now
-    freeOption.classList.add('active');
-    premiumOption.classList.remove('active');
-    premiumOption.classList.add('disabled');
-    freeStatus.textContent = t('tier_active');
-    premiumStatus.textContent = t('tier_coming_soon');
+    if (freeOption && premiumOption && freeStatus && premiumStatus) {
+      // Always use free tier for now
+      freeOption.classList.add('active');
+      premiumOption.classList.remove('active');
+      premiumOption.classList.add('disabled');
+      freeStatus.textContent = t('tier_active');
+      premiumStatus.textContent = t('tier_coming_soon');
+    }
     
     // Force free tier settings
     settings.premiumTier = false;
@@ -683,6 +941,26 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Update free tier UI restrictions
     updateFreeTierUI();
+  }
+
+  function updateTierDisplaySettings() {
+    const freeOption = document.getElementById('free-tier-settings');
+    const premiumOption = document.getElementById('premium-tier-settings');
+    const freeStatus = document.getElementById('free-status-settings');
+    const premiumStatus = document.getElementById('premium-status-settings');
+    
+    if (freeOption && premiumOption && freeStatus && premiumStatus) {
+      // Always use free tier for now
+      freeOption.classList.add('active');
+      premiumOption.classList.remove('active');
+      premiumOption.classList.add('disabled');
+      freeStatus.textContent = t('tier_active');
+      premiumStatus.textContent = t('tier_coming_soon');
+    }
+    
+    // Force free tier settings
+    settings.premiumTier = false;
+    settings.openaiApiKey = '';
   }
 
   // Update UI elements
@@ -727,6 +1005,18 @@ document.addEventListener('DOMContentLoaded', function() {
       communityFilteringElement.checked = settings.communityFiltering !== false;
     }
     
+    // Update visibility settings
+    const hideFilteredCompletelyElement = document.getElementById('hide-filtered-completely');
+    if (hideFilteredCompletelyElement) {
+      hideFilteredCompletelyElement.checked = settings.hideFilteredCompletely || false;
+    }
+
+    // Update ad blocking setting
+    const blockAdvertisementsElement = document.getElementById('block-advertisements');
+    if (blockAdvertisementsElement) {
+      blockAdvertisementsElement.checked = settings.blockAdvertisements !== false;
+    }
+    
     // Update confidence slider
     const confidenceSlider = document.getElementById('confidence-slider');
     if (confidenceSlider) {
@@ -740,10 +1030,15 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Update tier display and free tier restrictions
     updateTierDisplay();
+    updateTierDisplaySettings(); // Also update settings tab tier display
     updateFreeTierUI();
     
     // Update user analysis UI
     updateUserAnalysisUI();
+    
+    // Update theme and language icons in settings tab
+    updateThemeIconSettings();
+    updateLanguageIconSettings();
   }
   
   // Update UI for free tier restrictions
@@ -879,7 +1174,11 @@ document.addEventListener('DOMContentLoaded', function() {
         userAnalysisEnabled: settings.userAnalysisEnabled,
         keywordManyacThreshold: settings.keywordManyacThreshold,
         profileScanRatio: settings.profileScanRatio,
-        minTweetsForAnalysis: settings.minTweetsForAnalysis
+        minTweetsForAnalysis: settings.minTweetsForAnalysis,
+        // Visibility settings
+        hideFilteredCompletely: settings.hideFilteredCompletely,
+        // Ad blocking
+        blockAdvertisements: settings.blockAdvertisements
       },
       stats: {
         filteredCount: settings.filteredCount,
@@ -976,6 +1275,12 @@ document.addEventListener('DOMContentLoaded', function() {
             settings.keywordManyacThreshold = data.settings.keywordManyacThreshold || 3;
             settings.profileScanRatio = data.settings.profileScanRatio || 0.3;
             settings.minTweetsForAnalysis = data.settings.minTweetsForAnalysis || 3;
+            
+            // Visibility settings
+            settings.hideFilteredCompletely = data.settings.hideFilteredCompletely || false;
+            
+            // Ad blocking
+            settings.blockAdvertisements = data.settings.blockAdvertisements !== false;
           }
           
           await saveSettings();
@@ -1347,6 +1652,8 @@ document.addEventListener('DOMContentLoaded', function() {
       minTweets.value = settings.minTweetsForAnalysis;
     }
   }
+
+
 
   // Notify content script of settings changes
   async function notifyContentScript() {

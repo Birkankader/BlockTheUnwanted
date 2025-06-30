@@ -40,6 +40,10 @@
         <span class="tab-icon">⚙️</span>
         <span data-i18n="nav_filters">Filters</span>
       </button>
+      <button class="nav-tab" data-tab="settings">
+        <span class="tab-icon">🔧</span>
+        <span data-i18n="nav_settings">Settings</span>
+      </button>
       <button class="nav-tab" data-tab="stats">
         <span class="tab-icon">📊</span>
         <span data-i18n="nav_stats">Stats</span>
@@ -83,7 +87,7 @@
         </div>
         <div class="communities-container">
           <div class="add-community-form" id="add-community-form" style="display: none;">
-            <input type="text" id="new-community" data-i18n-placeholder="community_placeholder" placeholder="Community name or link...">
+            <input type="text" id="new-community" data-i18n-placeholder="community_placeholder" placeholder="Enter community name or link (e.g., /i/communities/123456789)">
             <div class="form-actions">
               <button class="btn-secondary" id="cancel-community" data-i18n="cancel_button">Cancel</button>
               <button class="btn-primary" id="save-community">✓ <span data-i18n="save_button">Save</span></button>
@@ -252,33 +256,7 @@
         </div>
       </div>
 
-      <div class="section">
-        <h2>🎯 <span data-i18n="section_tier_settings">Tier Settings</span></h2>
-        <div class="tier-selector">
-          <div class="tier-option active" id="free-tier">
-            <div class="tier-badge" data-i18n="free_tier">Free</div>
-            <div class="tier-info">
-              <div class="tier-title" data-i18n="local_processing">Local Processing</div>
-              <div class="tier-features" data-i18n="free_features">Text + Basic OCR</div>
-            </div>
-            <div class="tier-status" id="free-status" data-i18n="tier_active">Active</div>
-          </div>
-          
-          <div class="tier-option disabled" id="premium-tier">
-            <div class="tier-badge premium" data-i18n="premium_tier">Pro</div>
-            <div class="tier-info">
-              <div class="tier-title" data-i18n="ai_powered">AI-Powered</div>
-              <div class="tier-features" data-i18n="premium_features">Coming Soon - Advanced OCR + Video</div>
-            </div>
-            <div class="tier-status" id="premium-status" data-i18n="tier_coming_soon">Coming Soon</div>
-          </div>
-        </div>
-        
-        <div class="api-setup" id="api-setup" style="display: none;">
-          <input type="password" id="api-key" data-i18n-placeholder="enter_api_key" placeholder="Enter OpenAI API Key">
-          <button class="btn-primary" id="save-api-key" data-i18n="activate_pro">Activate Pro</button>
-        </div>
-      </div>
+
 
       <!-- <div class="section">
         <h2>🎚️ <span data-i18n="section_detection_sensitivity">Detection Sensitivity</span></h2>
@@ -296,6 +274,100 @@
           </div>
         </div>
       </div> -->
+    </div>
+
+    <!-- Settings Tab -->
+    <div class="tab-panel" id="settings-tab">
+      <div class="section">
+        <h2>🔧 <span data-i18n="section_general">General Settings</span></h2>
+        <div class="filter-options">
+          <div class="filter-option">
+            <div class="option-info">
+              <div class="option-title" data-i18n="theme_setting">Theme</div>
+              <div class="option-desc" data-i18n="theme_setting_desc">Switch between light and dark themes</div>
+            </div>
+            <button class="preference-btn" id="theme-toggle-settings" data-i18n-title="theme_toggle" title="Toggle theme">
+              <span class="theme-icon">🌙</span>
+              <span class="preference-label" data-i18n="dark_theme">Dark</span>
+            </button>
+          </div>
+
+          <div class="filter-option">
+            <div class="option-info">
+              <div class="option-title" data-i18n="language_setting">Language</div>
+              <div class="option-desc" data-i18n="language_setting_desc">Change interface language</div>
+            </div>
+            <button class="preference-btn" id="language-toggle-settings" data-i18n-title="language_toggle" title="Change language">
+              <span class="language-icon">🌐</span>
+              <span class="preference-label" data-i18n="current_language">English</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>👁️ <span data-i18n="section_visibility">Visibility Settings</span></h2>
+        <div class="filter-options">
+          <div class="filter-option">
+            <div class="option-info">
+              <div class="option-title" data-i18n="hide_filtered_content">Hide Filtered Content Completely</div>
+              <div class="option-desc" data-i18n="hide_filtered_content_desc">Filtered tweets will be completely hidden instead of showing "Filtered" message</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="hide-filtered-completely">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="filter-option">
+            <div class="option-info">
+              <div class="option-title" data-i18n="block_advertisements">Block Advertisements</div>
+              <div class="option-desc" data-i18n="block_advertisements_desc">Automatically block Twitter advertisements</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="block-advertisements" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>🎚️ <span data-i18n="section_tier_settings">Tier Settings</span></h2>
+        <div class="tier-selector">
+          <div class="tier-option active" id="free-tier-settings">
+            <div class="tier-badge" data-i18n="free_tier">Free</div>
+            <div class="tier-info">
+              <div class="tier-title" data-i18n="local_processing">Local Processing</div>
+              <div class="tier-features" data-i18n="free_features">Text + Basic OCR</div>
+            </div>
+            <div class="tier-status" id="free-status-settings" data-i18n="tier_active">Active</div>
+          </div>
+          
+          <div class="tier-option disabled" id="premium-tier-settings">
+            <div class="tier-badge premium" data-i18n="premium_tier">Pro</div>
+            <div class="tier-info">
+              <div class="tier-title" data-i18n="ai_powered">AI-Powered</div>
+              <div class="tier-features" data-i18n="premium_features">Coming Soon - Advanced OCR + Video</div>
+            </div>
+            <div class="tier-status" id="premium-status-settings" data-i18n="tier_coming_soon">Coming Soon</div>
+          </div>
+        </div>
+        
+        <div class="api-setup" id="api-setup-settings" style="display: none;">
+          <input type="password" id="api-key-settings" data-i18n-placeholder="enter_api_key" placeholder="Enter OpenAI API Key">
+          <button class="btn-primary" id="save-api-key-settings" data-i18n="activate_pro">Activate Pro</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>💾 <span data-i18n="section_data">Data Management</span></h2>
+        <div class="action-buttons">
+          <button class="action-btn" id="export-data-settings" data-i18n="export_data">Export Data</button>
+          <button class="action-btn" id="import-data-settings" data-i18n="import_data">Import Data</button>
+          <button class="action-btn danger" id="reset-all-settings-settings" data-i18n="reset_all_settings">Reset All Settings</button>
+        </div>
+      </div>
     </div>
 
     <!-- Stats Tab -->
@@ -345,36 +417,6 @@
         <div class="action-buttons">
           <button class="action-btn" id="extension-website" data-i18n="extension_website">📖 Extension Website</button>
           <button class="action-btn" id="clear-stats" data-i18n="clear_statistics">Clear Statistics</button>
-          <button class="action-btn" id="export-data" data-i18n="export_data">Export Data</button>
-          <button class="action-btn" id="import-data" data-i18n="import_data">Import Data</button>
-          <button class="action-btn danger" id="reset-all" data-i18n="reset_all_settings">Reset All Settings</button>
-        </div>
-      </div>
-
-      <div class="section">
-        <h2>⚙️ <span data-i18n="section_preferences">Preferences</span></h2>
-        <div class="preferences-grid">
-          <div class="preference-option">
-            <div class="option-info">
-              <div class="option-title" data-i18n="theme_setting">Theme</div>
-              <div class="option-desc" data-i18n="theme_setting_desc">Switch between light and dark themes</div>
-            </div>
-            <button class="preference-btn" id="theme-toggle" data-i18n-title="theme_toggle" title="Toggle theme">
-              <span class="theme-icon">🌙</span>
-              <span class="preference-label" data-i18n="dark_theme">Dark</span>
-            </button>
-          </div>
-
-          <div class="preference-option">
-            <div class="option-info">
-              <div class="option-title" data-i18n="language_setting">Language</div>
-              <div class="option-desc" data-i18n="language_setting_desc">Change interface language</div>
-            </div>
-            <button class="preference-btn" id="language-toggle" data-i18n-title="language_toggle" title="Change language">
-              <span class="language-icon">🌐</span>
-              <span class="preference-label" data-i18n="current_language">English</span>
-            </button>
-          </div>
         </div>
       </div>
     </div>

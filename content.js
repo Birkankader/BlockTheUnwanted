@@ -262,6 +262,12 @@
   let textFiltering = true;
   let communityFiltering = true;
   
+  // Visibility settings
+  let hideFilteredCompletely = false;
+  
+  // Ad blocking
+  let blockAdvertisements = true; // Default enabled
+  
   // Tier system variables
   let currentAnalyzer = null;
   let isPremiumTier = false;
@@ -383,7 +389,11 @@
         'communityFiltering',
         'openaiApiKey',
         'premiumTier',
-        'serverUrl'
+        'serverUrl',
+        // Visibility settings
+        'hideFilteredCompletely',
+        // Ad blocking
+        'blockAdvertisements'
       ]);
       
       // Only use saved keywords, no defaults
@@ -408,6 +418,12 @@
       ocrEnabled = result.ocrEnabled !== false;
       speechToTextEnabled = result.speechToTextEnabled !== false || result.videoFiltering !== false;
       communityFiltering = result.communityFiltering !== false;
+      
+      // Visibility settings
+      hideFilteredCompletely = result.hideFilteredCompletely || false;
+      
+      // Ad blocking
+      blockAdvertisements = result.blockAdvertisements !== false; // Default enabled
       
       if (debugMode) {
         console.log('[Twitter Filter] Available analyzers check:', {
@@ -437,6 +453,8 @@
           confidenceThreshold,
           ocrEnabled,
           speechToTextEnabled,
+          hideFilteredCompletely, // Add visibility setting to debug
+          blockAdvertisements, // Add ad blocking setting to debug
           tier: analyzerInfo.tier,
           analyzerStatus: analyzerInfo.status,
           analyzer: analyzerInfo.type
@@ -485,54 +503,412 @@
     );
   }
 
+  // Extract community name from context around community link
+  function extractCommunityNameFromContext(linkElement, tweetElement, communityId) {
+    try {
+      // Strategy 1: Check link text itself
+      const linkText = linkElement.textContent || linkElement.innerText || '';
+      if (linkText && linkText.trim() && !linkText.includes(communityId) && linkText.length > 3 && linkText.length < 50) {
+        if (debugMode) {
+          console.log('[Twitter Filter] 📝 Found community name in link text:', linkText);
+        }
+        return linkText.trim();
+      }
+      
+      // Strategy 2: Check aria-label or title attributes
+      const ariaLabel = linkElement.getAttribute('aria-label') || '';
+      const title = linkElement.getAttribute('title') || '';
+      
+      if (ariaLabel && ariaLabel.length > 3 && ariaLabel.length < 100 && !ariaLabel.includes(communityId)) {
+        // Clean aria-label text (remove common prefixes)
+        const cleanLabel = ariaLabel.replace(/^(Community|Community:|\s)+/i, '').trim();
+        if (cleanLabel.length > 2) {
+          if (debugMode) {
+            console.log('[Twitter Filter] 📝 Found community name in aria-label:', cleanLabel);
+          }
+          return cleanLabel;
+        }
+      }
+      
+      if (title && title.length > 3 && title.length < 100 && !title.includes(communityId)) {
+        const cleanTitle = title.replace(/^(Community|Community:|\s)+/i, '').trim();
+        if (cleanTitle.length > 2) {
+          if (debugMode) {
+            console.log('[Twitter Filter] 📝 Found community name in title:', cleanTitle);
+          }
+          return cleanTitle;
+        }
+      }
+      
+      // Strategy 3: Check parent/sibling elements
+      const parent = linkElement.parentElement;
+      if (parent) {
+        const siblings = Array.from(parent.children);
+        for (const sibling of siblings) {
+          if (sibling !== linkElement) {
+            const siblingText = sibling.textContent || '';
+            if (siblingText && siblingText.trim() && 
+                siblingText.length > 3 && siblingText.length < 50 && 
+                !siblingText.includes(communityId) &&
+                !siblingText.includes('http') &&
+                !siblingText.includes('@') &&
+                !siblingText.includes('#')) {
+              
+              // Clean common prefixes/suffixes
+              const cleanText = siblingText
+                .replace(/^(Community|Following|Member|Joined|·|\s)+/i, '')
+                .replace(/(·|\s)+$/i, '')
+                .trim();
+              
+              if (cleanText.length > 2 && cleanText.length < 40) {
+                if (debugMode) {
+                  console.log('[Twitter Filter] 📝 Found community name in sibling:', cleanText);
+                }
+                return cleanText;
+              }
+            }
+          }
+        }
+      }
+      
+      // Strategy 4: Look for community name in nearby text elements
+      const nearbySelectors = [
+        'span[dir="auto"]',
+        'div[dir="auto"]',
+        'span',
+        'div'
+      ];
+      
+      for (const selector of nearbySelectors) {
+        const nearbyElements = tweetElement.querySelectorAll(selector);
+        for (const element of nearbyElements) {
+          // Skip if element is too far from the link
+          if (!linkElement.contains(element) && !element.contains(linkElement)) {
+            const elementText = element.textContent || '';
+            if (elementText && elementText.trim() && 
+                elementText.length > 3 && elementText.length < 50 && 
+                !elementText.includes(communityId) &&
+                !elementText.includes('http') &&
+                !elementText.includes('@') &&
+                !elementText.includes('#') &&
+                !elementText.includes('Member') &&
+                !elementText.includes('Following')) {
+              
+              // Check if this might be a community name
+              const cleanText = elementText
+                .replace(/^(Community|·|\s)+/i, '')
+                .replace(/(·|\s)+$/i, '')
+                .trim();
+              
+              if (cleanText.length > 2 && cleanText.length < 40) {
+                // Check if element is close to the link (within reasonable DOM distance)
+                const elementRect = element.getBoundingClientRect();
+                const linkRect = linkElement.getBoundingClientRect();
+                
+                if (elementRect.top >= 0 && linkRect.top >= 0) {
+                  const distance = Math.abs(elementRect.top - linkRect.top) + Math.abs(elementRect.left - linkRect.left);
+                  if (distance < 200) { // Within 200px distance
+                    if (debugMode) {
+                      console.log('[Twitter Filter] 📝 Found community name nearby:', cleanText);
+                    }
+                    return cleanText;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      
+      if (debugMode) {
+        console.log('[Twitter Filter] ⚠️ Could not extract community name for ID:', communityId);
+      }
+      return null;
+      
+    } catch (error) {
+      if (debugMode) {
+        console.warn('[Twitter Filter] Error extracting community name:', error);
+      }
+      return null;
+    }
+  }
+
+  // Calculate string similarity using Levenshtein distance
+  function calculateStringSimilarity(str1, str2) {
+    if (str1 === str2) return 1;
+    if (str1.length === 0) return str2.length === 0 ? 1 : 0;
+    if (str2.length === 0) return 0;
+
+    const matrix = Array(str2.length + 1).fill(null).map(() => Array(str1.length + 1).fill(null));
+
+    for (let i = 0; i <= str1.length; i++) matrix[0][i] = i;
+    for (let j = 0; j <= str2.length; j++) matrix[j][0] = j;
+
+    for (let j = 1; j <= str2.length; j++) {
+      for (let i = 1; i <= str1.length; i++) {
+        const indicator = str1[i - 1] === str2[j - 1] ? 0 : 1;
+        matrix[j][i] = Math.min(
+          matrix[j][i - 1] + 1,      // deletion
+          matrix[j - 1][i] + 1,      // insertion
+          matrix[j - 1][i - 1] + indicator   // substitution
+        );
+      }
+    }
+
+    const maxLength = Math.max(str1.length, str2.length);
+    return (maxLength - matrix[str2.length][str1.length]) / maxLength;
+  }
+
+  // Check if tweet is an advertisement
+  function isAdvertisement(tweetElement) {
+    if (!blockAdvertisements) return { isAd: false };
+    
+    try {
+      if (debugMode) {
+        console.log('[Twitter Filter] Checking for advertisements in tweet:', tweetElement);
+      }
+      
+      // Look for advertisement indicators in the tweet
+      const adIndicators = [
+        // English indicators
+        'Ad', 'Sponsored', 'Promoted',
+        // Turkish indicators  
+        'Reklam', 'Sponsorlu',
+        // Other common indicators
+        'Advertisement', 'Publicité', 'Anuncio'
+      ];
+      
+      // Search in various parts of the tweet
+      const textContent = tweetElement.textContent || tweetElement.innerText || '';
+      const lowerText = textContent.toLowerCase();
+      
+      // Check for ad indicators in the tweet text
+      for (const indicator of adIndicators) {
+        if (lowerText.includes(indicator.toLowerCase())) {
+          if (debugMode) {
+            console.log('[Twitter Filter] Advertisement detected by text indicator:', indicator);
+          }
+          return { 
+            isAd: true, 
+            indicator: indicator,
+            reason: t('advertisement_detected', 'Advertisement detected and blocked')
+          };
+        }
+      }
+      
+      // Look for promoted tweet indicators in DOM structure
+      const promotedSelectors = [
+        '[data-testid="socialContext"]', // Twitter's promoted tweet context
+        '[aria-label*="Ad"]',
+        '[aria-label*="Sponsored"]',
+        '[aria-label*="Promoted"]',
+        '[aria-label*="Reklam"]',
+        '[aria-label*="Sponsorlu"]',
+        'span[dir="auto"]:contains("Ad")',
+        'span[dir="auto"]:contains("Reklam")'
+      ];
+      
+      for (const selector of promotedSelectors) {
+        const element = tweetElement.querySelector(selector);
+        if (element) {
+          const elementText = element.textContent || element.innerText || '';
+          const lowerElementText = elementText.toLowerCase();
+          
+          for (const indicator of adIndicators) {
+            if (lowerElementText.includes(indicator.toLowerCase())) {
+              if (debugMode) {
+                console.log('[Twitter Filter] Advertisement detected by DOM selector:', selector, 'with indicator:', indicator);
+              }
+              return { 
+                isAd: true, 
+                indicator: indicator,
+                reason: t('advertisement_detected', 'Advertisement detected and blocked')
+              };
+            }
+          }
+        }
+      }
+      
+      // Look for Twitter's specific ad/promoted indicators
+      const twitterAdSelectors = [
+        '[data-testid="placementTracking"]',
+        '[data-testid="UserCell"] [dir="auto"]', // User promotion context
+        'article[data-testid="tweet"] [dir="auto"]' // Tweet promotion context
+      ];
+      
+      for (const selector of twitterAdSelectors) {
+        const elements = tweetElement.querySelectorAll(selector);
+        for (const element of elements) {
+          const elementText = (element.textContent || element.innerText || '').toLowerCase();
+          
+          // Check if this element contains ad indicators
+          for (const indicator of adIndicators) {
+            if (elementText.includes(indicator.toLowerCase())) {
+              if (debugMode) {
+                console.log('[Twitter Filter] Advertisement detected by Twitter-specific selector:', selector, 'with text:', elementText);
+              }
+              return { 
+                isAd: true, 
+                indicator: indicator,
+                reason: t('advertisement_detected', 'Advertisement detected and blocked')
+              };
+            }
+          }
+        }
+      }
+      
+      if (debugMode) {
+        console.log('[Twitter Filter] No advertisement indicators found in tweet');
+      }
+      
+      return { isAd: false };
+      
+    } catch (error) {
+      console.error('[Twitter Filter] Error checking for advertisements:', error);
+      return { isAd: false };
+    }
+  }
+
   // Check if tweet is from a blocked community
   function isFromBlockedCommunity(tweetElement) {
     if (blockedCommunities.length === 0) return { blocked: false };
     
+    const startTime = debugMode ? performance.now() : 0;
+    
     try {
       if (debugMode) {
-        console.log('[Twitter Filter] Checking community for tweet:', tweetElement);
-        console.log('[Twitter Filter] Blocked communities:', blockedCommunities);
+        console.log('[Twitter Filter] 🔍 Starting community check for tweet:', tweetElement);
+        console.log('[Twitter Filter] 📋 Blocked communities:', blockedCommunities);
       }
       
       // Look for community name above profile name
       // This appears in the header area before the user's display name
       const headerSelectors = [
-        '[data-testid="socialContext"]',  // Primary social context element
-        '.css-1dbjc4n',                   // Common Twitter container class
-        'div[dir="ltr"]',                 // Left-to-right text containers
-        'span',                           // Text spans that might contain community names
-        '[role="link"]'                   // Clickable community elements
+        '[data-testid="socialContext"]',          // Primary social context element (Twitter's main community indicator)
+        '[data-testid="UserCell"]',               // User cell containers
+        '[data-testid="tweetText"]',              // Tweet text areas that might reference communities
+        '[role="link"]',                          // Clickable community elements
+        'a[href*="/i/communities/"]',             // Direct community links
+        'span[dir="auto"]',                       // Auto-direction spans (often contain community names)
+        'div[dir="ltr"]',                         // Left-to-right text containers
+        'div[dir="auto"]',                        // Auto-direction containers
+        '.css-1dbjc4n',                           // Common Twitter container class
+        '.css-901oao',                            // Twitter text styling class
+        '.css-16my406',                           // Twitter link styling class
+        'span',                                   // Generic text spans
+        '[data-testid="card.layoutLarge.detail"] span', // Card detail spans
+        '[data-testid="card.layoutSmall.detail"] span', // Small card spans
+        'article span',                           // Article spans
+        'time + div span',                        // Spans after time elements
+        'div[role="group"] span'                  // Group container spans
       ];
       
       // Check each header area for community names
       for (const selector of headerSelectors) {
         const elements = tweetElement.querySelectorAll(selector);
+        
+        if (debugMode && elements.length > 0) {
+          console.log(`[Twitter Filter] 🔍 Checking selector "${selector}" - found ${elements.length} elements`);
+        }
+        
         for (const element of elements) {
           const elementText = (element.textContent || '').trim();
           
           // Skip empty elements and very long text (likely tweet content)
-          if (!elementText || elementText.length > 100) continue;
+          if (!elementText) continue;
+          
+          // Be more lenient with text length - community names can be longer
+          if (elementText.length > 200) {
+            if (debugMode) {
+              console.log(`[Twitter Filter] ⏭️ Skipping long text (${elementText.length} chars):`, elementText.substring(0, 50) + '...');
+            }
+            continue;
+          }
+          
+          if (debugMode && elementText.length < 100) {
+            console.log(`[Twitter Filter] 🔍 Examining element text: "${elementText}" (${elementText.length} chars)`);
+          }
           
           for (const community of blockedCommunities) {
             const communityLower = community.toLowerCase();
             const elementLower = elementText.toLowerCase();
             
-            // Clean community name (remove Community- prefix if exists)
-            const cleanCommunity = community.startsWith('Community-') ? 
-              community.substring(10) : community;
-            const cleanCommunityLower = cleanCommunity.toLowerCase();
+            // Handle different community formats
+            let communityName = community;
+            let isNumericId = false;
             
-            // Check for exact match or contains match
-            if (elementText === community || 
-                elementText === cleanCommunity ||
-                elementLower.includes(communityLower) || 
-                elementLower.includes(cleanCommunityLower)) {
+            // Check if community is a numeric ID
+            if (/^\d+$/.test(community)) {
+              isNumericId = true;
+              communityName = community; // Keep as is for ID matching
+            } else if (community.startsWith('Community-')) {
+              // Clean community name (remove Community- prefix if exists)
+              communityName = community.substring(10);
+              isNumericId = /^\d+$/.test(communityName);
+            }
+            
+            // For numeric IDs, we can't directly match against visible text
+            // so we skip text matching and rely on link matching instead
+            if (isNumericId) {
+              continue;
+            }
+            
+            const communityNameLower = communityName.toLowerCase();
+            
+            // Multiple matching strategies for robustness
+            const matchStrategies = [
+              // Exact matches
+              () => elementText === community || elementText === communityName,
               
-              if (debugMode) {
-                console.log('[Twitter Filter] Found community above profile name:', community, 'in element:', elementText);
+              // Contains matches
+              () => elementLower.includes(communityLower) || elementLower.includes(communityNameLower),
+              
+              // Word boundary matches (more precise)
+              () => {
+                const communityWords = communityNameLower.split(/\s+/);
+                const elementWords = elementLower.split(/\s+/);
+                return communityWords.every(word => 
+                  elementWords.some(elementWord => elementWord.includes(word))
+                );
+              },
+              
+              // Partial word matches (for communities with special characters)
+              () => {
+                const cleanCommunity = communityNameLower.replace(/[^a-z0-9]/gi, '');
+                const cleanElement = elementLower.replace(/[^a-z0-9]/gi, '');
+                return cleanCommunity.length > 3 && cleanElement.includes(cleanCommunity);
+              },
+              
+              // Fuzzy match for similar spellings
+              () => {
+                if (communityNameLower.length < 4) return false;
+                const similarity = calculateStringSimilarity(elementLower, communityNameLower);
+                return similarity > 0.8; // 80% similarity threshold
               }
-              return { blocked: true, reason: `${t('community_prefix', 'Community:')} ${community}`, type: 'header-community' };
+            ];
+            
+            // Try each matching strategy
+            for (let i = 0; i < matchStrategies.length; i++) {
+              try {
+                                 if (matchStrategies[i]()) {
+                   if (debugMode) {
+                     const endTime = performance.now();
+                     const processingTime = endTime - startTime;
+                     
+                     console.log(`[Twitter Filter] ✅ Found community match using strategy ${i + 1}:`, {
+                       community: communityName,
+                       elementText: elementText,
+                       strategy: ['exact', 'contains', 'word-boundary', 'partial', 'fuzzy'][i],
+                       processingTime: `${processingTime.toFixed(2)}ms`
+                     });
+                   }
+                   return { blocked: true, reason: `${t('community_prefix', 'Community:')} ${communityName}`, type: 'header-community' };
+                 }
+              } catch (error) {
+                if (debugMode) {
+                  console.warn(`[Twitter Filter] Strategy ${i + 1} failed:`, error);
+                }
+              }
             }
           }
         }
@@ -551,25 +927,46 @@
           for (const community of blockedCommunities) {
             const communityLower = community.toLowerCase();
             const elementLower = elementText.toLowerCase();
-            const cleanCommunity = community.startsWith('Community-') ? 
-              community.substring(10) : community;
-            const cleanCommunityLower = cleanCommunity.toLowerCase();
             
-            if (elementLower.includes(communityLower) || elementLower.includes(cleanCommunityLower)) {
+            // Handle different community formats
+            let communityName = community;
+            let isNumericId = false;
+            
+            // Check if community is a numeric ID
+            if (/^\d+$/.test(community)) {
+              isNumericId = true;
+              communityName = community;
+            } else if (community.startsWith('Community-')) {
+              communityName = community.substring(10);
+              isNumericId = /^\d+$/.test(communityName);
+            }
+            
+            // For numeric IDs, we can't directly match against visible text
+            if (isNumericId) {
+              continue;
+            }
+            
+            const communityNameLower = communityName.toLowerCase();
+            
+            if (elementLower.includes(communityLower) || elementLower.includes(communityNameLower)) {
               if (debugMode) {
-                console.log('[Twitter Filter] Found community before username:', community, 'in:', elementText, 'before:', nextText);
+                console.log('[Twitter Filter] Found community before username:', communityName, 'in:', elementText, 'before:', nextText);
               }
-              return { blocked: true, reason: `${t('community_prefix', 'Community:')} ${community}`, type: 'community-before-username' };
+              return { blocked: true, reason: `${t('community_prefix', 'Community:')} ${communityName}`, type: 'community-before-username' };
             }
           }
         }
       }
       
-      // Enhanced Member tweet detection with aggressive filtering
+      // Enhanced Member tweet detection with multiple patterns
       const tweetText = tweetElement.textContent || '';
-      if (tweetText.includes('Member')) {
+      const memberPatterns = ['Member', 'Üye', 'member', 'üye', 'MEMBER', 'ÜYE'];
+      const hasMemberIndicator = memberPatterns.some(pattern => tweetText.includes(pattern));
+      
+      if (hasMemberIndicator) {
         if (debugMode) {
           console.log('[Twitter Filter] 🔍 MEMBER BADGE DETECTED - Analyzing tweet:', tweetText.substring(0, 150));
+          console.log('[Twitter Filter] 🔍 Full tweet element:', tweetElement);
         }
         
         // Get all tweets on the page
@@ -588,25 +985,63 @@
           const prevText = prevTweet.textContent || '';
           
           if (debugMode) {
-            console.log(`[Twitter Filter] Checking previous tweet ${i}:`, prevText.substring(0, 100));
+            console.log(`[Twitter Filter] 🔍 Checking previous tweet ${i}/${allTweets.length}:`, prevText.substring(0, 100));
+            console.log(`[Twitter Filter] 🔍 Previous tweet element:`, prevTweet);
           }
           
           // Check if any previous tweet contains blocked community
           for (const community of blockedCommunities) {
             const communityLower = community.toLowerCase();
-            const cleanCommunity = community.startsWith('Community-') ? 
-              community.substring(10) : community;
-            const cleanCommunityLower = cleanCommunity.toLowerCase();
             
-            if (prevText.toLowerCase().includes(communityLower) || 
-                prevText.toLowerCase().includes(cleanCommunityLower)) {
-              
-              if (debugMode) {
-                console.log('[Twitter Filter] 🎯 FOUND COMMUNITY IN PREVIOUS TWEET:', community);
-                console.log('[Twitter Filter] 🚫 BLOCKING MEMBER TWEET');
+            // Handle different community formats
+            let communityName = community;
+            let isNumericId = false;
+            
+            // Check if community is a numeric ID
+            if (/^\d+$/.test(community)) {
+              isNumericId = true;
+              communityName = community;
+            } else if (community.startsWith('Community-')) {
+              communityName = community.substring(10);
+              isNumericId = /^\d+$/.test(communityName);
+            }
+            
+            // For numeric IDs, check if previous tweet contains community links
+            if (isNumericId) {
+              if (prevText.includes('/i/communities/' + communityName) ||
+                  prevText.includes('/i/communities/' + community)) {
+                if (debugMode) {
+                  const endTime = performance.now();
+                  const processingTime = endTime - startTime;
+                  
+                  console.log('[Twitter Filter] 🎯 FOUND COMMUNITY LINK IN PREVIOUS TWEET:', {
+                    communityName: communityName,
+                    processingTime: `${processingTime.toFixed(2)}ms`
+                  });
+                  console.log('[Twitter Filter] 🚫 BLOCKING MEMBER TWEET');
+                }
+                return { blocked: true, reason: `${t('member_following_prefix', 'Member following')} ${t('community_id_prefix', 'Community ID:')} ${communityName}`, type: 'member-after-community' };
               }
+            } else {
+              // For named communities, check text content
+              const communityNameLower = communityName.toLowerCase();
               
-              return { blocked: true, reason: `${t('member_following_prefix', 'Member following')} ${community}`, type: 'member-after-community' };
+              if (prevText.toLowerCase().includes(communityLower) || 
+                  prevText.toLowerCase().includes(communityNameLower)) {
+                
+                                 if (debugMode) {
+                   const endTime = performance.now();
+                   const processingTime = endTime - startTime;
+                   
+                   console.log('[Twitter Filter] 🎯 FOUND COMMUNITY IN PREVIOUS TWEET:', {
+                     communityName: communityName,
+                     processingTime: `${processingTime.toFixed(2)}ms`
+                   });
+                   console.log('[Twitter Filter] 🚫 BLOCKING MEMBER TWEET');
+                 }
+                 
+                 return { blocked: true, reason: `${t('member_following_prefix', 'Member following')} ${communityName}`, type: 'member-after-community' };
+              }
             }
           }
           
@@ -617,7 +1052,12 @@
           
           if (hasFilterOverlay && i === currentIndex - 1) {
             if (debugMode) {
-              console.log('[Twitter Filter] 🚫 BLOCKING MEMBER TWEET - Previous tweet was filtered');
+              const endTime = performance.now();
+              const processingTime = endTime - startTime;
+              
+              console.log('[Twitter Filter] 🚫 BLOCKING MEMBER TWEET - Previous tweet was filtered', {
+                processingTime: `${processingTime.toFixed(2)}ms`
+              });
             }
             return { blocked: true, reason: t('member_following_filtered', 'Member following filtered content'), type: 'member-after-filtered' };
           }
@@ -628,28 +1068,96 @@
         }
       }
       
-      // Check for direct community links in the tweet
-      const linkElements = tweetElement.querySelectorAll('a');
-      for (const link of linkElements) {
-        const href = link.getAttribute('href') || '';
-        if (href.includes('/i/communities/')) {
-          const communityId = href.match(/\/i\/communities\/(\d+)/);
-          if (communityId) {
-            const communityIdentifier = `Community-${communityId[1]}`;
-            if (blockedCommunities.includes(communityIdentifier)) {
-              if (debugMode) {
-                console.log('[Twitter Filter] Found blocked community by ID:', communityIdentifier);
+      // Check for direct community links in the tweet with enhanced patterns and extract community names
+      const linkSelectors = ['a', '[href*="/i/communities/"]', '[role="link"]'];
+      
+      for (const selector of linkSelectors) {
+        const linkElements = tweetElement.querySelectorAll(selector);
+        
+        for (const link of linkElements) {
+          const href = link.getAttribute('href') || link.textContent || '';
+          
+          if (debugMode && href) {
+            console.log('[Twitter Filter] 🔗 Checking link:', href);
+          }
+          
+          // Multiple patterns for community link detection
+          const communityPatterns = [
+            /\/i\/communities\/(\d+)/,           // Standard format
+            /communities\/(\d+)/,                // Shortened format
+            /twitter\.com\/i\/communities\/(\d+)/, // Full Twitter URL
+            /x\.com\/i\/communities\/(\d+)/      // X.com URL
+          ];
+          
+          for (const pattern of communityPatterns) {
+            const communityMatch = href.match(pattern);
+            if (communityMatch) {
+              const extractedId = communityMatch[1];
+              const communityIdentifier = `Community-${extractedId}`;
+              
+              // Try to extract community name from surrounding elements
+              const communityName = extractCommunityNameFromContext(link, tweetElement, extractedId);
+              
+              // Check both the raw ID and the prefixed version for flexibility
+              if (blockedCommunities.includes(extractedId) || 
+                  blockedCommunities.includes(communityIdentifier)) {
+                if (debugMode) {
+                  const endTime = performance.now();
+                  const processingTime = endTime - startTime;
+                  
+                  console.log('[Twitter Filter] ✅ Found blocked community by ID:', {
+                    extractedId: extractedId,
+                    communityName: communityName,
+                    linkMatched: href,
+                    blockedCommunities: blockedCommunities,
+                    processingTime: `${processingTime.toFixed(2)}ms`
+                  });
+                }
+                
+                // Use community name if available, fallback to ID
+                const displayName = communityName || `Community ID: ${extractedId}`;
+                
+                return { 
+                  blocked: true, 
+                  reason: `${t('community_prefix', 'Community:')} ${displayName}`, 
+                  type: 'community-link' 
+                };
+              } else if (debugMode) {
+                console.log(`[Twitter Filter] ⚠️ Found community ID ${extractedId} but it's not in blocked list`);
               }
-              return { blocked: true, reason: `${t('community_id_prefix', 'Community ID:')} ${communityId[1]}`, type: 'community-link' };
             }
           }
         }
       }
     
       
+             // Debug summary if no match found
+       if (debugMode && blockedCommunities.length > 0) {
+         const endTime = performance.now();
+         const processingTime = endTime - startTime;
+         
+         console.log('[Twitter Filter] 📋 Community check summary:', {
+           blockedCommunities: blockedCommunities,
+           tweetText: tweetText.substring(0, 100),
+           headerSelectorsChecked: headerSelectors.length,
+           linksChecked: tweetElement.querySelectorAll('a').length,
+           hasMemberBadge: hasMemberIndicator,
+           processingTime: `${processingTime.toFixed(2)}ms`,
+           result: 'No community match found'
+         });
+       }
+      
       return { blocked: false };
     } catch (error) {
-      console.error('[Twitter Filter] Error checking community:', error);
+      console.error('[Twitter Filter] ❌ Error checking community:', error);
+      if (debugMode) {
+        console.error('[Twitter Filter] 🐛 Community check error details:', {
+          error: error.message,
+          stack: error.stack,
+          tweetElement: tweetElement,
+          blockedCommunities: blockedCommunities
+        });
+      }
       return { blocked: false };
     }
   }
@@ -990,6 +1498,21 @@
     if (tweetElement.dataset.twitterFilterHidden === 'true') return;
     
     tweetElement.dataset.twitterFilterHidden = 'true';
+    
+    // Check if user wants to hide filtered content completely
+    if (hideFilteredCompletely) {
+      // Just hide the tweet completely, no filter message
+      tweetElement.style.display = 'none';
+      filteredCount++;
+      saveStats();
+      
+      if (debugMode) {
+        console.log(`[Twitter Filter] Tweet completely hidden by ${filterType} (no message):`, reason, detectedKeywords);
+      }
+      return;
+    }
+    
+    // Show filter message (default behavior)
     tweetElement.style.display = 'none';
     
     // Map filter types to correct translation keys
@@ -998,7 +1521,8 @@
       image: 'blocked_by_ocr', 
       video: 'blocked_by_video',
       community: 'blocked_by_community',
-      user: 'blocked_by_user_analysis'
+      user: 'blocked_by_user_analysis',
+      ad: 'blocked_by_ad_blocker'
     };
     
     // Tema algıla
@@ -1070,6 +1594,18 @@
         bgOpacity: isDark ? '0.95' : '0.98',
         icon: '👤',
         label: t('user_behavior_analysis', 'User Analysis')
+      },
+      ad: {
+        gradient: isDark 
+          ? 'linear-gradient(135deg, #92400e 0%, #d97706 100%)'
+          : 'linear-gradient(135deg, #fed7aa 0%, #fdba74 100%)',
+        border: isDark ? '#d97706' : '#f97316',
+        shadow: isDark ? 'rgba(217, 119, 6, 0.3)' : 'rgba(249, 115, 22, 0.15)',
+        textColor: isDark ? '#fdba74' : '#c2410c',
+        badgeColor: isDark ? '#d97706' : '#f97316',
+        bgOpacity: isDark ? '0.95' : '0.98',
+        icon: '🚫',
+        label: t('blocked_by_ad_blocker', 'Ad Blocker')
       }
     };
     
@@ -1241,14 +1777,14 @@
     tweetElement.dataset.twitterFilterHidden = 'false';
     tweetElement.style.display = '';
     
-    // Remove the hidden indicator
+    // Remove the hidden indicator (filter message) if it exists
     const hiddenIndicator = tweetElement.parentNode?.querySelector('.twitter-filter-hidden');
     if (hiddenIndicator) {
       hiddenIndicator.remove();
     }
     
     if (debugMode) {
-      console.log('[Twitter Filter] Tweet shown (filter disabled)');
+      console.log('[Twitter Filter] Tweet shown (filter disabled or no longer matches)');
     }
   }
 
@@ -1275,6 +1811,8 @@
           return communityFiltering !== false;
         case 'user':
           return userAnalysisEnabled !== false;
+        case 'ad':
+          return blockAdvertisements !== false;
         default:
           return true;
       }
@@ -1290,6 +1828,7 @@
           speechToTextEnabled,
           communityFiltering,
           userAnalysisEnabled,
+          blockAdvertisements,
           masterFilter: filteringEnabled
         },
         allResults: analysisResults.map(r => ({ type: r.type, keywords: r.detectedKeywords })),
@@ -1299,8 +1838,8 @@
     }
 
     if (activeResults.length > 0) {
-      // Determine priority order: User > OCR > Text > Video > Community
-      const priorityOrder = ['user', 'image', 'text', 'video', 'community'];
+      // Determine priority order: User > Ad > Community > OCR > Text > Video
+      const priorityOrder = ['user', 'ad', 'community', 'image', 'text', 'video'];
       const sortedResults = activeResults.sort((a, b) => {
         const aPriority = priorityOrder.indexOf(a.type);
         const bPriority = priorityOrder.indexOf(b.type);
@@ -1507,6 +2046,7 @@
       ocrEnabled,
       speechToTextEnabled,
       communityFiltering,
+      blockAdvertisements,
       filteringEnabled
     });
     
@@ -1638,6 +2178,28 @@
             console.log('[Twitter Filter] ✅ Tweet passed community check');
             console.log('[Twitter Filter] Tweet text:', tweet.textContent?.substring(0, 100));
             console.log('[Twitter Filter] Blocked communities:', blockedCommunities);
+          }
+        }
+
+        // Advertisement detection check (high priority) - only if enabled
+        if (blockAdvertisements !== false) {
+          const adCheck = isAdvertisement(tweet);
+          if (adCheck.isAd) {
+            analysisResults.push({
+              type: 'ad',
+              matched: true,
+              content: adCheck.indicator,
+              reason: adCheck.reason,
+              detectedKeywords: [adCheck.indicator]
+            });
+          
+            if (debugMode) {
+              console.log('[Twitter Filter] 🚫 BLOCKING TWEET - Advertisement detected:', adCheck);
+              console.log('[Twitter Filter] Tweet element:', tweet);
+              console.log('[Twitter Filter] Tweet text:', tweet.textContent?.substring(0, 200));
+            }
+          } else if (debugMode) {
+            console.log('[Twitter Filter] ✅ Tweet passed advertisement check');
           }
         }
         
@@ -1915,7 +2477,7 @@
         sendResponse({ success: true });
         return true;
         
-      case 'debugCommunities':
+      case 'debugCommunitySingle':
         // Debug community detection
         console.log('[Twitter Filter] === COMMUNITY DEBUG MODE ACTIVE ===');
         console.log('[Twitter Filter] Blocked communities:', message.communities);
