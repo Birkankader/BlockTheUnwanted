@@ -25,180 +25,218 @@
     </div>
   </div>
 
-  <!-- Main Content -->
+  <!-- Navigation -->
+  <nav class="nav-tabs">
+    <div class="nav-container">
+      <button class="nav-tab active" data-tab="filters">
+        <span class="tab-icon">🔧</span>
+        <span data-i18n="nav_filters">Filters</span>
+      </button>
+      <button class="nav-tab" data-tab="keywords">
+        <span class="tab-icon">🔑</span>
+        <span data-i18n="nav_keywords">Keywords</span>
+      </button>
+      <button class="nav-tab" data-tab="stats">
+        <span class="tab-icon">📊</span>
+        <span data-i18n="nav_stats">Stats</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Content -->
   <main class="content">
-    <!-- Quick Filters -->
-    <div class="section quick-filters">
-      <h2>🔧 <span data-i18n="quick_filters">Quick Filters</span></h2>
-      <div class="filter-grid">
-        <div class="filter-card">
-          <label class="filter-toggle">
-            <input type="checkbox" id="text-filtering" checked>
-            <span class="toggle-slider mini"></span>
-          </label>
-          <div class="filter-info">
-            <div class="filter-title" data-i18n="text_analysis">Text Analysis</div>
-            <div class="filter-desc" data-i18n="text_analysis_desc">Block by keywords</div>
+    <!-- Filters Tab -->
+    <div class="tab-panel active" id="filters-tab">
+      <!-- Filter Types -->
+      <div class="section">
+        <h2>⚡ <span data-i18n="quick_filters">Quick Filters</span></h2>
+        <div class="filter-grid">
+          <div class="filter-card">
+            <div class="filter-info">
+              <div class="filter-title" data-i18n="text_analysis">Text Analysis</div>
+              <div class="filter-desc" data-i18n="text_analysis_desc">Block by keywords</div>
+            </div>
+            <label class="toggle-switch mini">
+              <input type="checkbox" id="text-filtering" checked>
+              <span class="toggle-slider mini"></span>
+            </label>
+          </div>
+          
+          <div class="filter-card">
+            <div class="filter-info">
+              <div class="filter-title" data-i18n="image_ocr">Image OCR</div>
+              <div class="filter-desc" data-i18n="image_ocr_desc">Scan images for text</div>
+            </div>
+            <label class="toggle-switch mini">
+              <input type="checkbox" id="ocr-filtering" checked>
+              <span class="toggle-slider mini"></span>
+            </label>
+          </div>
+          
+          <div class="filter-card">
+            <div class="filter-info">
+              <div class="filter-title" data-i18n="user_behavior_analysis">Smart Blocking</div>
+              <div class="filter-desc" data-i18n="user_behavior_analysis_desc">Auto-block problematic users</div>
+            </div>
+            <label class="toggle-switch mini">
+              <input type="checkbox" id="user-analysis-enabled" checked>
+              <span class="toggle-slider mini"></span>
+            </label>
           </div>
         </div>
-        
-        <div class="filter-card">
-          <label class="filter-toggle">
-            <input type="checkbox" id="ocr-filtering" checked>
-            <span class="toggle-slider mini"></span>
-          </label>
-          <div class="filter-info">
-            <div class="filter-title" data-i18n="image_ocr">Image OCR</div>
-            <div class="filter-desc" data-i18n="image_ocr_desc">Scan images for text</div>
-          </div>
-        </div>
-        
-        <div class="filter-card">
-          <label class="filter-toggle">
-            <input type="checkbox" id="user-analysis-enabled" checked>
-            <span class="toggle-slider mini"></span>
-          </label>
-          <div class="filter-info">
-            <div class="filter-title" data-i18n="user_behavior_analysis">Smart Blocking</div>
-            <div class="filter-desc" data-i18n="user_behavior_analysis_desc">Auto-block problematic users</div>
-          </div>
-        </div>
       </div>
-    </div>
 
-    <!-- Keywords Section -->
-    <div class="section">
-      <div class="section-header">
-        <h2>🔑 <span data-i18n="section_keywords">Keywords</span></h2>
-        <div class="section-actions">
-          <span class="count-badge" id="keywords-count">0</span>
-          <button class="add-btn" id="add-keyword-btn" data-i18n="add_keyword">+ Add</button>
-        </div>
-      </div>
-      
-      <div class="add-form hidden" id="add-keyword-form">
-        <input type="text" id="new-keyword" data-i18n-placeholder="keyword_placeholder" placeholder="Enter keyword to block...">
-        <div class="form-buttons">
-          <button class="btn btn-secondary" id="cancel-keyword" data-i18n="cancel_button">Cancel</button>
-          <button class="btn btn-primary" id="save-keyword" data-i18n="save_button">Save</button>
-        </div>
-      </div>
-      
-      <div class="search-box" id="keywords-search-box" style="display: none;">
-        <input type="text" id="keywords-search" placeholder="Search keywords..." class="search-input">
-        <span class="search-icon">🔍</span>
-      </div>
-      
-      <div class="list-container" id="keywords-list-container">
-        <div id="keywords-list"></div>
-      </div>
-    </div>
-
-    <!-- Communities Section -->
-    <div class="section">
-      <div class="section-header">
-        <h2>👥 <span data-i18n="section_communities">Communities</span></h2>
-        <div class="section-actions">
-          <span class="count-badge" id="communities-count">0</span>
-          <button class="add-btn" id="add-community-btn" data-i18n="add_community">+ Add</button>
-        </div>
-      </div>
-      
-      <div class="add-form hidden" id="add-community-form">
-        <input type="text" id="new-community" data-i18n-placeholder="community_placeholder" placeholder="Community name...">
-        <div class="form-buttons">
-          <button class="btn btn-secondary" id="cancel-community" data-i18n="cancel_button">Cancel</button>
-          <button class="btn btn-primary" id="save-community" data-i18n="save_button">Save</button>
-        </div>
-      </div>
-      
-      <div class="search-box" id="communities-search-box" style="display: none;">
-        <input type="text" id="communities-search" placeholder="Search communities..." class="search-input">
-        <span class="search-icon">🔍</span>
-      </div>
-      
-      <div class="list-container" id="communities-list-container">
-        <div id="communities-list"></div>
-      </div>
-    </div>
-
-    <!-- Stats Summary -->
-    <div class="section">
-      <h2>📊 <span data-i18n="stats_summary">Summary</span></h2>
-      <div class="stats-row">
-        <div class="stat-item">
-          <div class="stat-value" id="total-blocked">0</div>
-          <div class="stat-label" data-i18n="total_blocked">Blocked</div>
-        </div>
-        <div class="stat-item">
-          <div class="stat-value" id="today-blocked">0</div>
-          <div class="stat-label" data-i18n="blocked_today">Today</div>
-        </div>
-        <div class="stat-item">
-          <div class="stat-value" id="total-blocked-users">0</div>
-          <div class="stat-label" data-i18n="blocked_users">Users</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Settings Drawer -->
-    <div class="section">
-      <div class="settings-toggle" id="settings-toggle">
-        <span>⚙️ <span data-i18n="advanced_settings">Advanced Settings</span></span>
-        <span class="arrow">▼</span>
-      </div>
-      
-      <div class="settings-drawer hidden" id="settings-drawer">
-        <!-- User Analysis Settings -->
-        <div class="setting-group" id="user-analysis-settings">
-          <h3>🎯 <span data-i18n="user_analysis_settings">Smart Blocking Settings</span></h3>
+      <!-- Smart Blocking Settings -->
+      <div class="section" id="smart-blocking-section">
+        <h2>🎯 <span data-i18n="smart_blocking_settings">Smart Blocking Settings</span></h2>
+        <div class="settings-grid">
           <div class="setting-item">
-            <label for="keyword-maniac-threshold" data-i18n="abuse_threshold">Abuse Threshold:</label>
-            <input type="range" id="keyword-maniac-threshold" min="1" max="10" value="3" class="slider-input">
-            <span class="setting-value">3</span>
-          </div>
-          <div class="setting-item">
-            <label for="profile-scan-ratio" data-i18n="analysis_ratio">Analysis Ratio:</label>
-            <input type="range" id="profile-scan-ratio" min="0.1" max="1.0" step="0.1" value="0.3" class="slider-input">
-            <span class="setting-value">30%</span>
-          </div>
-        </div>
-
-        <!-- Blocked Users -->
-        <div class="setting-group">
-          <div class="group-header">
-            <h3>🚫 <span data-i18n="blocked_users">Blocked Users</span></h3>
-            <div class="group-actions">
-              <span class="count-badge" id="blocked-users-count">0</span>
-              <button class="btn btn-secondary small" id="clear-blocked-users" data-i18n="clear_all">Clear</button>
+            <label for="keyword-maniac-threshold" data-i18n="abuse_threshold">Abuse Threshold</label>
+            <div class="slider-container">
+              <input type="range" id="keyword-maniac-threshold" min="1" max="10" value="3" class="slider-input">
+              <span class="setting-value">3</span>
             </div>
           </div>
+          <div class="setting-item">
+            <label for="profile-scan-ratio" data-i18n="analysis_ratio">Analysis Ratio</label>
+            <div class="slider-container">
+              <input type="range" id="profile-scan-ratio" min="0.1" max="1.0" step="0.1" value="0.3" class="slider-input">
+              <span class="setting-value">30%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Blocked Users -->
+      <div class="section">
+        <div class="section-header">
+          <h2>🚫 <span data-i18n="blocked_users">Blocked Users</span></h2>
+          <div class="section-actions">
+            <span class="count-badge" id="blocked-users-count">0</span>
+            <button class="btn btn-secondary small" id="clear-blocked-users" data-i18n="clear_all">Clear</button>
+          </div>
+        </div>
+        <div class="blocked-users-container">
           <div class="blocked-users-list" id="blocked-users-list"></div>
         </div>
+      </div>
+    </div>
 
-        <!-- Preferences -->
-        <div class="setting-group">
-          <h3>🎨 <span data-i18n="preferences">Preferences</span></h3>
-          <div class="preference-buttons">
-            <button class="preference-btn" id="theme-toggle">
-              <span class="theme-icon">🌙</span>
-              <span data-i18n="theme_toggle">Theme</span>
-            </button>
-            <button class="preference-btn" id="language-toggle">
-              <span class="language-icon">🌐</span>
-              <span data-i18n="language_toggle">Language</span>
-            </button>
+    <!-- Keywords Tab -->
+    <div class="tab-panel" id="keywords-tab">
+      <!-- Keywords Section -->
+      <div class="section">
+        <div class="section-header">
+          <h2>🔑 <span data-i18n="section_keywords">Keywords</span></h2>
+          <div class="section-actions">
+            <span class="count-badge" id="keywords-count">0</span>
+            <button class="add-btn" id="add-keyword-btn" data-i18n="add_keyword">+ Add</button>
           </div>
         </div>
-
-        <!-- Actions -->
-        <div class="setting-group">
-          <h3>🔧 <span data-i18n="actions">Actions</span></h3>
-          <div class="action-buttons">
-            <button class="btn btn-secondary" id="export-data" data-i18n="export_data">Export</button>
-            <button class="btn btn-secondary" id="import-data" data-i18n="import_data">Import</button>
-            <button class="btn btn-danger" id="reset-all" data-i18n="reset_all">Reset</button>
+        
+        <div class="add-form hidden" id="add-keyword-form">
+          <input type="text" id="new-keyword" data-i18n-placeholder="keyword_placeholder" placeholder="Enter keyword to block...">
+          <div class="form-buttons">
+            <button class="btn btn-secondary" id="cancel-keyword" data-i18n="cancel_button">Cancel</button>
+            <button class="btn btn-primary" id="save-keyword" data-i18n="save_button">Save</button>
           </div>
+        </div>
+        
+        <div class="search-box" id="keywords-search-box" style="display: none;">
+          <input type="text" id="keywords-search" placeholder="Search keywords..." class="search-input">
+          <span class="search-icon">🔍</span>
+        </div>
+        
+        <div class="list-container" id="keywords-list-container">
+          <div id="keywords-list"></div>
+        </div>
+      </div>
+
+      <!-- Communities Section -->
+      <div class="section">
+        <div class="section-header">
+          <h2>👥 <span data-i18n="section_communities">Communities</span></h2>
+          <div class="section-actions">
+            <span class="count-badge" id="communities-count">0</span>
+            <button class="add-btn" id="add-community-btn" data-i18n="add_community">+ Add</button>
+          </div>
+        </div>
+        
+        <div class="add-form hidden" id="add-community-form">
+          <input type="text" id="new-community" data-i18n-placeholder="community_placeholder" placeholder="Community name...">
+          <div class="form-buttons">
+            <button class="btn btn-secondary" id="cancel-community" data-i18n="cancel_button">Cancel</button>
+            <button class="btn btn-primary" id="save-community" data-i18n="save_button">Save</button>
+          </div>
+        </div>
+        
+        <div class="search-box" id="communities-search-box" style="display: none;">
+          <input type="text" id="communities-search" placeholder="Search communities..." class="search-input">
+          <span class="search-icon">🔍</span>
+        </div>
+        
+        <div class="list-container" id="communities-list-container">
+          <div id="communities-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats Tab -->
+    <div class="tab-panel" id="stats-tab">
+      <!-- Main Stats -->
+      <div class="section">
+        <h2>📊 <span data-i18n="stats_summary">Statistics</span></h2>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-value" id="total-blocked">0</div>
+            <div class="stat-label" data-i18n="total_blocked">Total Blocked</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="today-blocked">0</div>
+            <div class="stat-label" data-i18n="blocked_today">Today</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="total-blocked-users">0</div>
+            <div class="stat-label" data-i18n="blocked_users">Blocked Users</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="section">
+        <h2>🔧 <span data-i18n="quick_actions">Quick Actions</span></h2>
+        <div class="action-grid">
+          <button class="action-btn" id="export-data">
+            <span class="action-icon">📤</span>
+            <span data-i18n="export_data">Export Data</span>
+          </button>
+          <button class="action-btn" id="import-data">
+            <span class="action-icon">📥</span>
+            <span data-i18n="import_data">Import Data</span>
+          </button>
+          <button class="action-btn" id="clear-stats">
+            <span class="action-icon">🗑️</span>
+            <span data-i18n="clear_stats">Clear Stats</span>
+          </button>
+          <button class="action-btn danger" id="reset-all">
+            <span class="action-icon">⚠️</span>
+            <span data-i18n="reset_all">Reset All</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Preferences -->
+      <div class="section">
+        <h2>🎨 <span data-i18n="preferences">Preferences</span></h2>
+        <div class="preference-grid">
+          <button class="preference-btn" id="theme-toggle">
+            <span class="theme-icon">🌙</span>
+            <span data-i18n="theme_toggle">Theme</span>
+          </button>
+          <button class="preference-btn" id="language-toggle">
+            <span class="language-icon">🌐</span>
+            <span data-i18n="language_toggle">Language</span>
+          </button>
         </div>
       </div>
     </div>
@@ -219,7 +257,6 @@
     <div id="delete-selected-communities"></div>
     <div id="community-filtering"></div>
     <div id="extension-website"></div>
-    <div id="clear-stats"></div>
   </div>
 
   <script src="popup.js"></script>

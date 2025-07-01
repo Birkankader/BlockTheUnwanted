@@ -1,7 +1,7 @@
 // Modern Twitter Filter Pro - Complete Popup Script
 document.addEventListener('DOMContentLoaded', function() {
   let settings = {};
-  let currentTab = 'keywords';
+  let currentTab = 'filters';
   let selectedItems = {
     keywords: new Set(),
     communities: new Set(),
@@ -316,16 +316,15 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Setup event listeners
   function setupEventListeners() {
+    // Tab navigation
+    document.querySelectorAll('.nav-tab').forEach(tab => {
+      tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+    });
+
     // Master toggle
     const masterToggle = document.getElementById('master-toggle');
     if (masterToggle) {
       masterToggle.addEventListener('change', toggleMasterFilter);
-    }
-
-    // Settings drawer toggle
-    const settingsToggle = document.getElementById('settings-toggle');
-    if (settingsToggle) {
-      settingsToggle.addEventListener('click', toggleSettingsDrawer);
     }
 
     // Update slider values display
@@ -747,19 +746,19 @@ document.addEventListener('DOMContentLoaded', function() {
     await notifyContentScript();
   }
 
-  // Settings drawer toggle
-  function toggleSettingsDrawer() {
-    const toggle = document.getElementById('settings-toggle');
-    const drawer = document.getElementById('settings-drawer');
-    const arrow = toggle.querySelector('.arrow');
+  // Tab switching
+  function switchTab(tabName) {
+    currentTab = tabName;
     
-    if (drawer.classList.contains('hidden')) {
-      drawer.classList.remove('hidden');
-      toggle.classList.add('active');
-    } else {
-      drawer.classList.add('hidden');
-      toggle.classList.remove('active');
-    }
+    // Update tab buttons
+    document.querySelectorAll('.nav-tab').forEach(tab => {
+      tab.classList.toggle('active', tab.dataset.tab === tabName);
+    });
+    
+    // Update tab panels
+    document.querySelectorAll('.tab-panel').forEach(panel => {
+      panel.classList.toggle('active', panel.id === tabName + '-tab');
+    });
   }
 
   // Update slider value display
@@ -1017,10 +1016,10 @@ document.addEventListener('DOMContentLoaded', function() {
       updateSliderValue.call(ratioSlider);
     }
     
-    // Update user analysis settings visibility
-    const userAnalysisSettings = document.getElementById('user-analysis-settings');
-    if (userAnalysisSettings) {
-      userAnalysisSettings.style.display = settings.userAnalysisEnabled !== false ? 'block' : 'none';
+    // Update smart blocking settings visibility
+    const smartBlockingSection = document.getElementById('smart-blocking-section');
+    if (smartBlockingSection) {
+      smartBlockingSection.style.display = settings.userAnalysisEnabled !== false ? 'block' : 'none';
     }
   }
   

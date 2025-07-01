@@ -26,6 +26,7 @@
       --error: #ef4444;
       
       --shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+      --shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.4);
       
       --radius: 8px;
       --radius-small: 4px;
@@ -41,6 +42,15 @@
       color: var(--text-primary);
       font-size: 14px;
       line-height: 1.5;
+    }
+
+    .preview-note {
+      background: var(--accent-primary);
+      color: white;
+      padding: 8px 16px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 500;
     }
 
     .header {
@@ -79,11 +89,60 @@
       margin-top: 2px;
     }
 
+    /* Navigation */
+    .nav-tabs {
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-primary);
+      padding: 0 20px;
+    }
+
+    .nav-container {
+      display: flex;
+      gap: 0;
+    }
+
+    .nav-tab {
+      flex: 1;
+      padding: 12px 16px;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      border-bottom: 2px solid transparent;
+    }
+
+    .tab-icon {
+      font-size: 16px;
+    }
+
+    .nav-tab:hover {
+      color: var(--text-secondary);
+      background: var(--bg-hover);
+    }
+
+    .nav-tab.active {
+      color: var(--accent-primary);
+      border-bottom-color: var(--accent-primary);
+      background: var(--bg-hover);
+    }
+
     .toggle-switch {
       position: relative;
       display: inline-block;
       width: 48px;
       height: 24px;
+    }
+
+    .toggle-switch.mini {
+      width: 40px;
+      height: 20px;
     }
 
     .toggle-switch input {
@@ -104,6 +163,10 @@
       transition: all 0.3s ease;
     }
 
+    .toggle-slider.mini {
+      border-radius: 10px;
+    }
+
     .toggle-slider:before {
       position: absolute;
       content: "";
@@ -117,6 +180,13 @@
       box-shadow: var(--shadow);
     }
 
+    .toggle-slider.mini:before {
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+    }
+
     input:checked + .toggle-slider {
       background: var(--success);
     }
@@ -125,8 +195,22 @@
       transform: translateX(24px);
     }
 
+    input:checked + .toggle-slider.mini:before {
+      transform: translateX(20px);
+    }
+
     .content {
       padding: 0;
+      overflow-y: auto;
+      max-height: calc(600px - 140px);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
     }
 
     .section {
@@ -151,8 +235,8 @@
     .filter-card {
       display: flex;
       align-items: center;
-      gap: 12px;
-      padding: 14px;
+      justify-content: space-between;
+      padding: 16px;
       background: var(--bg-card);
       border: 1px solid var(--border-primary);
       border-radius: var(--radius);
@@ -176,23 +260,6 @@
     .filter-desc {
       font-size: 12px;
       color: var(--text-secondary);
-    }
-
-    .toggle-slider.mini {
-      width: 32px;
-      height: 16px;
-      border-radius: 8px;
-    }
-
-    .toggle-slider.mini:before {
-      height: 12px;
-      width: 12px;
-      left: 2px;
-      bottom: 2px;
-    }
-
-    input:checked + .toggle-slider.mini:before {
-      transform: translateX(16px);
     }
 
     .section-header {
@@ -240,67 +307,116 @@
       background: var(--accent-hover);
     }
 
-    .stats-row {
+    .stats-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 12px;
     }
 
-    .stat-item {
+    .stat-card {
       text-align: center;
-      padding: 16px;
+      padding: 20px 16px;
       background: var(--bg-card);
       border: 1px solid var(--border-primary);
       border-radius: var(--radius);
+      transition: all 0.2s ease;
+    }
+
+    .stat-card:hover {
+      background: var(--bg-hover);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-hover);
     }
 
     .stat-value {
-      font-size: 24px;
-      font-weight: 600;
+      font-size: 28px;
+      font-weight: 700;
       color: var(--accent-primary);
-      margin-bottom: 4px;
+      margin-bottom: 6px;
     }
 
     .stat-label {
       font-size: 12px;
       color: var(--text-secondary);
       font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
     }
 
-    .settings-toggle {
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .action-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 16px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-primary);
+      border-radius: var(--radius);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .action-btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--border-secondary);
+      transform: translateY(-2px);
+    }
+
+    .action-btn.danger {
+      border-color: rgba(239, 68, 68, 0.3);
+      color: var(--error);
+    }
+
+    .action-btn.danger:hover {
+      background: var(--error);
+      color: white;
+      border-color: var(--error);
+    }
+
+    .action-icon {
+      font-size: 20px;
+    }
+
+    .preference-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .preference-btn {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      gap: 8px;
       padding: 12px 16px;
       background: var(--bg-card);
       border: 1px solid var(--border-primary);
       border-radius: var(--radius);
+      color: var(--text-secondary);
       cursor: pointer;
       transition: all 0.2s ease;
-      margin-bottom: 16px;
-    }
-
-    .settings-toggle:hover {
-      background: var(--bg-hover);
-    }
-
-    .arrow {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .preview-note {
-      background: var(--accent-primary);
-      color: white;
-      padding: 8px 16px;
-      text-align: center;
-      font-size: 12px;
+      font-size: 13px;
+      justify-content: center;
       font-weight: 500;
+    }
+
+    .preference-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+      border-color: var(--border-secondary);
     }
   </style>
 </head>
 <body>
-  <div class="preview-note">Preview of New Minimal UI Design</div>
+  <div class="preview-note">Minimal Tabbed UI Design - Turkish User Request</div>
   
   <!-- Header -->
   <div class="header">
@@ -319,97 +435,192 @@
     </div>
   </div>
 
+  <!-- Navigation -->
+  <nav class="nav-tabs">
+    <div class="nav-container">
+      <button class="nav-tab active" data-tab="filters">
+        <span class="tab-icon">🔧</span>
+        <span>Filters</span>
+      </button>
+      <button class="nav-tab" data-tab="keywords">
+        <span class="tab-icon">🔑</span>
+        <span>Keywords</span>
+      </button>
+      <button class="nav-tab" data-tab="stats">
+        <span class="tab-icon">📊</span>
+        <span>Stats</span>
+      </button>
+    </div>
+  </nav>
+
   <!-- Main Content -->
   <main class="content">
-    <!-- Quick Filters -->
-    <div class="section quick-filters">
-      <h2>🔧 Quick Filters</h2>
-      <div class="filter-grid">
-        <div class="filter-card">
-          <label class="filter-toggle">
-            <input type="checkbox" checked>
-            <span class="toggle-slider mini"></span>
-          </label>
-          <div class="filter-info">
-            <div class="filter-title">Text Analysis</div>
-            <div class="filter-desc">Block by keywords</div>
+    <!-- Filters Tab -->
+    <div class="tab-panel active" id="filters-tab">
+      <div class="section">
+        <h2>⚡ Quick Filters</h2>
+        <div class="filter-grid">
+          <div class="filter-card">
+            <div class="filter-info">
+              <div class="filter-title">Text Analysis</div>
+              <div class="filter-desc">Block by keywords</div>
+            </div>
+            <label class="toggle-switch mini">
+              <input type="checkbox" checked>
+              <span class="toggle-slider mini"></span>
+            </label>
+          </div>
+          
+          <div class="filter-card">
+            <div class="filter-info">
+              <div class="filter-title">Image OCR</div>
+              <div class="filter-desc">Scan images for text</div>
+            </div>
+            <label class="toggle-switch mini">
+              <input type="checkbox" checked>
+              <span class="toggle-slider mini"></span>
+            </label>
+          </div>
+          
+          <div class="filter-card">
+            <div class="filter-info">
+              <div class="filter-title">Smart Blocking</div>
+              <div class="filter-desc">Auto-block problematic users</div>
+            </div>
+            <label class="toggle-switch mini">
+              <input type="checkbox" checked>
+              <span class="toggle-slider mini"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-header">
+          <h2>🚫 Blocked Users</h2>
+          <div class="section-actions">
+            <span class="count-badge">5</span>
+            <button class="add-btn">Clear</button>
+          </div>
+        </div>
+        <div style="color: var(--text-muted); text-align: center; padding: 20px; font-size: 13px;">
+          5 users automatically blocked
+        </div>
+      </div>
+    </div>
+
+    <!-- Keywords Tab -->
+    <div class="tab-panel" id="keywords-tab">
+      <div class="section">
+        <div class="section-header">
+          <h2>🔑 Keywords</h2>
+          <div class="section-actions">
+            <span class="count-badge">3</span>
+            <button class="add-btn">+ Add</button>
           </div>
         </div>
         
-        <div class="filter-card">
-          <label class="filter-toggle">
-            <input type="checkbox" checked>
-            <span class="toggle-slider mini"></span>
-          </label>
-          <div class="filter-info">
-            <div class="filter-title">Image OCR</div>
-            <div class="filter-desc">Scan images for text</div>
+        <div style="background: var(--bg-card); border: 1px solid var(--border-primary); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
+          <div style="font-size: 13px;">cryptocurrency</div>
+          <button style="background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: var(--radius-small); font-size: 14px;">✕</button>
+        </div>
+        <div style="background: var(--bg-card); border: 1px solid var(--border-primary); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
+          <div style="font-size: 13px;">spam</div>
+          <button style="background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: var(--radius-small); font-size: 14px;">✕</button>
+        </div>
+        <div style="background: var(--bg-card); border: 1px solid var(--border-primary); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
+          <div style="font-size: 13px;">politics</div>
+          <button style="background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: var(--radius-small); font-size: 14px;">✕</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-header">
+          <h2>👥 Communities</h2>
+          <div class="section-actions">
+            <span class="count-badge">1</span>
+            <button class="add-btn">+ Add</button>
           </div>
         </div>
         
-        <div class="filter-card">
-          <label class="filter-toggle">
-            <input type="checkbox" checked>
-            <span class="toggle-slider mini"></span>
-          </label>
-          <div class="filter-info">
-            <div class="filter-title">Smart Blocking</div>
-            <div class="filter-desc">Auto-block problematic users</div>
+        <div style="background: var(--bg-card); border: 1px solid var(--border-primary); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
+          <div style="font-size: 13px;">r/spam</div>
+          <button style="background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: var(--radius-small); font-size: 14px;">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats Tab -->
+    <div class="tab-panel" id="stats-tab">
+      <div class="section">
+        <h2>📊 Statistics</h2>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-value">127</div>
+            <div class="stat-label">Total Blocked</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value">12</div>
+            <div class="stat-label">Today</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value">5</div>
+            <div class="stat-label">Blocked Users</div>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- Keywords Section -->
-    <div class="section">
-      <div class="section-header">
-        <h2>🔑 Keywords</h2>
-        <div class="section-actions">
-          <span class="count-badge">3</span>
-          <button class="add-btn">+ Add</button>
+      <div class="section">
+        <h2>🔧 Quick Actions</h2>
+        <div class="action-grid">
+          <button class="action-btn">
+            <span class="action-icon">📤</span>
+            <span>Export Data</span>
+          </button>
+          <button class="action-btn">
+            <span class="action-icon">📥</span>
+            <span>Import Data</span>
+          </button>
+          <button class="action-btn">
+            <span class="action-icon">🗑️</span>
+            <span>Clear Stats</span>
+          </button>
+          <button class="action-btn danger">
+            <span class="action-icon">⚠️</span>
+            <span>Reset All</span>
+          </button>
         </div>
       </div>
-      
-      <div style="background: var(--bg-card); border: 1px solid var(--border-primary); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
-        <div style="font-size: 13px;">cryptocurrency</div>
-        <button style="background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: var(--radius-small); font-size: 14px;">✕</button>
-      </div>
-      <div style="background: var(--bg-card); border: 1px solid var(--border-primary); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
-        <div style="font-size: 13px;">spam</div>
-        <button style="background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: var(--radius-small); font-size: 14px;">✕</button>
-      </div>
-      <div style="background: var(--bg-card); border: 1px solid var(--border-primary); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
-        <div style="font-size: 13px;">politics</div>
-        <button style="background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: var(--radius-small); font-size: 14px;">✕</button>
-      </div>
-    </div>
 
-    <!-- Stats Summary -->
-    <div class="section">
-      <h2>📊 Summary</h2>
-      <div class="stats-row">
-        <div class="stat-item">
-          <div class="stat-value">127</div>
-          <div class="stat-label">Blocked</div>
+      <div class="section">
+        <h2>🎨 Preferences</h2>
+        <div class="preference-grid">
+          <button class="preference-btn">
+            <span>🌙</span>
+            <span>Theme</span>
+          </button>
+          <button class="preference-btn">
+            <span>🌐</span>
+            <span>Language</span>
+          </button>
         </div>
-        <div class="stat-item">
-          <div class="stat-value">12</div>
-          <div class="stat-label">Today</div>
-        </div>
-        <div class="stat-item">
-          <div class="stat-value">5</div>
-          <div class="stat-label">Users</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Settings Drawer -->
-    <div class="section">
-      <div class="settings-toggle">
-        <span>⚙️ Advanced Settings</span>
-        <span class="arrow">▼</span>
       </div>
     </div>
   </main>
+
+  <script>
+    // Simple tab functionality for preview
+    document.querySelectorAll('.nav-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        // Update active tab
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        
+        // Update active panel
+        document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.remove('active'));
+        document.getElementById(tab.dataset.tab + '-tab').classList.add('active');
+      });
+    });
+  </script>
 </body>
 </html>
