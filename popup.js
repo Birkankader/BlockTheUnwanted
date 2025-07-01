@@ -489,7 +489,7 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('reset-settings').addEventListener('click', resetAllSettings);
     document.getElementById('visit-website').addEventListener('click', openExtensionWebsite);
     document.getElementById('report-issue').addEventListener('click', () => {
-      chrome.tabs.create({ url: 'https://github.com/blocktheunwanted/twitter-filter/issues' });
+      chrome.tabs.create({ url: 'https://blocktheunwanted.birkankader.dev/#features' });
     });
   }
 

@@ -3412,6 +3412,7 @@
 
   // Quick block button for selected text
   let quickBlockButton = null;
+  let isQuickBlockVisible = false;
   
   function createQuickBlockButton() {
     if (quickBlockButton) return quickBlockButton;
@@ -3439,7 +3440,7 @@
     `;
     
     button.style.cssText = `
-      position: fixed;
+      position: absolute;
       z-index: 10000;
       opacity: 0;
       transform: translateY(5px);
@@ -3466,6 +3467,7 @@
   
   function showQuickBlockButton(selectedText, x, y) {
     const button = createQuickBlockButton();
+    isQuickBlockVisible = true;
     
     // Update button text based on selection
     const span = button.querySelector('span:last-child');
@@ -3475,20 +3477,29 @@
       span.textContent = t('block_text', 'Block: ') + selectedText;
     }
     
+    // Calculate position relative to scroll
+    const scrollX = window.pageXOffset || document.documentElement.scrollLeft;
+    const scrollY = window.pageYOffset || document.documentElement.scrollTop;
+    
     // Position button with better calculations
     const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
     const buttonWidth = 150; // Approximate button width
     const buttonHeight = 40; // Approximate button height
     
-    // Ensure button stays within viewport
-    let finalX = x - buttonWidth / 2;
-    let finalY = y - buttonHeight - 10;
+    // Calculate final position
+    let finalX = x + scrollX - buttonWidth / 2;
+    let finalY = y + scrollY - buttonHeight - 10;
     
-    // Adjust if too close to edges
-    if (finalX < 10) finalX = 10;
-    if (finalX + buttonWidth > viewportWidth - 10) finalX = viewportWidth - buttonWidth - 10;
-    if (finalY < 10) finalY = y + 20; // Show below selection if no room above
+    // Ensure button stays within viewport horizontally
+    if (finalX < scrollX + 10) finalX = scrollX + 10;
+    if (finalX + buttonWidth > scrollX + viewportWidth - 10) {
+      finalX = scrollX + viewportWidth - buttonWidth - 10;
+    }
+    
+    // If too close to top, show below selection
+    if (finalY < scrollY + 10) {
+      finalY = y + scrollY + 25;
+    }
     
     button.style.left = finalX + 'px';
     button.style.top = finalY + 'px';
@@ -3547,62 +3558,94 @@
   
   function hideQuickBlockButton() {
     clearTimeout(window.quickBlockShowTimeout);
+    isQuickBlockVisible = false;
     if (quickBlockButton) {
       quickBlockButton.style.opacity = '0';
       quickBlockButton.style.transform = 'translateY(5px)';
       quickBlockButton.style.pointerEvents = 'none';
       
       setTimeout(() => {
-        if (quickBlockButton) {
+        if (quickBlockButton && !isQuickBlockVisible) {
           quickBlockButton.style.display = 'none';
         }
       }, 200);
     }
   }
   
-  // Debounce function for selection
-  function debounceSelection(func, wait) {
-    let timeout;
-    return function executedFunction(...args) {
-      const later = () => {
-        clearTimeout(timeout);
-        func(...args);
-      };
-      clearTimeout(timeout);
-      timeout = setTimeout(later, wait);
-    };
-  }
+  // Listen for text selection with better handling
+  let selectionTimeout;
   
-  // Listen for text selection with debounce
-  const handleTextSelection = debounceSelection((e) => {
+  function handleSelection() {
     const selection = window.getSelection();
     const selectedText = selection.toString().trim();
     
-    // Check if text is selected and we're on a tweet
+    // Check if text is selected and valid
     if (selectedText && selectedText.length > 0 && selectedText.length < 100) {
-      // Check if selection is within a tweet
-      const tweet = e.target.closest('[data-testid="tweet"], article[role="article"]');
-      if (tweet) {
+      // Get selection range
+      if (selection.rangeCount > 0) {
         const range = selection.getRangeAt(0);
         const rect = range.getBoundingClientRect();
         
-        // Show button at selection position
-        showQuickBlockButton(selectedText, rect.left + rect.width / 2, rect.top + window.scrollY);
-      } else {
-        hideQuickBlockButton();
+        // Check if selection is within a tweet
+        const container = range.commonAncestorContainer;
+        const element = container.nodeType === Node.TEXT_NODE ? container.parentElement : container;
+        const tweet = element.closest('[data-testid="tweet"], article[role="article"]');
+        
+        if (tweet && rect.width > 0 && rect.height > 0) {
+          // Show button at selection position
+          showQuickBlockButton(
+            selectedText, 
+            rect.left + rect.width / 2, 
+            rect.top
+          );
+          return;
+        }
       }
-    } else {
-      hideQuickBlockButton();
     }
-  }, 200);
+    
+    // Hide if no valid selection
+    hideQuickBlockButton();
+  }
   
-  document.addEventListener('mouseup', handleTextSelection);
+  // Handle text selection events
+  document.addEventListener('mouseup', (e) => {
+    // Don't hide if clicking on the quick block button
+    if (e.target.closest('#twitter-filter-quick-block')) {
+      return;
+    }
+    
+    // Clear previous timeout
+    clearTimeout(selectionTimeout);
+    
+    // Check selection after a short delay
+    selectionTimeout = setTimeout(() => {
+      handleSelection();
+    }, 50);
+  });
   
-  // Hide button on scroll or click outside
-  document.addEventListener('scroll', hideQuickBlockButton, true);
-  document.addEventListener('click', (e) => {
+  // Also check on selection change (for keyboard selection)
+  document.addEventListener('selectionchange', () => {
+    clearTimeout(selectionTimeout);
+    selectionTimeout = setTimeout(() => {
+      handleSelection();
+    }, 200);
+  });
+  
+  // Hide button on scroll
+  let scrollTimeout;
+  document.addEventListener('scroll', () => {
+    if (isQuickBlockVisible) {
+      clearTimeout(scrollTimeout);
+      scrollTimeout = setTimeout(() => {
+        hideQuickBlockButton();
+      }, 150);
+    }
+  }, true);
+  
+  // Hide on click outside
+  document.addEventListener('mousedown', (e) => {
     if (!e.target.closest('#twitter-filter-quick-block')) {
-      setTimeout(hideQuickBlockButton, 100); // Small delay to prevent immediate hide
+      hideQuickBlockButton();
     }
   });
 
