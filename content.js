@@ -6,7 +6,7 @@
 
   // Çeviri fonksiyonu - languages.js'den yüklenen global fonksiyonu kullan
   function waitForTranslations() {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       if (typeof window.t === 'function') {
         resolve();
         return;
@@ -14,46 +14,59 @@
       
       let attempts = 0;
       const maxAttempts = 50;
+      const timeout = setTimeout(() => {
+        console.warn('[Twitter Filter] Translation system timeout after 2.5 seconds');
+        createFallbackTranslation();
+        resolve();
+      }, 2500); // 2.5 second timeout to prevent infinite waiting
       
       const checkForTranslations = () => {
         attempts++;
         if (typeof window.t === 'function') {
+          clearTimeout(timeout);
           resolve();
         } else if (attempts >= maxAttempts) {
+          clearTimeout(timeout);
           console.warn('[Twitter Filter] Çeviri sistemi yüklenemedi, İngilizce fallback kullanılacak');
-          // Basit fallback fonksiyonu
-                     window.t = function(key, fallback) {
-             const simpleFallbacks = {
-               'blocked_by_keyword': 'Blocked by keyword',
-               'blocked_by_community': 'Blocked by community',
-               'blocked_by_ocr': 'Blocked by image content',
-               'blocked_by_video': 'Blocked by video content',
-               'show_content': 'Show Content',
-               'detected_keywords': 'Detected keywords',
-               'text_analysis': 'Text Analysis',
-               'image_ocr': 'Image OCR',
-               'video_analysis': 'Video Analysis',
-               'community_blocking': 'Community Blocking',
-               'blocked_keyword_detected': 'Blocked keyword detected',
-               'blocked_community_content': 'Blocked community content',
-               'text_contains_blocked_keywords': 'Text contains blocked keywords',
-               'image_ocr_detected_blocked': 'Image OCR detected blocked content',
-               'video_analysis_detected_blocked': 'Video analysis detected blocked content',
-               'community_prefix': 'Community:',
-               'following_community_prefix': 'Following Community:',
-               'member_following_prefix': 'Member following',
-               'member_following_filtered': 'Member following filtered content',
-               'community_id_prefix': 'Community ID:',
-               'confidence_suffix': '% confidence'
-             };
-             console.log(`[Twitter Filter] 🆘 FALLBACK çeviri kullanıldı: ${key} -> ${simpleFallbacks[key] || fallback || key}`);
-             return simpleFallbacks[key] || fallback || key;
-           };
+          createFallbackTranslation();
           resolve();
         } else {
           setTimeout(checkForTranslations, 50);
         }
       };
+
+      function createFallbackTranslation() {
+        // Basit fallback fonksiyonu
+        window.t = function(key, fallback) {
+          const simpleFallbacks = {
+            'blocked_by_keyword': 'Blocked by keyword',
+            'blocked_by_community': 'Blocked by community',
+            'blocked_by_ocr': 'Blocked by image content',
+            'blocked_by_video': 'Blocked by video content',
+            'show_content': 'Show Content',
+            'detected_keywords': 'Detected keywords',
+            'text_analysis': 'Text Analysis',
+            'image_ocr': 'Image OCR',
+            'video_analysis': 'Video Analysis',
+            'community_blocking': 'Community Blocking',
+            'blocked_keyword_detected': 'Blocked keyword detected',
+            'blocked_community_content': 'Blocked community content',
+            'text_contains_blocked_keywords': 'Text contains blocked keywords',
+            'image_ocr_detected_blocked': 'Image OCR detected blocked content',
+            'video_analysis_detected_blocked': 'Video analysis detected blocked content',
+            'community_prefix': 'Community:',
+            'following_community_prefix': 'Following Community:',
+            'member_following_prefix': 'Member following',
+            'member_following_filtered': 'Member following filtered content',
+            'community_id_prefix': 'Community ID:',
+            'confidence_suffix': '% confidence'
+          };
+          if (debugMode && attempts > 30) {
+            console.log(`[Twitter Filter] 🆘 FALLBACK çeviri kullanıldı: ${key} -> ${simpleFallbacks[key] || fallback || key}`);
+          }
+          return simpleFallbacks[key] || fallback || key;
+        };
+      }
       
       checkForTranslations();
     });
@@ -186,45 +199,79 @@
     });
   }
 
+  // Promise synchronization for analyzer initialization
+  let analyzerInitializationPromise = null;
+  let analyzerInitializationLock = false;
+
   // Wait for all scripts to load, then check analyzers
   function waitForAnalyzers() {
-    return new Promise((resolve) => {
+    // Return existing promise if initialization is in progress
+    if (analyzerInitializationPromise) {
+      return analyzerInitializationPromise;
+    }
+
+    analyzerInitializationPromise = new Promise((resolve) => {
+      if (analyzerInitializationLock) {
+        // Another initialization is in progress, wait for it
+        const checkLock = () => {
+          if (!analyzerInitializationLock) {
+            resolve(!!window.localContentAnalyzer && !!window.premiumContentAnalyzer);
+          } else {
+            setTimeout(checkLock, 50);
+          }
+        };
+        checkLock();
+        return;
+      }
+
+      analyzerInitializationLock = true;
       let attempts = 0;
       const maxAttempts = 100; // Increased timeout for OCR loading
       
       function check() {
         attempts++;
-        console.log(`[Twitter Filter] Checking analyzers (attempt ${attempts}/${maxAttempts})`);
+        if (attempts % 10 === 0 || attempts === 1) { // Log every 10th attempt to reduce console spam
+          console.log(`[Twitter Filter] Checking analyzers (attempt ${attempts}/${maxAttempts})`);
+        }
         
         const hasLocal = !!window.LocalContentAnalyzer;
         const hasPremium = !!window.PremiumContentAnalyzer;
         const hasTesseract = typeof Tesseract !== 'undefined';
         const hasFaceApi = typeof faceapi !== 'undefined';
         
-        console.log('[Twitter Filter] Library status:', {
-          LocalContentAnalyzer: hasLocal,
-          PremiumContentAnalyzer: hasPremium,
-          Tesseract: hasTesseract,
-          faceapi: hasFaceApi
-        });
+        if (attempts % 20 === 0 || attempts === 1) { // Log library status less frequently
+          console.log('[Twitter Filter] Library status:', {
+            LocalContentAnalyzer: hasLocal,
+            PremiumContentAnalyzer: hasPremium,
+            Tesseract: hasTesseract,
+            faceapi: hasFaceApi
+          });
+        }
         
         // Only require the analyzer classes to be loaded
         if (hasLocal && hasPremium) {
           console.log('[Twitter Filter] Analyzer classes loaded, initializing...');
           
-          // Initialize the analyzers
+          // Initialize the analyzers with synchronization
           try {
-            window.localContentAnalyzer = new window.LocalContentAnalyzer();
-            window.premiumContentAnalyzer = new window.PremiumContentAnalyzer();
+            if (!window.localContentAnalyzer) {
+              window.localContentAnalyzer = new window.LocalContentAnalyzer();
+            }
+            if (!window.premiumContentAnalyzer) {
+              window.premiumContentAnalyzer = new window.PremiumContentAnalyzer();
+            }
             console.log('[Twitter Filter] Analyzers instantiated successfully');
+            analyzerInitializationLock = false;
             resolve(true);
           } catch (error) {
             console.error('[Twitter Filter] Failed to instantiate analyzers:', error);
+            analyzerInitializationLock = false;
             resolve(false);
           }
         } else if (attempts >= maxAttempts) {
           console.error('[Twitter Filter] Timeout waiting for analyzer classes');
           console.error('[Twitter Filter] Final status - Local:', hasLocal, 'Premium:', hasPremium);
+          analyzerInitializationLock = false;
           resolve(false);
         } else {
           setTimeout(check, 200);
@@ -233,6 +280,8 @@
       
       check();
     });
+
+    return analyzerInitializationPromise;
   }
 
   // Initialize after analyzers are ready
@@ -252,10 +301,48 @@
   let debugMode = true;
   let filteredCount = 0;
   let observer = null;
+  // Cache management with size limits and automatic cleanup
+  const MAX_CACHE_SIZE = 100;
   let ocrAnalysisCache = new Map();
   let videoAnalysisCache = new Map();
   let imageOcrResults = new Map(); // imageUrl -> {keywords, tweetElement, reason, extractedText}
   let videoAnalysisResults = new Map(); // videoUrl -> {keywords, tweetElement, reason, transcript}
+
+  // Cache cleanup utility
+  function cleanupCache(cache, maxSize = MAX_CACHE_SIZE) {
+    if (cache.size > maxSize) {
+      const keysToDelete = Array.from(cache.keys()).slice(0, cache.size - maxSize);
+      keysToDelete.forEach(key => cache.delete(key));
+      console.log(`[Twitter Filter] Cache cleaned up, removed ${keysToDelete.length} old entries`);
+    }
+  }
+
+  // Periodic cache cleanup
+  setInterval(() => {
+    cleanupCache(ocrAnalysisCache);
+    cleanupCache(videoAnalysisCache);
+    cleanupCache(imageOcrResults);
+    cleanupCache(videoAnalysisResults);
+    
+    // Additional memory cleanup for DOM cache
+    if (domQueryCache && domQueryCache.size > MAX_CACHE_ENTRIES) {
+      // Remove expired entries based on timestamps
+      const now = Date.now();
+      const expiredKeys = [];
+      
+      for (const [key, entry] of domQueryCache.entries()) {
+        if ((now - entry.timestamp) > CACHE_DURATION * 5) { // 5x normal duration for cleanup
+          expiredKeys.push(key);
+        }
+      }
+      
+      expiredKeys.forEach(key => domQueryCache.delete(key));
+      
+      if (expiredKeys.length > 0 && debugMode) {
+        console.log(`[Twitter Filter] Periodic DOM cache cleanup: removed ${expiredKeys.length} expired entries`);
+      }
+    }
+  }, 60000); // Clean up every minute
   let confidenceThreshold = 0.8; // Default 80%
   let ocrEnabled = true;
   let speechToTextEnabled = true;
@@ -2106,11 +2193,73 @@
     });
   }
 
+  // DOM query cache for performance optimization - FIXED: Per-selector timestamp and live element tracking
+  let domQueryCache = new Map();
+  const CACHE_DURATION = 200; // 200ms cache
+  const MAX_CACHE_ENTRIES = 10;
+
+  // Enhanced cache entry structure with per-selector timestamps and validation
+  function getCachedElements(selector) {
+    const now = Date.now();
+    const cacheKey = selector;
+    
+    // Check if we have a valid cached entry for this specific selector
+    if (domQueryCache.has(cacheKey)) {
+      const cacheEntry = domQueryCache.get(cacheKey);
+      const isExpired = (now - cacheEntry.timestamp) >= CACHE_DURATION;
+      
+      // Validate cached elements are still in DOM and fresh
+      if (!isExpired && cacheEntry.elements && cacheEntry.elements.length > 0) {
+        // Quick validation: check if first element is still in DOM
+        const firstElement = cacheEntry.elements[0];
+        if (firstElement && document.contains(firstElement)) {
+          // Convert back to live array for consistent behavior
+          return Array.from(cacheEntry.elements);
+        }
+      }
+    }
+    
+    // Cache miss or invalid/expired cache - perform fresh DOM query
+    const elements = Array.from(document.querySelectorAll(selector)); // Convert to Array immediately
+    
+    // Store with per-selector timestamp
+    domQueryCache.set(cacheKey, {
+      elements: elements,
+      timestamp: now,
+      selector: selector
+    });
+    
+    // Clean up cache if it gets too large (LRU-style cleanup)
+    if (domQueryCache.size > MAX_CACHE_ENTRIES) {
+      // Remove oldest entries
+      const sortedEntries = Array.from(domQueryCache.entries())
+        .sort((a, b) => a[1].timestamp - b[1].timestamp);
+      
+      // Remove the oldest half
+      const toRemove = sortedEntries.slice(0, Math.floor(sortedEntries.length / 2));
+      toRemove.forEach(([key]) => domQueryCache.delete(key));
+      
+      if (debugMode) {
+        console.log(`[Twitter Filter] DOM cache cleanup: removed ${toRemove.length} old entries`);
+      }
+    }
+    
+    return elements;
+  }
+
+  // Clear DOM cache when significant DOM changes occur
+  function invalidateDOMCache() {
+    domQueryCache.clear();
+    if (debugMode) {
+      console.log('[Twitter Filter] DOM cache invalidated due to significant DOM changes');
+    }
+  }
+
   // Enhanced tweet processing with comprehensive content analysis
   async function processTweets() {
     const startTime = performance.now();
     
-    // Twitter uses various selectors for tweets, try multiple patterns
+    // Twitter uses various selectors for tweets, try multiple patterns with caching
     const tweetSelectors = [
       '[data-testid="tweet"]',
       '[data-testid="cellInnerDiv"] article',
@@ -2119,7 +2268,7 @@
     
     let tweets = [];
     for (const selector of tweetSelectors) {
-      const found = document.querySelectorAll(selector);
+      const found = getCachedElements(selector);
       if (found.length > 0) {
         tweets = Array.from(found);
         break;
@@ -2244,15 +2393,19 @@
                 console.log(`[Twitter Filter] Image contains blocked keywords:`, ocrResult.keywords);
               }
               
-              // Store OCR result for keyword change handling
+              // Store OCR result for keyword change handling with cache management
               const ocrReasonText = `${t('image_ocr_detected_blocked', 'Image OCR detected blocked content')} (${Math.round(ocrResult.confidence * 100)}${t('confidence_suffix', '% confidence')})`;
               imageOcrResults.set(imageUrl, {
                 keywords: [...ocrResult.keywords], // Copy array
                 tweetElement: tweet,
                 reason: ocrReasonText,
                 extractedText: ocrResult.extractedText,
-                confidence: ocrResult.confidence
+                confidence: ocrResult.confidence,
+                timestamp: Date.now() // Add timestamp for cache cleanup
               });
+              
+              // Clean up cache if it gets too large
+              cleanupCache(imageOcrResults);
               
               analysisResults.push({
                 type: 'image',
@@ -2286,15 +2439,19 @@
                 console.log(`[Twitter Filter] Video contains blocked keywords:`, videoResult.keywords);
               }
               
-              // Store video result for keyword change handling
+              // Store video result for keyword change handling with cache management
               const videoReasonText = `${t('video_analysis_detected_blocked', 'Video analysis detected blocked content')} (${Math.round(videoResult.confidence * 100)}${t('confidence_suffix', '% confidence')})`;
               videoAnalysisResults.set(videoUrl, {
                 keywords: [...videoResult.keywords], // Copy array
                 tweetElement: tweet,
                 reason: videoReasonText,
                 transcript: videoResult.transcript,
-                confidence: videoResult.confidence
+                confidence: videoResult.confidence,
+                timestamp: Date.now() // Add timestamp for cache cleanup
               });
+              
+              // Clean up cache if it gets too large
+              cleanupCache(videoAnalysisResults);
               
               analysisResults.push({
                 type: 'video',
@@ -2372,7 +2529,10 @@
         ocrAnalysisCache.clear();
         videoAnalysisCache.clear();
         
-        console.log('[Twitter Filter] 🧹 Cleared analysis caches for fresh OCR/video analysis with new keywords');
+        // Clear DOM cache to ensure fresh queries after settings change
+        invalidateDOMCache();
+        
+        console.log('[Twitter Filter] 🧹 Cleared analysis caches and DOM cache for fresh analysis with new keywords');
         
         // Re-evaluate all tweets with new settings first
         reEvaluateAllTweets();
@@ -2605,6 +2765,43 @@
         },
         updateAllThemes: () => {
           updateAllFilterThemes();
+        },
+        // DOM cache debugging functions
+        getDOMCacheStats: () => {
+          const stats = {
+            size: domQueryCache.size,
+            entries: Array.from(domQueryCache.entries()).map(([selector, entry]) => ({
+              selector,
+              elementCount: entry.elements.length,
+              age: Date.now() - entry.timestamp,
+              expired: (Date.now() - entry.timestamp) >= CACHE_DURATION
+            }))
+          };
+          console.log('[Twitter Filter] DOM Cache Stats:', stats);
+          return stats;
+        },
+        clearDOMCache: () => {
+          invalidateDOMCache();
+          return 'DOM cache cleared';
+        },
+        testDOMCache: (selector = '[data-testid="tweet"]') => {
+          console.log(`[Twitter Filter] Testing DOM cache with selector: ${selector}`);
+          const start = performance.now();
+          const elements1 = getCachedElements(selector);
+          const time1 = performance.now() - start;
+          
+          const start2 = performance.now();
+          const elements2 = getCachedElements(selector);
+          const time2 = performance.now() - start2;
+          
+          const result = {
+            firstQuery: { time: time1, count: elements1.length },
+            secondQuery: { time: time2, count: elements2.length },
+            cacheHit: time2 < time1,
+            speedup: time1 / time2
+          };
+          console.log('[Twitter Filter] DOM Cache Test Result:', result);
+          return result;
         }
       };
       
@@ -2617,6 +2814,9 @@
       console.log('  window.twitterFilterDebug.detectTheme() - Şu anki temayı algıla');
       console.log('  window.twitterFilterDebug.updateAllMessages() - Tüm filtreleri yeniden çevir');
       console.log('  window.twitterFilterDebug.updateAllThemes() - Tüm filtre temalarını güncelle');
+      console.log('  window.twitterFilterDebug.getDOMCacheStats() - DOM cache istatistikleri');
+      console.log('  window.twitterFilterDebug.clearDOMCache() - DOM cache\'i temizle');
+      console.log('  window.twitterFilterDebug.testDOMCache() - DOM cache performansını test et');
     
     await loadSettings();
     
@@ -2650,9 +2850,10 @@
     // Process existing tweets
     processTweets();
     
-    // Set up mutation observer for new tweets
+    // Set up mutation observer for new tweets with DOM cache invalidation
     observer = new MutationObserver((mutations) => {
       let shouldProcess = false;
+      let significantChange = false;
       
       mutations.forEach(mutation => {
         if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
@@ -2666,11 +2867,28 @@
                 node.matches('article[role="article"]')
               )) {
                 shouldProcess = true;
+                significantChange = true; // New tweets = significant DOM change
+              }
+              
+              // Also check for other significant DOM changes
+              if (mutation.addedNodes.length > 3 || // Many nodes added
+                  (node.children && node.children.length > 5)) { // Large element added
+                significantChange = true;
               }
             }
           });
         }
+        
+        // Handle removed nodes that might affect cache validity
+        if (mutation.type === 'childList' && mutation.removedNodes.length > 2) {
+          significantChange = true;
+        }
       });
+      
+      // Invalidate DOM cache on significant changes
+      if (significantChange) {
+        invalidateDOMCache();
+      }
       
       if (shouldProcess) {
         // Debounce processing to avoid excessive calls
@@ -2683,6 +2901,41 @@
     observer.observe(document.body, {
       childList: true,
       subtree: true
+    });
+
+    // Add proper cleanup on page unload
+    window.addEventListener('beforeunload', () => {
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+      // Clean up timers
+      if (window.twitterFilterTimeout) {
+        clearTimeout(window.twitterFilterTimeout);
+        window.twitterFilterTimeout = null;
+      }
+      // Clean up analyzer resources
+      if (currentAnalyzer && typeof currentAnalyzer.cleanup === 'function') {
+        currentAnalyzer.cleanup();
+      }
+    });
+
+    // Add visibility change listener for performance
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        // Pause processing when tab is not visible
+        if (observer) {
+          observer.disconnect();
+        }
+      } else {
+        // Resume processing when tab becomes visible
+        if (observer && document.body) {
+          observer.observe(document.body, {
+            childList: true,
+            subtree: true
+          });
+        }
+      }
     });
     
     if (debugMode) {

@@ -443,32 +443,57 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('language-toggle').addEventListener('click', handleLanguageToggle);
   }
 
-  // Setup search listeners
+  // Debounce utility for performance optimization
+  function debounce(func, wait) {
+    let timeout;
+    return function executedFunction(...args) {
+      const later = () => {
+        clearTimeout(timeout);
+        func(...args);
+      };
+      clearTimeout(timeout);
+      timeout = setTimeout(later, wait);
+    };
+  }
+
+  // Setup search listeners with debouncing
   function setupSearchListeners() {
-    // Keywords search
+    // Keywords search with debouncing for better performance
     const keywordsSearch = document.getElementById('keywords-search');
     if (keywordsSearch) {
+      const debouncedKeywordsFilter = debounce((value) => {
+        filterList('keywords', value);
+        toggleClearSearchButton('keywords', value);
+      }, 150);
+      
       keywordsSearch.addEventListener('input', (e) => {
-        filterList('keywords', e.target.value);
-        toggleClearSearchButton('keywords', e.target.value);
+        debouncedKeywordsFilter(e.target.value);
       });
     }
 
-    // Communities search
+    // Communities search with debouncing
     const communitiesSearch = document.getElementById('communities-search');
     if (communitiesSearch) {
+      const debouncedCommunitiesFilter = debounce((value) => {
+        filterList('communities', value);
+        toggleClearSearchButton('communities', value);
+      }, 150);
+      
       communitiesSearch.addEventListener('input', (e) => {
-        filterList('communities', e.target.value);
-        toggleClearSearchButton('communities', e.target.value);
+        debouncedCommunitiesFilter(e.target.value);
       });
     }
 
-    // User keywords search
+    // User keywords search with debouncing
     const userKeywordsSearch = document.getElementById('user-keywords-search');
     if (userKeywordsSearch) {
+      const debouncedUserKeywordsFilter = debounce((value) => {
+        filterList('user-keywords', value);
+        toggleClearSearchButton('user-keywords', value);
+      }, 150);
+      
       userKeywordsSearch.addEventListener('input', (e) => {
-        filterList('user-keywords', e.target.value);
-        toggleClearSearchButton('user-keywords', e.target.value);
+        debouncedUserKeywordsFilter(e.target.value);
       });
     }
 

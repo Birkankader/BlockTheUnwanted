@@ -78,6 +78,7 @@ async function performOcrViaOffscreen(imageUrl) {
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         console.log('[Background] OCR operation timed out');
+        chrome.runtime.onMessage.removeListener(messageHandler);
         reject(new Error('OCR operation timed out after 30 seconds.'));
       }, 30000);
 
