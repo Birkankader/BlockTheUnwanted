@@ -2181,8 +2181,146 @@
       speechToTextEnabled,
       communityFiltering,
       blockAdvertisements,
-      filteringEnabled
+      filteringEnabled,
+      hideFilteredCompletely
     });
+    
+    // Handle hideFilteredCompletely toggle
+    const hiddenTweets = document.querySelectorAll('[data-twitter-filter-hidden="true"]');
+    if (hiddenTweets.length > 0) {
+      console.log(`[Twitter Filter] 👁️ Updating ${hiddenTweets.length} hidden tweets for hideFilteredCompletely: ${hideFilteredCompletely}`);
+      
+      hiddenTweets.forEach(tweet => {
+        const filterMessage = tweet.previousElementSibling;
+        const isFilterMessage = filterMessage && filterMessage.classList.contains('twitter-filter-hidden');
+        
+        if (hideFilteredCompletely) {
+          // Hide completely
+          tweet.style.display = 'none';
+          tweet.style.visibility = 'hidden';
+          tweet.style.height = '0';
+          tweet.style.overflow = 'hidden';
+          tweet.style.margin = '0';
+          tweet.style.padding = '0';
+          
+          // Hide parent containers
+          const parentArticle = tweet.closest('article');
+          if (parentArticle) {
+            parentArticle.style.display = 'none';
+            parentArticle.style.visibility = 'hidden';
+            parentArticle.style.height = '0';
+            parentArticle.style.overflow = 'hidden';
+            parentArticle.style.margin = '0';
+            parentArticle.style.padding = '0';
+          }
+          
+          const parentContainer = tweet.closest('div[data-testid="cellInnerDiv"]');
+          if (parentContainer) {
+            parentContainer.style.display = 'none';
+            parentContainer.style.visibility = 'hidden';
+            parentContainer.style.height = '0';
+            parentContainer.style.overflow = 'hidden';
+            parentContainer.style.margin = '0';
+            parentContainer.style.padding = '0';
+          }
+          
+          // Remove filter message if exists
+          if (isFilterMessage) {
+            filterMessage.style.display = 'none';
+          }
+        } else {
+          // Show with filter message
+          if (!isFilterMessage) {
+            // Re-create filter message if it doesn't exist
+            const analysisData = tweet.dataset.twitterFilterAnalysis;
+            if (analysisData) {
+              try {
+                const analysisResults = JSON.parse(analysisData);
+                const activeResults = analysisResults.filter(result => {
+                  switch (result.type) {
+                    case 'text': return textFiltering !== false;
+                    case 'image': return ocrEnabled !== false;
+                    case 'video': return speechToTextEnabled !== false;
+                    case 'community': return communityFiltering !== false;
+                    case 'user': return userAnalysisEnabled !== false;
+                    case 'ad': return blockAdvertisements !== false;
+                    default: return true;
+                  }
+                });
+                
+                if (activeResults.length > 0) {
+                  // Reset styles
+                  tweet.style.display = 'none';
+                  tweet.style.visibility = '';
+                  tweet.style.height = '';
+                  tweet.style.overflow = '';
+                  tweet.style.margin = '';
+                  tweet.style.padding = '';
+                  
+                  // Reset parent styles
+                  const parentArticle = tweet.closest('article');
+                  if (parentArticle) {
+                    parentArticle.style.display = '';
+                    parentArticle.style.visibility = '';
+                    parentArticle.style.height = '';
+                    parentArticle.style.overflow = '';
+                    parentArticle.style.margin = '';
+                    parentArticle.style.padding = '';
+                  }
+                  
+                  const parentContainer = tweet.closest('div[data-testid="cellInnerDiv"]');
+                  if (parentContainer) {
+                    parentContainer.style.display = '';
+                    parentContainer.style.visibility = '';
+                    parentContainer.style.height = '';
+                    parentContainer.style.overflow = '';
+                    parentContainer.style.margin = '';
+                    parentContainer.style.padding = '';
+                  }
+                  
+                  // Re-apply filtering to recreate message
+                  tweet.dataset.twitterFilterHidden = 'false';
+                  applyFilteringRules(tweet, analysisResults);
+                }
+              } catch (error) {
+                console.error('[Twitter Filter] Error re-creating filter message:', error);
+              }
+            }
+          } else {
+            // Just show the existing filter message
+            filterMessage.style.display = '';
+            
+            // Reset tweet and parent styles
+            tweet.style.display = 'none';
+            tweet.style.visibility = '';
+            tweet.style.height = '';
+            tweet.style.overflow = '';
+            tweet.style.margin = '';
+            tweet.style.padding = '';
+            
+            const parentArticle = tweet.closest('article');
+            if (parentArticle) {
+              parentArticle.style.display = '';
+              parentArticle.style.visibility = '';
+              parentArticle.style.height = '';
+              parentArticle.style.overflow = '';
+              parentArticle.style.margin = '';
+              parentArticle.style.padding = '';
+            }
+            
+            const parentContainer = tweet.closest('div[data-testid="cellInnerDiv"]');
+            if (parentContainer) {
+              parentContainer.style.display = '';
+              parentContainer.style.visibility = '';
+              parentContainer.style.height = '';
+              parentContainer.style.overflow = '';
+              parentContainer.style.margin = '';
+              parentContainer.style.padding = '';
+            }
+          }
+        }
+      });
+    }
     
     // Handle OCR/Video toggle disabled - show all hidden tweets from these sources
     if (ocrEnabled === false && imageOcrResults.size > 0) {
@@ -3337,17 +3475,32 @@
       span.textContent = t('block_text', 'Block: ') + selectedText;
     }
     
-    // Position button
-    button.style.left = x + 'px';
-    button.style.top = (y - 45) + 'px';
+    // Position button with better calculations
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const buttonWidth = 150; // Approximate button width
+    const buttonHeight = 40; // Approximate button height
+    
+    // Ensure button stays within viewport
+    let finalX = x - buttonWidth / 2;
+    let finalY = y - buttonHeight - 10;
+    
+    // Adjust if too close to edges
+    if (finalX < 10) finalX = 10;
+    if (finalX + buttonWidth > viewportWidth - 10) finalX = viewportWidth - buttonWidth - 10;
+    if (finalY < 10) finalY = y + 20; // Show below selection if no room above
+    
+    button.style.left = finalX + 'px';
+    button.style.top = finalY + 'px';
     button.style.display = 'block';
     
-    // Animate in
-    setTimeout(() => {
+    // Animate in with delay to prevent flickering
+    clearTimeout(window.quickBlockShowTimeout);
+    window.quickBlockShowTimeout = setTimeout(() => {
       button.style.opacity = '1';
       button.style.transform = 'translateY(0)';
       button.style.pointerEvents = 'auto';
-    }, 10);
+    }, 100);
     
     // Handle click
     button.onclick = async () => {
@@ -3393,19 +3546,35 @@
   }
   
   function hideQuickBlockButton() {
+    clearTimeout(window.quickBlockShowTimeout);
     if (quickBlockButton) {
       quickBlockButton.style.opacity = '0';
       quickBlockButton.style.transform = 'translateY(5px)';
       quickBlockButton.style.pointerEvents = 'none';
       
       setTimeout(() => {
-        quickBlockButton.style.display = 'none';
+        if (quickBlockButton) {
+          quickBlockButton.style.display = 'none';
+        }
       }, 200);
     }
   }
   
-  // Listen for text selection
-  document.addEventListener('mouseup', (e) => {
+  // Debounce function for selection
+  function debounceSelection(func, wait) {
+    let timeout;
+    return function executedFunction(...args) {
+      const later = () => {
+        clearTimeout(timeout);
+        func(...args);
+      };
+      clearTimeout(timeout);
+      timeout = setTimeout(later, wait);
+    };
+  }
+  
+  // Listen for text selection with debounce
+  const handleTextSelection = debounceSelection((e) => {
     const selection = window.getSelection();
     const selectedText = selection.toString().trim();
     
@@ -3418,20 +3587,22 @@
         const rect = range.getBoundingClientRect();
         
         // Show button at selection position
-        showQuickBlockButton(selectedText, rect.left + rect.width / 2 - 50, rect.top + window.scrollY);
+        showQuickBlockButton(selectedText, rect.left + rect.width / 2, rect.top + window.scrollY);
       } else {
         hideQuickBlockButton();
       }
     } else {
       hideQuickBlockButton();
     }
-  });
+  }, 200);
+  
+  document.addEventListener('mouseup', handleTextSelection);
   
   // Hide button on scroll or click outside
   document.addEventListener('scroll', hideQuickBlockButton, true);
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#twitter-filter-quick-block')) {
-      hideQuickBlockButton();
+      setTimeout(hideQuickBlockButton, 100); // Small delay to prevent immediate hide
     }
   });
 

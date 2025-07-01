@@ -447,8 +447,8 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('reset-all').addEventListener('click', resetAllSettings);
 
     // Tema ve dil butonları
-    document.getElementById('theme-toggle').addEventListener('click', handleThemeToggle);
-    document.getElementById('language-toggle').addEventListener('click', handleLanguageToggle);
+    document.getElementById('theme-toggle')?.addEventListener('click', handleThemeToggle);
+    document.getElementById('language-toggle')?.addEventListener('click', handleLanguageToggle);
     
     // Settings tab event listeners
     document.getElementById('hide-filtered-completely').addEventListener('change', async (e) => {
