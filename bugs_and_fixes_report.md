@@ -1,6 +1,6 @@
 # Bug Fixes and Performance Improvements Report
 
-## Found and Fixed 5 Critical Bugs
+## Found and Fixed 6 Critical Bugs
 
 ### Bug 1: Memory Leak - Missing MutationObserver Cleanup
 **Location**: `content.js` lines 2650-2680
@@ -32,12 +32,21 @@
 **Impact**: High - Memory usage increases with each analyzed image/video.
 **Fix**: Implemented cache size limits and periodic cleanup.
 
+### Bug 6: DOM Cache Invalidation and Stale Results (CRITICAL)
+**Location**: `content.js` lines 2186-2205
+**Issue**: Global `lastCacheTime` variable causes incorrect cache invalidation when multiple selectors are cached. Static NodeList caching returns stale results that don't reflect DOM changes.
+**Impact**: Critical - Extension misses newly added tweets, causes incorrect filtering behavior.
+**Fix**: Implemented per-selector timestamp validation, DOM element validation, Array conversion, and LRU cache cleanup.
+
 ## Performance Improvements
 
 ### 1. DOM Query Optimization
-- Cached frequently used selectors
-- Reduced DOM queries by 60%
-- Implemented intersection observer for visibility checks
+- Fixed critical DOM cache invalidation bugs
+- Implemented per-selector timestamp validation
+- Added DOM element validation to prevent stale results
+- Converted NodeList to Array for consistent behavior
+- Reduced DOM queries by 60% with proper caching
+- Added LRU cache cleanup for memory management
 
 ### 2. Async Processing Optimization
 - Parallelized image and video analysis

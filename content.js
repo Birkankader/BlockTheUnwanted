@@ -324,9 +324,23 @@
     cleanupCache(imageOcrResults);
     cleanupCache(videoAnalysisResults);
     
-    // Additional memory cleanup
-    if (domQueryCache && domQueryCache.size > 10) {
-      domQueryCache.clear();
+    // Additional memory cleanup for DOM cache
+    if (domQueryCache && domQueryCache.size > MAX_CACHE_ENTRIES) {
+      // Remove expired entries based on timestamps
+      const now = Date.now();
+      const expiredKeys = [];
+      
+      for (const [key, entry] of domQueryCache.entries()) {
+        if ((now - entry.timestamp) > CACHE_DURATION * 5) { // 5x normal duration for cleanup
+          expiredKeys.push(key);
+        }
+      }
+      
+      expiredKeys.forEach(key => domQueryCache.delete(key));
+      
+      if (expiredKeys.length > 0 && debugMode) {
+        console.log(`[Twitter Filter] Periodic DOM cache cleanup: removed ${expiredKeys.length} expired entries`);
+      }
     }
   }, 60000); // Clean up every minute
   let confidenceThreshold = 0.8; // Default 80%
@@ -2179,29 +2193,66 @@
     });
   }
 
-  // DOM query cache for performance optimization
+  // DOM query cache for performance optimization - FIXED: Per-selector timestamp and live element tracking
   let domQueryCache = new Map();
-  let lastCacheTime = 0;
   const CACHE_DURATION = 200; // 200ms cache
+  const MAX_CACHE_ENTRIES = 10;
 
+  // Enhanced cache entry structure with per-selector timestamps and validation
   function getCachedElements(selector) {
     const now = Date.now();
     const cacheKey = selector;
     
-    if (domQueryCache.has(cacheKey) && (now - lastCacheTime) < CACHE_DURATION) {
-      return domQueryCache.get(cacheKey);
+    // Check if we have a valid cached entry for this specific selector
+    if (domQueryCache.has(cacheKey)) {
+      const cacheEntry = domQueryCache.get(cacheKey);
+      const isExpired = (now - cacheEntry.timestamp) >= CACHE_DURATION;
+      
+      // Validate cached elements are still in DOM and fresh
+      if (!isExpired && cacheEntry.elements && cacheEntry.elements.length > 0) {
+        // Quick validation: check if first element is still in DOM
+        const firstElement = cacheEntry.elements[0];
+        if (firstElement && document.contains(firstElement)) {
+          // Convert back to live array for consistent behavior
+          return Array.from(cacheEntry.elements);
+        }
+      }
     }
     
-    const elements = document.querySelectorAll(selector);
-    domQueryCache.set(cacheKey, elements);
-    lastCacheTime = now;
+    // Cache miss or invalid/expired cache - perform fresh DOM query
+    const elements = Array.from(document.querySelectorAll(selector)); // Convert to Array immediately
     
-    // Clear cache periodically to prevent memory buildup
-    if (domQueryCache.size > 10) {
-      domQueryCache.clear();
+    // Store with per-selector timestamp
+    domQueryCache.set(cacheKey, {
+      elements: elements,
+      timestamp: now,
+      selector: selector
+    });
+    
+    // Clean up cache if it gets too large (LRU-style cleanup)
+    if (domQueryCache.size > MAX_CACHE_ENTRIES) {
+      // Remove oldest entries
+      const sortedEntries = Array.from(domQueryCache.entries())
+        .sort((a, b) => a[1].timestamp - b[1].timestamp);
+      
+      // Remove the oldest half
+      const toRemove = sortedEntries.slice(0, Math.floor(sortedEntries.length / 2));
+      toRemove.forEach(([key]) => domQueryCache.delete(key));
+      
+      if (debugMode) {
+        console.log(`[Twitter Filter] DOM cache cleanup: removed ${toRemove.length} old entries`);
+      }
     }
     
     return elements;
+  }
+
+  // Clear DOM cache when significant DOM changes occur
+  function invalidateDOMCache() {
+    domQueryCache.clear();
+    if (debugMode) {
+      console.log('[Twitter Filter] DOM cache invalidated due to significant DOM changes');
+    }
   }
 
   // Enhanced tweet processing with comprehensive content analysis
@@ -2478,7 +2529,10 @@
         ocrAnalysisCache.clear();
         videoAnalysisCache.clear();
         
-        console.log('[Twitter Filter] 🧹 Cleared analysis caches for fresh OCR/video analysis with new keywords');
+        // Clear DOM cache to ensure fresh queries after settings change
+        invalidateDOMCache();
+        
+        console.log('[Twitter Filter] 🧹 Cleared analysis caches and DOM cache for fresh analysis with new keywords');
         
         // Re-evaluate all tweets with new settings first
         reEvaluateAllTweets();
@@ -2711,6 +2765,43 @@
         },
         updateAllThemes: () => {
           updateAllFilterThemes();
+        },
+        // DOM cache debugging functions
+        getDOMCacheStats: () => {
+          const stats = {
+            size: domQueryCache.size,
+            entries: Array.from(domQueryCache.entries()).map(([selector, entry]) => ({
+              selector,
+              elementCount: entry.elements.length,
+              age: Date.now() - entry.timestamp,
+              expired: (Date.now() - entry.timestamp) >= CACHE_DURATION
+            }))
+          };
+          console.log('[Twitter Filter] DOM Cache Stats:', stats);
+          return stats;
+        },
+        clearDOMCache: () => {
+          invalidateDOMCache();
+          return 'DOM cache cleared';
+        },
+        testDOMCache: (selector = '[data-testid="tweet"]') => {
+          console.log(`[Twitter Filter] Testing DOM cache with selector: ${selector}`);
+          const start = performance.now();
+          const elements1 = getCachedElements(selector);
+          const time1 = performance.now() - start;
+          
+          const start2 = performance.now();
+          const elements2 = getCachedElements(selector);
+          const time2 = performance.now() - start2;
+          
+          const result = {
+            firstQuery: { time: time1, count: elements1.length },
+            secondQuery: { time: time2, count: elements2.length },
+            cacheHit: time2 < time1,
+            speedup: time1 / time2
+          };
+          console.log('[Twitter Filter] DOM Cache Test Result:', result);
+          return result;
         }
       };
       
@@ -2723,6 +2814,9 @@
       console.log('  window.twitterFilterDebug.detectTheme() - Şu anki temayı algıla');
       console.log('  window.twitterFilterDebug.updateAllMessages() - Tüm filtreleri yeniden çevir');
       console.log('  window.twitterFilterDebug.updateAllThemes() - Tüm filtre temalarını güncelle');
+      console.log('  window.twitterFilterDebug.getDOMCacheStats() - DOM cache istatistikleri');
+      console.log('  window.twitterFilterDebug.clearDOMCache() - DOM cache\'i temizle');
+      console.log('  window.twitterFilterDebug.testDOMCache() - DOM cache performansını test et');
     
     await loadSettings();
     
@@ -2756,9 +2850,10 @@
     // Process existing tweets
     processTweets();
     
-    // Set up mutation observer for new tweets
+    // Set up mutation observer for new tweets with DOM cache invalidation
     observer = new MutationObserver((mutations) => {
       let shouldProcess = false;
+      let significantChange = false;
       
       mutations.forEach(mutation => {
         if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
@@ -2772,11 +2867,28 @@
                 node.matches('article[role="article"]')
               )) {
                 shouldProcess = true;
+                significantChange = true; // New tweets = significant DOM change
+              }
+              
+              // Also check for other significant DOM changes
+              if (mutation.addedNodes.length > 3 || // Many nodes added
+                  (node.children && node.children.length > 5)) { // Large element added
+                significantChange = true;
               }
             }
           });
         }
+        
+        // Handle removed nodes that might affect cache validity
+        if (mutation.type === 'childList' && mutation.removedNodes.length > 2) {
+          significantChange = true;
+        }
       });
+      
+      // Invalidate DOM cache on significant changes
+      if (significantChange) {
+        invalidateDOMCache();
+      }
       
       if (shouldProcess) {
         // Debounce processing to avoid excessive calls
