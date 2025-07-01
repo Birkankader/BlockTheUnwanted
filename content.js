@@ -115,7 +115,13 @@
           // Analiz sonuçlarını yeniden parse et
           const analysisData = tweet.dataset.twitterFilterAnalysis;
           if (analysisData) {
-            const analysisResults = JSON.parse(analysisData);
+            let analysisResults;
+            try {
+              analysisResults = JSON.parse(analysisData);
+            } catch (parseError) {
+              console.warn('[Twitter Filter] Failed to parse analysis data during message update:', parseError);
+              return; // Skip this element if data is corrupted
+            }
             
             // Eski filter mesajını kaldır
             element.remove();
@@ -150,7 +156,13 @@
           // Analiz sonuçlarını yeniden parse et
           const analysisData = tweet.dataset.twitterFilterAnalysis;
           if (analysisData) {
-            const analysisResults = JSON.parse(analysisData);
+            let analysisResults;
+            try {
+              analysisResults = JSON.parse(analysisData);
+            } catch (parseError) {
+              console.warn('[Twitter Filter] Failed to parse analysis data during theme update:', parseError);
+              return; // Skip this element if data is corrupted
+            }
             
             // Eski filter mesajını kaldır
             element.remove();
@@ -929,6 +941,17 @@
   }
 
   // Simulate speech-to-text results
+  // Security utility function to escape HTML content
+  function escapeHtml(unsafe) {
+    if (typeof unsafe !== 'string') return '';
+    return unsafe
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
   function getSimulatedVideoTranscript(videoUrl) {
     // Conservative simulation - only return transcript for videos that clearly match our keywords
     const videoPatterns = [
@@ -1075,7 +1098,7 @@
     
     const style = filterStyles[filterType] || filterStyles.text;
     
-    // Format detected keywords for display
+    // Format detected keywords for display - SECURITY FIX: Escape HTML content
     let keywordDisplay = '';
     if (detectedKeywords && detectedKeywords.length > 0) {
       keywordDisplay = `
@@ -1093,7 +1116,7 @@
             font-weight: 500;
             text-transform: uppercase;
             letter-spacing: 0.5px;
-          ">${t('detected_keywords', 'Detected')}:</span>
+          ">${escapeHtml(t('detected_keywords', 'Detected'))}:</span>
           ${detectedKeywords.map(keyword => `
             <span style="
               background: ${style.badgeColor};
@@ -1103,7 +1126,7 @@
               font-size: 11px;
               font-weight: 500;
               box-shadow: 0 1px 2px rgba(0,0,0,0.1);
-            ">${keyword}</span>
+            ">${escapeHtml(keyword)}</span>
           `).join('')}
         </div>
       `;
@@ -1165,7 +1188,7 @@
                 if (debugMode) {
                   console.log(`[Twitter Filter] 🎨 UI Çeviri: ${filterType} -> ${translationKey} -> ${translatedText}`);
                 }
-                return translatedText;
+                return escapeHtml(translatedText);
               })()}</div>
             </div>
           </div>
@@ -1183,7 +1206,7 @@
             backdrop-filter: blur(10px);
           " onmouseover="this.style.background='${isDark ? 'rgba(55, 65, 81, 1)' : 'white'}'; this.style.transform='translateY(-1px)'" 
              onmouseout="this.style.background='${isDark ? 'rgba(31, 41, 55, 0.9)' : 'rgba(255, 255, 255, 0.9)'}'; this.style.transform='translateY(0)'">
-            ${t('show_content', 'Show Anyway')}
+            ${escapeHtml(t('show_content', 'Show Anyway'))}
           </button>
         </div>
         
@@ -1196,7 +1219,7 @@
           font-size: 13px;
           opacity: 0.8;
           line-height: 1.4;
-        ">${reason}</div>
+        ">${escapeHtml(reason)}</div>
         
         <!-- Decorative element -->
         <div style="
@@ -1541,7 +1564,14 @@
       if (analysisData) {
         withAnalysisCount++;
         try {
-          const analysisResults = JSON.parse(analysisData);
+          let analysisResults;
+          try {
+            analysisResults = JSON.parse(analysisData);
+          } catch (parseError) {
+            console.warn('[Twitter Filter] Failed to parse analysis data for tweet re-evaluation:', parseError);
+            return; // Skip this tweet if data is corrupted
+          }
+          
           const wasHidden = tweet.dataset.twitterFilterHidden === 'true';
           
           applyFilteringRules(tweet, analysisResults);

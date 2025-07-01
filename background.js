@@ -76,8 +76,19 @@ async function performOcrViaOffscreen(imageUrl) {
     await setupOffscreenDocument();
   
     return new Promise((resolve, reject) => {
+      let isResolved = false;
+      
+      const cleanup = () => {
+        if (!isResolved) {
+          isResolved = true;
+          chrome.runtime.onMessage.removeListener(messageHandler);
+          clearTimeout(timeout);
+        }
+      };
+
       const timeout = setTimeout(() => {
         console.log('[Background] OCR operation timed out');
+        cleanup();
         reject(new Error('OCR operation timed out after 30 seconds.'));
       }, 30000);
 
@@ -89,8 +100,7 @@ async function performOcrViaOffscreen(imageUrl) {
         console.log('[Background] Received message:', message);
         if (message.action === 'ocrResponse' && message.requestId === requestId) {
           console.log('[Background] OCR response received for request:', requestId, message);
-          chrome.runtime.onMessage.removeListener(messageHandler);
-          clearTimeout(timeout);
+          cleanup();
           
           if (message.error) {
             console.log('[Background] OCR error:', message.error);
@@ -105,19 +115,25 @@ async function performOcrViaOffscreen(imageUrl) {
       // Add listener for the response
       chrome.runtime.onMessage.addListener(messageHandler);
 
-      // Send message to offscreen document
+      // Send message to offscreen document with proper error handling
       console.log('[Background] Sending OCR request to offscreen document');
-      chrome.runtime.sendMessage({
-        target: 'offscreen',
-        action: 'recognize',
-        imageUrl: imageUrl,
-        requestId: requestId
-      }).catch(error => {
-        console.error('[Background] Failed to send message to offscreen:', error);
-        chrome.runtime.onMessage.removeListener(messageHandler);
-        clearTimeout(timeout);
+      try {
+        chrome.runtime.sendMessage({
+          target: 'offscreen',
+          action: 'recognize',
+          imageUrl: imageUrl,
+          requestId: requestId
+        }).catch(error => {
+          console.error('[Background] Failed to send message to offscreen:', error);
+          cleanup();
+          reject(new Error(error.message || 'Failed to send message to offscreen document'));
+        });
+      } catch (error) {
+        // Handle synchronous errors that might occur during sendMessage
+        console.error('[Background] Synchronous error in sendMessage:', error);
+        cleanup();
         reject(new Error(error.message || 'Failed to send message to offscreen document'));
-      });
+      }
     });
 }
 
@@ -164,7 +180,12 @@ async function analyzeImageWithOpenAI(imageUrl, keywords, apiKey) {
     }
 
     const data = await response.json();
-    return JSON.parse(data.choices[0].message.content);
+    try {
+      return JSON.parse(data.choices[0].message.content);
+    } catch (parseError) {
+      console.error('Failed to parse OpenAI image analysis response as JSON:', parseError);
+      return { extractedText: '', detectedKeywords: [], confidence: 0 };
+    }
   } catch (error) {
     console.error('OpenAI OCR analysis failed:', error);
     return { extractedText: '', detectedKeywords: [], confidence: 0 };
@@ -203,7 +224,12 @@ async function analyzeVideoWithOpenAI(videoUrl, keywords, apiKey) {
     }
 
     const data = await response.json();
-    return JSON.parse(data.choices[0].message.content);
+    try {
+      return JSON.parse(data.choices[0].message.content);
+    } catch (parseError) {
+      console.error('Failed to parse OpenAI video analysis response as JSON:', parseError);
+      return { transcript: '', detectedKeywords: [], confidence: 0 };
+    }
   } catch (error) {
     console.error('OpenAI video analysis failed:', error);
     return { transcript: '', detectedKeywords: [], confidence: 0 };

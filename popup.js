@@ -543,7 +543,25 @@ document.addEventListener('DOMContentLoaded', function() {
       
       const regex = new RegExp(`(${escapeRegex(searchTerm)})`, 'gi');
       const highlightedText = originalText.replace(regex, '<span class="search-highlight">$1</span>');
-      textElement.innerHTML = highlightedText;
+      // Use textContent for safety, then manually add highlighting with safe DOM manipulation
+      textElement.textContent = item;
+      if (searchTerm) {
+        const regex = new RegExp(`(${escapeRegex(searchTerm)})`, 'gi');
+        const matches = item.match(regex);
+        if (matches) {
+          textElement.innerHTML = ''; // Clear safely after textContent set
+          const parts = item.split(regex);
+          parts.forEach((part, index) => {
+            if (matches.includes(part)) {
+              const mark = document.createElement('mark');
+              mark.textContent = part; // Safe text content
+              textElement.appendChild(mark);
+            } else {
+              textElement.appendChild(document.createTextNode(part));
+            }
+          });
+        }
+      }
     }
   }
 
@@ -1122,12 +1140,12 @@ document.addEventListener('DOMContentLoaded', function() {
       
       // Visual feedback
       const btn = document.getElementById('extension-website');
-      const originalText = btn.innerHTML;
-      btn.innerHTML = '✅ ' + t('website_opened');
+      const originalText = btn.textContent;
+      btn.textContent = '✅ ' + t('website_opened');
       btn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
       
       setTimeout(() => {
-        btn.innerHTML = originalText;
+        btn.textContent = originalText;
         btn.style.background = '';
       }, 2000);
       
@@ -1136,12 +1154,12 @@ document.addEventListener('DOMContentLoaded', function() {
       
       // Error feedback
       const btn = document.getElementById('extension-website');
-      const originalText = btn.innerHTML;
-      btn.innerHTML = '❌ ' + t('website_error');
+      const originalText = btn.textContent;
+      btn.textContent = '❌ ' + t('website_error');
       btn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
       
       setTimeout(() => {
-        btn.innerHTML = originalText;
+        btn.textContent = originalText;
         btn.style.background = '';
       }, 2000);
     }
@@ -1222,7 +1240,13 @@ document.addEventListener('DOMContentLoaded', function() {
       
       try {
         const text = await file.text();
-        const data = JSON.parse(text);
+        let data;
+        
+        try {
+          data = JSON.parse(text);
+        } catch (parseError) {
+          throw new Error('Geçersiz JSON formatı: ' + parseError.message);
+        }
         
         // Veri doğrulama
         if (!data.keywords || !data.settings) {
