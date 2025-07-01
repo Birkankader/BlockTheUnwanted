@@ -480,7 +480,9 @@
         // Visibility settings
         'hideFilteredCompletely',
         // Ad blocking
-        'blockAdvertisements'
+        'blockAdvertisements',
+        // Case sensitive filtering
+        'caseSensitiveFiltering'
       ]);
       
       // Only use saved keywords, no defaults
@@ -499,56 +501,55 @@
       debugMode = result.debugMode || true; // Enable debug for OCR testing
       // Convert percentage to decimal (80% -> 0.8)
       confidenceThreshold = (result.confidenceThreshold || 80) / 100;
-      
-      // Map settings properly - use both old and new setting names for compatibility
-      textFiltering = result.textFiltering !== false;
       ocrEnabled = result.ocrEnabled !== false;
-      speechToTextEnabled = result.speechToTextEnabled !== false || result.videoFiltering !== false;
+      // OCR default açık
+      ocrEnabled = result.ocrFiltering !== false;
+      speechToTextEnabled = result.speechToTextEnabled || false;
+      textFiltering = result.textFiltering !== false;
       communityFiltering = result.communityFiltering !== false;
       
       // Visibility settings
       hideFilteredCompletely = result.hideFilteredCompletely || false;
       
-      // Ad blocking
-      blockAdvertisements = result.blockAdvertisements !== false; // Default enabled
+      // Ad blocking - default enabled
+      blockAdvertisements = result.blockAdvertisements !== false;
       
-      if (debugMode) {
-        console.log('[Twitter Filter] Available analyzers check:', {
-          localAnalyzer: !!window.localContentAnalyzer,
-          premiumAnalyzer: !!window.premiumContentAnalyzer,
-          tesseractLoaded: typeof Tesseract !== 'undefined',
-          faceApiLoaded: typeof faceapi !== 'undefined'
-        });
+      // Case sensitive filtering
+      caseSensitiveFiltering = result.caseSensitiveFiltering || false;
+      
+      // Tier settings
+      const hasApiKey = result.openaiApiKey && result.openaiApiKey.trim().length > 0;
+      const premiumRequested = result.premiumTier === true;
+      
+      // Initialize analyzer if needed
+      if (!tierInitialized || 
+          (premiumRequested && hasApiKey && !isPremiumTier) ||
+          (!premiumRequested && isPremiumTier)) {
+        console.log('[Twitter Filter] Tier change detected, reinitializing analyzer');
+        await initializeAnalyzer(result);
       }
       
-      // Force free tier initialization if no premium settings
-      const forcedSettings = {
-        ...result,
-        premiumTier: result.premiumTier || false,
-        openaiApiKey: result.openaiApiKey || ''
-      };
+      // Load user analysis settings as well
+      await loadUserAnalysisSettings();
       
-      // Initialize appropriate analyzer tier
-      await initializeAnalyzer(forcedSettings);
+      console.log('[Twitter Filter] Settings loaded:', {
+        filterKeywords: filterKeywords.length,
+        blockedCommunities: blockedCommunities.length,
+        filteringEnabled,
+        textFiltering,
+        ocrEnabled,
+        speechToTextEnabled,
+        communityFiltering,
+        confidenceThreshold: confidenceThreshold * 100 + '%',
+        hideFilteredCompletely,
+        blockAdvertisements,
+        caseSensitiveFiltering,
+        tier: isPremiumTier ? 'premium' : 'free',
+        userAnalysisEnabled
+      });
       
-      if (debugMode) {
-        const analyzerInfo = currentAnalyzer?.getAnalyzerInfo() || { type: 'none', tier: 'text-only' };
-        console.log('[Twitter Filter] Settings loaded:', { 
-          filterKeywords, 
-          blockedCommunities,
-          filteringEnabled, 
-          confidenceThreshold,
-          ocrEnabled,
-          speechToTextEnabled,
-          hideFilteredCompletely, // Add visibility setting to debug
-          blockAdvertisements, // Add ad blocking setting to debug
-          tier: analyzerInfo.tier,
-          analyzerStatus: analyzerInfo.status,
-          analyzer: analyzerInfo.type
-        });
-      }
     } catch (error) {
-      console.error('[Twitter Filter] Error loading settings:', error);
+      console.error('[Twitter Filter] Failed to load settings:', error);
     }
   }
 
@@ -570,24 +571,29 @@
     }
   }
 
+  // Case sensitive filtering setting
+  let caseSensitiveFiltering = false;
+  
   // Check if text contains any blocked keywords
   function containsBlockedKeyword(text) {
     if (!text || filterKeywords.length === 0) return false;
     
-    const lowerText = text.toLowerCase();
-    return filterKeywords.some(keyword => 
-      lowerText.includes(keyword.toLowerCase())
-    );
+    const searchText = caseSensitiveFiltering ? text : text.toLowerCase();
+    return filterKeywords.some(keyword => {
+      const searchKeyword = caseSensitiveFiltering ? keyword : keyword.toLowerCase();
+      return searchText.includes(searchKeyword);
+    });
   }
 
   // Get all matched keywords from text
   function getMatchedKeywords(text) {
     if (!text || filterKeywords.length === 0) return [];
     
-    const lowerText = text.toLowerCase();
-    return filterKeywords.filter(keyword => 
-      lowerText.includes(keyword.toLowerCase())
-    );
+    const searchText = caseSensitiveFiltering ? text : text.toLowerCase();
+    return filterKeywords.filter(keyword => {
+      const searchKeyword = caseSensitiveFiltering ? keyword : keyword.toLowerCase();
+      return searchText.includes(searchKeyword);
+    });
   }
 
   // Extract community name from context around community link
@@ -752,10 +758,11 @@
     
     try {
       if (debugMode) {
-        console.log('[Twitter Filter] Checking for advertisements in tweet:', tweetElement);
+        console.log('[Twitter Filter] Checking for advertisements in tweet');
       }
       
-      // Look for advertisement indicators in the tweet
+      // Look for Twitter's specific ad indicators, NOT in tweet content
+      // Ad indicators should only be in specific UI elements, not in tweet text
       const adIndicators = [
         // English indicators
         'Ad', 'Sponsored', 'Promoted',
@@ -765,46 +772,35 @@
         'Advertisement', 'Publicité', 'Anuncio'
       ];
       
-      // Search in various parts of the tweet
-      const textContent = tweetElement.textContent || tweetElement.innerText || '';
-      const lowerText = textContent.toLowerCase();
-      
-      // Check for ad indicators in the tweet text
-      for (const indicator of adIndicators) {
-        if (lowerText.includes(indicator.toLowerCase())) {
-          if (debugMode) {
-            console.log('[Twitter Filter] Advertisement detected by text indicator:', indicator);
-          }
-          return { 
-            isAd: true, 
-            indicator: indicator,
-            reason: t('advertisement_detected', 'Advertisement detected and blocked')
-          };
-        }
-      }
-      
-      // Look for promoted tweet indicators in DOM structure
+      // Look for promoted tweet indicators in specific Twitter UI elements ONLY
+      // These are elements Twitter uses to mark ads, not the tweet content itself
       const promotedSelectors = [
-        '[data-testid="socialContext"]', // Twitter's promoted tweet context
-        '[aria-label*="Ad"]',
-        '[aria-label*="Sponsored"]',
-        '[aria-label*="Promoted"]',
-        '[aria-label*="Reklam"]',
-        '[aria-label*="Sponsorlu"]',
-        'span[dir="auto"]:contains("Ad")',
-        'span[dir="auto"]:contains("Reklam")'
+        // Twitter's specific ad marker elements
+        '[data-testid="socialContext"] span:first-child', // Only first span in social context
+        'span[role="presentation"]', // Presentation role spans (often used for labels)
+        'svg[aria-label*="Promoted"]', // SVG icons for promoted content
+        // Look for the specific area where Twitter shows "Ad" or "Promoted"
+        'div[data-testid="UserCell"] > div > div:first-child span',
+        // The area above the tweet author where "Ad" appears
+        'article > div > div > div:first-child span[dir="auto"]',
+        // Twitter's promotion disclosure area
+        'div[style*="text-decoration-line: underline"] span',
+        // Look for spans that are NOT part of the tweet text
+        'div:not([data-testid="tweetText"]) > span[dir="auto"]'
       ];
       
-      for (const selector of promotedSelectors) {
-        const element = tweetElement.querySelector(selector);
-        if (element) {
-          const elementText = element.textContent || element.innerText || '';
-          const lowerElementText = elementText.toLowerCase();
-          
+      // First, check for Twitter's official promoted content marker
+      const socialContext = tweetElement.querySelector('[data-testid="socialContext"]');
+      if (socialContext) {
+        // Check only the first text element (where "Ad" label appears)
+        const firstTextElement = socialContext.querySelector('span[dir="auto"]:first-child');
+        if (firstTextElement) {
+          const contextText = firstTextElement.textContent.trim();
           for (const indicator of adIndicators) {
-            if (lowerElementText.includes(indicator.toLowerCase())) {
+            // Exact match for ad indicators in social context
+            if (contextText === indicator || contextText.toLowerCase() === indicator.toLowerCase()) {
               if (debugMode) {
-                console.log('[Twitter Filter] Advertisement detected by DOM selector:', selector, 'with indicator:', indicator);
+                console.log('[Twitter Filter] Advertisement detected in social context:', indicator);
               }
               return { 
                 isAd: true, 
@@ -816,28 +812,56 @@
         }
       }
       
-      // Look for Twitter's specific ad/promoted indicators
-      const twitterAdSelectors = [
-        '[data-testid="placementTracking"]',
-        '[data-testid="UserCell"] [dir="auto"]', // User promotion context
-        'article[data-testid="tweet"] [dir="auto"]' // Tweet promotion context
-      ];
-      
-      for (const selector of twitterAdSelectors) {
+      // Check other promoted selectors, but EXCLUDE tweet text content
+      for (const selector of promotedSelectors) {
         const elements = tweetElement.querySelectorAll(selector);
         for (const element of elements) {
-          const elementText = (element.textContent || element.innerText || '').toLowerCase();
+          // Skip if this element is inside the tweet text
+          const isInTweetText = element.closest('[data-testid="tweetText"]') !== null;
+          if (isInTweetText) {
+            continue; // Skip elements that are part of the tweet content
+          }
           
-          // Check if this element contains ad indicators
+          // Skip if element has too much text (likely actual content)
+          const elementText = element.textContent.trim();
+          if (elementText.length > 20) {
+            continue; // Ad labels are short
+          }
+          
+          // Check for exact or near-exact matches only
           for (const indicator of adIndicators) {
-            if (elementText.includes(indicator.toLowerCase())) {
+            if (elementText === indicator || 
+                elementText.toLowerCase() === indicator.toLowerCase() ||
+                (elementText.startsWith(indicator) && elementText.length <= indicator.length + 5)) {
               if (debugMode) {
-                console.log('[Twitter Filter] Advertisement detected by Twitter-specific selector:', selector, 'with text:', elementText);
+                console.log('[Twitter Filter] Advertisement detected by selector:', selector, 'with text:', elementText);
               }
               return { 
                 isAd: true, 
                 indicator: indicator,
                 reason: t('advertisement_detected', 'Advertisement detected and blocked')
+              };
+            }
+          }
+        }
+      }
+      
+      // Also check for promoted account suggestions (different structure)
+      const userCell = tweetElement.querySelector('[data-testid="UserCell"]');
+      if (userCell) {
+        // Look for "Promoted" text in user cells (for promoted accounts)
+        const promotedLabel = userCell.querySelector('div > div:first-child span[dir="auto"]');
+        if (promotedLabel && promotedLabel.textContent.length < 20) {
+          const labelText = promotedLabel.textContent.trim();
+          for (const indicator of adIndicators) {
+            if (labelText === indicator || labelText.toLowerCase() === indicator.toLowerCase()) {
+              if (debugMode) {
+                console.log('[Twitter Filter] Promoted account detected:', indicator);
+              }
+              return { 
+                isAd: true, 
+                indicator: indicator,
+                reason: t('promoted_account_detected', 'Promoted account detected and blocked')
               };
             }
           }
@@ -845,7 +869,7 @@
       }
       
       if (debugMode) {
-        console.log('[Twitter Filter] No advertisement indicators found in tweet');
+        console.log('[Twitter Filter] No advertisement indicators found');
       }
       
       return { isAd: false };
@@ -1569,38 +1593,61 @@
 
   // Hide tweet element with modern color-coded filter types
   function hideTweet(tweetElement, reason = null, filterType = 'text', detectedKeywords = []) {
-    // Use translation for default reason if none provided
-    if (!reason) {
-      if (debugMode) {
-        console.log('[Twitter Filter] 🔍 hideTweet: çeviri sistemi kontrolü', {
-          hasWindowT: typeof window.t === 'function',
-          hasTranslationFunction: typeof t === 'function'
-        });
-      }
-      reason = t('blocked_keyword_detected', 'Blocked keyword detected');
-      if (debugMode) {
-        console.log('[Twitter Filter] 🔍 hideTweet: default reason çevirisi yapıldı:', reason);
-      }
-    }
-    if (tweetElement.dataset.twitterFilterHidden === 'true') return;
-    
-    tweetElement.dataset.twitterFilterHidden = 'true';
-    
-    // Check if user wants to hide filtered content completely
-    if (hideFilteredCompletely) {
-      // Just hide the tweet completely, no filter message
-      tweetElement.style.display = 'none';
-      filteredCount++;
-      saveStats();
-      
-      if (debugMode) {
-        console.log(`[Twitter Filter] Tweet completely hidden by ${filterType} (no message):`, reason, detectedKeywords);
-      }
+    // Check if already hidden
+    if (tweetElement.dataset.twitterFilterHidden === 'true') {
       return;
     }
     
-    // Show filter message (default behavior)
+    // Mark as hidden
+    tweetElement.dataset.twitterFilterHidden = 'true';
+    
+    // If hideFilteredCompletely is enabled, completely remove the tweet
+    if (hideFilteredCompletely) {
+      tweetElement.style.display = 'none';
+      tweetElement.style.visibility = 'hidden';
+      tweetElement.style.height = '0';
+      tweetElement.style.overflow = 'hidden';
+      tweetElement.style.margin = '0';
+      tweetElement.style.padding = '0';
+      
+      // Also hide any parent article element
+      const parentArticle = tweetElement.closest('article');
+      if (parentArticle) {
+        parentArticle.style.display = 'none';
+        parentArticle.style.visibility = 'hidden';
+        parentArticle.style.height = '0';
+        parentArticle.style.overflow = 'hidden';
+        parentArticle.style.margin = '0';
+        parentArticle.style.padding = '0';
+      }
+      
+      // Hide any parent container that might have borders/spacing
+      const parentContainer = tweetElement.closest('div[data-testid="cellInnerDiv"]');
+      if (parentContainer) {
+        parentContainer.style.display = 'none';
+        parentContainer.style.visibility = 'hidden';
+        parentContainer.style.height = '0';
+        parentContainer.style.overflow = 'hidden';
+        parentContainer.style.margin = '0';
+        parentContainer.style.padding = '0';
+      }
+      
+      if (debugMode) {
+        console.log('[Twitter Filter] Tweet completely hidden (hideFilteredCompletely enabled)');
+      }
+      
+      // Update stats even when completely hidden
+      filteredCount++;
+      saveStats();
+      
+      return;
+    }
+    
+    // Otherwise, show the filter message as before
     tweetElement.style.display = 'none';
+    
+    // Create or update filter message
+    tweetElement.dataset.twitterFilterHidden = 'true';
     
     // Map filter types to correct translation keys
     const filterTypeToTranslationKey = {
@@ -3224,5 +3271,168 @@
       console.error('[Twitter Filter] ❌ User analysis system initialization failed:', error);
     }
   }, 2000);
+
+  // Quick block button for selected text
+  let quickBlockButton = null;
+  
+  function createQuickBlockButton() {
+    if (quickBlockButton) return quickBlockButton;
+    
+    const button = document.createElement('div');
+    button.id = 'twitter-filter-quick-block';
+    button.innerHTML = `
+      <div style="
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        background: #ef4444;
+        color: white;
+        padding: 6px 12px;
+        border-radius: 20px;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        transition: all 0.2s ease;
+      ">
+        <span style="font-size: 16px;">🚫</span>
+        <span>${t('quick_block', 'Block')}</span>
+      </div>
+    `;
+    
+    button.style.cssText = `
+      position: fixed;
+      z-index: 10000;
+      opacity: 0;
+      transform: translateY(5px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+      display: none;
+    `;
+    
+    // Hover effect
+    button.addEventListener('mouseenter', () => {
+      button.firstElementChild.style.transform = 'scale(1.05)';
+      button.firstElementChild.style.background = '#dc2626';
+    });
+    
+    button.addEventListener('mouseleave', () => {
+      button.firstElementChild.style.transform = 'scale(1)';
+      button.firstElementChild.style.background = '#ef4444';
+    });
+    
+    document.body.appendChild(button);
+    quickBlockButton = button;
+    return button;
+  }
+  
+  function showQuickBlockButton(selectedText, x, y) {
+    const button = createQuickBlockButton();
+    
+    // Update button text based on selection
+    const span = button.querySelector('span:last-child');
+    if (selectedText.length > 20) {
+      span.textContent = t('block_text', 'Block: ') + selectedText.substring(0, 20) + '...';
+    } else {
+      span.textContent = t('block_text', 'Block: ') + selectedText;
+    }
+    
+    // Position button
+    button.style.left = x + 'px';
+    button.style.top = (y - 45) + 'px';
+    button.style.display = 'block';
+    
+    // Animate in
+    setTimeout(() => {
+      button.style.opacity = '1';
+      button.style.transform = 'translateY(0)';
+      button.style.pointerEvents = 'auto';
+    }, 10);
+    
+    // Handle click
+    button.onclick = async () => {
+      // Add to keywords
+      const keyword = selectedText.trim();
+      if (keyword && !filterKeywords.includes(keyword)) {
+        filterKeywords.push(keyword);
+        
+        // Save to storage
+        await chrome.storage.local.set({ filterKeywords });
+        
+        console.log('[Twitter Filter] ⚡ Quick block added:', keyword);
+        
+        // Show success feedback
+        button.innerHTML = `
+          <div style="
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            background: #10b981;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+          ">
+            <span style="font-size: 16px;">✅</span>
+            <span>${t('blocked', 'Blocked!')}</span>
+          </div>
+        `;
+        
+        // Re-evaluate tweets after adding keyword
+        setTimeout(() => {
+          hideQuickBlockButton();
+          reEvaluateAllTweets();
+          processTweets();
+        }, 1000);
+      }
+      
+      // Clear selection
+      window.getSelection().removeAllRanges();
+    };
+  }
+  
+  function hideQuickBlockButton() {
+    if (quickBlockButton) {
+      quickBlockButton.style.opacity = '0';
+      quickBlockButton.style.transform = 'translateY(5px)';
+      quickBlockButton.style.pointerEvents = 'none';
+      
+      setTimeout(() => {
+        quickBlockButton.style.display = 'none';
+      }, 200);
+    }
+  }
+  
+  // Listen for text selection
+  document.addEventListener('mouseup', (e) => {
+    const selection = window.getSelection();
+    const selectedText = selection.toString().trim();
+    
+    // Check if text is selected and we're on a tweet
+    if (selectedText && selectedText.length > 0 && selectedText.length < 100) {
+      // Check if selection is within a tweet
+      const tweet = e.target.closest('[data-testid="tweet"], article[role="article"]');
+      if (tweet) {
+        const range = selection.getRangeAt(0);
+        const rect = range.getBoundingClientRect();
+        
+        // Show button at selection position
+        showQuickBlockButton(selectedText, rect.left + rect.width / 2 - 50, rect.top + window.scrollY);
+      } else {
+        hideQuickBlockButton();
+      }
+    } else {
+      hideQuickBlockButton();
+    }
+  });
+  
+  // Hide button on scroll or click outside
+  document.addEventListener('scroll', hideQuickBlockButton, true);
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#twitter-filter-quick-block')) {
+      hideQuickBlockButton();
+    }
+  });
 
 })();
