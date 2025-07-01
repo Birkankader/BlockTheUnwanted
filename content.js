@@ -355,6 +355,9 @@
   // Ad blocking
   let blockAdvertisements = true; // Default enabled
   
+  // Case sensitive filtering
+  let caseSensitiveFiltering = false;
+  
   // Tier system variables
   let currentAnalyzer = null;
   let isPremiumTier = false;
@@ -501,9 +504,8 @@
       debugMode = result.debugMode || true; // Enable debug for OCR testing
       // Convert percentage to decimal (80% -> 0.8)
       confidenceThreshold = (result.confidenceThreshold || 80) / 100;
-      ocrEnabled = result.ocrEnabled !== false;
-      // OCR default açık
-      ocrEnabled = result.ocrFiltering !== false;
+      // OCR filtering - use ocrFiltering if available, fallback to ocrEnabled, default enabled
+      ocrEnabled = result.ocrFiltering !== undefined ? result.ocrFiltering !== false : result.ocrEnabled !== false;
       speechToTextEnabled = result.speechToTextEnabled || false;
       textFiltering = result.textFiltering !== false;
       communityFiltering = result.communityFiltering !== false;
@@ -571,8 +573,7 @@
     }
   }
 
-  // Case sensitive filtering setting
-  let caseSensitiveFiltering = false;
+
   
   // Check if text contains any blocked keywords
   function containsBlockedKeyword(text) {
