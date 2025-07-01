@@ -267,7 +267,11 @@ document.addEventListener('DOMContentLoaded', function() {
         'profileStats',
         'keywordManyacThreshold',
         'profileScanRatio',
-        'minTweetsForAnalysis'
+        'minTweetsForAnalysis',
+        // New settings
+        'hideFilteredCompletely',
+        'blockAdvertisements',
+        'caseSensitiveFiltering'
       ]);
       
       settings = {
@@ -295,7 +299,11 @@ document.addEventListener('DOMContentLoaded', function() {
         profileStats: result.profileStats || {},
         keywordManyacThreshold: result.keywordManyacThreshold || 3,
         profileScanRatio: result.profileScanRatio || 0.3,
-        minTweetsForAnalysis: result.minTweetsForAnalysis || 3
+        minTweetsForAnalysis: result.minTweetsForAnalysis || 3,
+        // New settings
+        hideFilteredCompletely: result.hideFilteredCompletely || false,
+        blockAdvertisements: result.blockAdvertisements !== false, // Default enabled
+        caseSensitiveFiltering: result.caseSensitiveFiltering || false
       };
       
       console.log('Settings loaded:', settings);
@@ -439,8 +447,50 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('reset-all').addEventListener('click', resetAllSettings);
 
     // Tema ve dil butonları
-    document.getElementById('theme-toggle').addEventListener('click', handleThemeToggle);
-    document.getElementById('language-toggle').addEventListener('click', handleLanguageToggle);
+    document.getElementById('theme-toggle')?.addEventListener('click', handleThemeToggle);
+    document.getElementById('language-toggle')?.addEventListener('click', handleLanguageToggle);
+    
+    // Settings tab event listeners
+    document.getElementById('hide-filtered-completely').addEventListener('change', async (e) => {
+      console.log('[Popup] Hide filtered completely changed to:', e.target.checked);
+      settings.hideFilteredCompletely = e.target.checked;
+      await saveSettings();
+      await notifyContentScript();
+    });
+    
+    document.getElementById('block-advertisements').addEventListener('change', async (e) => {
+      console.log('[Popup] Block advertisements changed to:', e.target.checked);
+      settings.blockAdvertisements = e.target.checked;
+      await saveSettings();
+      await notifyContentScript();
+    });
+    
+    document.getElementById('case-sensitive-filtering').addEventListener('change', async (e) => {
+      console.log('[Popup] Case sensitive filtering changed to:', e.target.checked);
+      settings.caseSensitiveFiltering = e.target.checked;
+      await saveSettings();
+      await notifyContentScript();
+    });
+    
+    // Settings tab theme and language buttons
+    const themeToggleSettings = document.getElementById('theme-toggle-settings');
+    if (themeToggleSettings) {
+      themeToggleSettings.addEventListener('click', handleThemeToggle);
+    }
+    
+    const languageToggleSettings = document.getElementById('language-toggle-settings');
+    if (languageToggleSettings) {
+      languageToggleSettings.addEventListener('click', handleLanguageToggle);
+    }
+    
+    // Settings tab action buttons
+    document.getElementById('export-settings').addEventListener('click', exportData);
+    document.getElementById('import-settings').addEventListener('click', importData);
+    document.getElementById('reset-settings').addEventListener('click', resetAllSettings);
+    document.getElementById('visit-website').addEventListener('click', openExtensionWebsite);
+    document.getElementById('report-issue').addEventListener('click', () => {
+      chrome.tabs.create({ url: 'https://blocktheunwanted.birkankader.dev/#features' });
+    });
   }
 
   // Debounce utility for performance optimization
@@ -464,10 +514,36 @@ document.addEventListener('DOMContentLoaded', function() {
       const debouncedKeywordsFilter = debounce((value) => {
         filterList('keywords', value);
         toggleClearSearchButton('keywords', value);
+        
+        // If no matches found, show "Add" option
+        showAddOptionIfNoMatches('keywords', value);
       }, 150);
       
       keywordsSearch.addEventListener('input', (e) => {
         debouncedKeywordsFilter(e.target.value);
+      });
+      
+      // Allow adding keyword directly from search with Enter key
+      keywordsSearch.addEventListener('keypress', async (e) => {
+        if (e.key === 'Enter') {
+          const searchValue = e.target.value.trim();
+          if (searchValue && !settings.filterKeywords.includes(searchValue)) {
+            // Add the keyword
+            settings.filterKeywords.push(searchValue);
+            await saveSettings();
+            renderKeywords();
+            updateItemCounts();
+            await notifyContentScript();
+            
+            // Clear search and update UI
+            e.target.value = '';
+            filterList('keywords', '');
+            toggleClearSearchButton('keywords', '');
+            
+            // Show success feedback
+            showQuickFeedback(e.target, t('keyword_added', 'Keyword added!'));
+          }
+        }
       });
     }
 
@@ -477,10 +553,36 @@ document.addEventListener('DOMContentLoaded', function() {
       const debouncedCommunitiesFilter = debounce((value) => {
         filterList('communities', value);
         toggleClearSearchButton('communities', value);
+        
+        // If no matches found, show "Add" option
+        showAddOptionIfNoMatches('communities', value);
       }, 150);
       
       communitiesSearch.addEventListener('input', (e) => {
         debouncedCommunitiesFilter(e.target.value);
+      });
+      
+      // Allow adding community directly from search with Enter key
+      communitiesSearch.addEventListener('keypress', async (e) => {
+        if (e.key === 'Enter') {
+          const searchValue = e.target.value.trim();
+          if (searchValue && !settings.blockedCommunities.includes(searchValue)) {
+            // Add the community
+            settings.blockedCommunities.push(searchValue);
+            await saveSettings();
+            renderCommunities();
+            updateItemCounts();
+            await notifyContentScript();
+            
+            // Clear search and update UI
+            e.target.value = '';
+            filterList('communities', '');
+            toggleClearSearchButton('communities', '');
+            
+            // Show success feedback
+            showQuickFeedback(e.target, t('community_added', 'Community added!'));
+          }
+        }
       });
     }
 
@@ -490,10 +592,36 @@ document.addEventListener('DOMContentLoaded', function() {
       const debouncedUserKeywordsFilter = debounce((value) => {
         filterList('user-keywords', value);
         toggleClearSearchButton('user-keywords', value);
+        
+        // If no matches found, show "Add" option
+        showAddOptionIfNoMatches('user-keywords', value);
       }, 150);
       
       userKeywordsSearch.addEventListener('input', (e) => {
         debouncedUserKeywordsFilter(e.target.value);
+      });
+      
+      // Allow adding user keyword directly from search with Enter key
+      userKeywordsSearch.addEventListener('keypress', async (e) => {
+        if (e.key === 'Enter') {
+          const searchValue = e.target.value.trim();
+          if (searchValue && !settings.userAnalysisKeywords.includes(searchValue)) {
+            // Add the user keyword
+            settings.userAnalysisKeywords.push(searchValue);
+            await saveSettings();
+            renderUserKeywords();
+            updateItemCounts();
+            await notifyContentScript();
+            
+            // Clear search and update UI
+            e.target.value = '';
+            filterList('user-keywords', '');
+            toggleClearSearchButton('user-keywords', '');
+            
+            // Show success feedback
+            showQuickFeedback(e.target, t('user_keyword_added', 'User keyword added!'));
+          }
+        }
       });
     }
 
@@ -901,15 +1029,34 @@ document.addEventListener('DOMContentLoaded', function() {
 
   async function saveCommunity() {
     const input = document.getElementById('new-community');
-    const community = input.value.trim();
+    let community = input.value.trim();
     
-    if (community && !settings.blockedCommunities.includes(community)) {
-      settings.blockedCommunities.push(community);
-      await saveSettings();
-      renderCommunities();
-      hideAddCommunityForm();
-      updateItemCounts();
-      notifyContentScript();
+    if (community) {
+      // Check if it's a Twitter/X community link
+      const linkPattern = /(?:twitter\.com|x\.com)\/i\/communities\/(\d+)/i;
+      const match = community.match(linkPattern);
+      
+      if (match) {
+        // Extract community ID from link
+        community = match[1];
+        console.log('[Popup] Extracted community ID from link:', community);
+      }
+      
+      // Check if not already in the list
+      if (!settings.blockedCommunities.includes(community)) {
+        settings.blockedCommunities.push(community);
+        await saveSettings();
+        renderCommunities();
+        hideAddCommunityForm();
+        updateItemCounts();
+        await notifyContentScript();
+        
+        // Show success feedback
+        showQuickFeedback(input, t('community_added', 'Community added!'));
+      } else {
+        // Show already exists feedback
+        showQuickFeedback(input, t('community_exists', 'Community already blocked!'));
+      }
     }
   }
 
@@ -1070,6 +1217,52 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Update user analysis UI
     updateUserAnalysisUI();
+    
+    // Update Settings tab UI
+    const hideFilteredElement = document.getElementById('hide-filtered-completely');
+    if (hideFilteredElement) {
+      hideFilteredElement.checked = settings.hideFilteredCompletely || false;
+    }
+    
+    const blockAdsElement = document.getElementById('block-advertisements');
+    if (blockAdsElement) {
+      blockAdsElement.checked = settings.blockAdvertisements !== false;
+    }
+    
+    const caseSensitiveElement = document.getElementById('case-sensitive-filtering');
+    if (caseSensitiveElement) {
+      caseSensitiveElement.checked = settings.caseSensitiveFiltering || false;
+    }
+    
+    // Update Settings tab theme and language buttons
+    const themeIconSettings = document.querySelector('#theme-toggle-settings .theme-icon');
+    const themeLabelSettings = document.querySelector('#theme-toggle-settings .preference-label');
+    if (themeIconSettings && themeLabelSettings) {
+      const currentTheme = getCurrentTheme();
+      switch (currentTheme) {
+        case 'light':
+          themeIconSettings.textContent = '☀️';
+          themeLabelSettings.textContent = t('light_theme');
+          break;
+        case 'dark':
+          themeIconSettings.textContent = '🌙';
+          themeLabelSettings.textContent = t('dark_theme');
+          break;
+        case 'auto':
+        default:
+          themeIconSettings.textContent = '🌓';
+          themeLabelSettings.textContent = t('theme_auto');
+          break;
+      }
+    }
+    
+    const languageIconSettings = document.querySelector('#language-toggle-settings .language-icon');
+    const languageLabelSettings = document.querySelector('#language-toggle-settings .preference-label');
+    if (languageIconSettings && languageLabelSettings) {
+      const currentLang = getCurrentLanguage();
+      languageIconSettings.textContent = currentLang === 'tr' ? '🇹🇷' : '🇬🇧';
+      languageLabelSettings.textContent = t('current_language');
+    }
   }
   
   // Update UI for free tier restrictions
@@ -1729,6 +1922,150 @@ document.addEventListener('DOMContentLoaded', function() {
       } catch (broadcastError) {
         console.error('[Popup] Broadcast also failed:', broadcastError);
       }
+    }
+  }
+
+  // Show quick feedback message near an element
+  function showQuickFeedback(element, message) {
+    const feedback = document.createElement('div');
+    feedback.className = 'quick-feedback';
+    feedback.textContent = message;
+    feedback.style.cssText = `
+      position: absolute;
+      background: #10b981;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      z-index: 1000;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    `;
+    
+    document.body.appendChild(feedback);
+    
+    // Position feedback above the element
+    const rect = element.getBoundingClientRect();
+    feedback.style.left = rect.left + 'px';
+    feedback.style.top = (rect.top - 40) + 'px';
+    
+    // Animate in
+    setTimeout(() => {
+      feedback.style.opacity = '1';
+    }, 10);
+    
+    // Remove after delay
+    setTimeout(() => {
+      feedback.style.opacity = '0';
+      setTimeout(() => {
+        feedback.remove();
+      }, 300);
+    }, 2000);
+  }
+
+  // Show "Add" option if no matches found during search
+  function showAddOptionIfNoMatches(type, searchTerm) {
+    if (!searchTerm.trim()) return;
+    
+    let listId, items, existingItems;
+    
+    switch (type) {
+      case 'keywords':
+        listId = 'keywords-list';
+        items = settings.filterKeywords;
+        break;
+      case 'communities':
+        listId = 'communities-list';
+        items = settings.blockedCommunities;
+        break;
+      case 'user-keywords':
+        listId = 'user-keywords-list';
+        items = settings.userAnalysisKeywords;
+        break;
+      default:
+        return;
+    }
+    
+    const container = document.getElementById(listId);
+    if (!container) return;
+    
+    // Check if search term matches any existing items
+    const hasMatches = items.some(item => 
+      item.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+    
+    // Remove any existing "add new" option
+    const existingAddOption = container.querySelector('.add-new-option');
+    if (existingAddOption) {
+      existingAddOption.remove();
+    }
+    
+    // If no matches and search term is not already in the list
+    if (!hasMatches && !items.includes(searchTerm)) {
+      const addOption = document.createElement('div');
+      addOption.className = 'add-new-option';
+      addOption.style.cssText = `
+        padding: 12px 16px;
+        background: rgba(16, 185, 129, 0.1);
+        border: 1px dashed #10b981;
+        border-radius: 8px;
+        margin: 8px 0;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      `;
+      
+      addOption.innerHTML = `
+        <span style="font-size: 20px;">➕</span>
+        <span>${t('add_new', 'Add')}: <strong>${escapeHtml(searchTerm)}</strong></span>
+      `;
+      
+      addOption.addEventListener('click', async () => {
+        // Add the item
+        items.push(searchTerm);
+        await saveSettings();
+        
+        // Re-render the list
+        switch (type) {
+          case 'keywords':
+            renderKeywords();
+            break;
+          case 'communities':
+            renderCommunities();
+            break;
+          case 'user-keywords':
+            renderUserKeywords();
+            break;
+        }
+        
+        updateItemCounts();
+        await notifyContentScript();
+        
+        // Clear search
+        const searchInput = document.getElementById(`${type}-search`);
+        if (searchInput) {
+          searchInput.value = '';
+          filterList(type, '');
+          toggleClearSearchButton(type, '');
+        }
+      });
+      
+      // Hover effect
+      addOption.addEventListener('mouseenter', () => {
+        addOption.style.background = 'rgba(16, 185, 129, 0.2)';
+        addOption.style.transform = 'translateX(4px)';
+      });
+      
+      addOption.addEventListener('mouseleave', () => {
+        addOption.style.background = 'rgba(16, 185, 129, 0.1)';
+        addOption.style.transform = 'translateX(0)';
+      });
+      
+      // Add at the beginning of the list
+      container.insertBefore(addOption, container.firstChild);
     }
   }
 

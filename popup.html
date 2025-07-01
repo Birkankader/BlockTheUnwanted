@@ -44,6 +44,10 @@
         <span class="tab-icon">📊</span>
         <span data-i18n="nav_stats">Stats</span>
       </button>
+      <button class="nav-tab" data-tab="settings">
+        <span class="tab-icon">🛠️</span>
+        <span data-i18n="nav_settings">Settings</span>
+      </button>
     </div>
   </nav>
 
@@ -399,30 +403,92 @@
           <button class="action-btn danger" id="reset-all" data-i18n="reset_all_settings">Reset All Settings</button>
         </div>
       </div>
+    </div>
 
+    <!-- Settings Tab -->
+    <div class="tab-panel" id="settings-tab">
       <div class="section">
-        <h2>⚙️ <span data-i18n="section_preferences">Preferences</span></h2>
-        <div class="preferences-grid">
-          <div class="preference-option">
+        <h2>🎨 <span data-i18n="section_appearance">Appearance</span></h2>
+        <div class="settings-options">
+          <div class="setting-option">
+            <div class="option-info">
+              <div class="option-title" data-i18n="hide_filtered_completely">Hide Filtered Content Completely</div>
+              <div class="option-desc" data-i18n="hide_filtered_completely_desc">Remove blocked content entirely instead of showing filter message</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="hide-filtered-completely">
+              <span class="slider"></span>
+            </label>
+          </div>
+          
+          <div class="setting-option">
             <div class="option-info">
               <div class="option-title" data-i18n="theme_setting">Theme</div>
               <div class="option-desc" data-i18n="theme_setting_desc">Switch between light and dark themes</div>
             </div>
-            <button class="preference-btn" id="theme-toggle" data-i18n-title="theme_toggle" title="Toggle theme">
+            <button class="preference-btn" id="theme-toggle-settings" data-i18n-title="theme_toggle" title="Toggle theme">
               <span class="theme-icon">🌙</span>
               <span class="preference-label" data-i18n="dark_theme">Dark</span>
             </button>
           </div>
 
-          <div class="preference-option">
+          <div class="setting-option">
             <div class="option-info">
               <div class="option-title" data-i18n="language_setting">Language</div>
               <div class="option-desc" data-i18n="language_setting_desc">Change interface language</div>
             </div>
-            <button class="preference-btn" id="language-toggle" data-i18n-title="language_toggle" title="Change language">
+            <button class="preference-btn" id="language-toggle-settings" data-i18n-title="language_toggle" title="Change language">
               <span class="language-icon">🌐</span>
               <span class="preference-label" data-i18n="current_language">English</span>
             </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>🚫 <span data-i18n="section_blocking">Blocking Behavior</span></h2>
+        <div class="settings-options">
+          <div class="setting-option">
+            <div class="option-info">
+              <div class="option-title" data-i18n="block_advertisements">Block Advertisements</div>
+              <div class="option-desc" data-i18n="block_advertisements_desc">Automatically hide promoted tweets and ads</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="block-advertisements" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+          
+          <div class="setting-option">
+            <div class="option-info">
+              <div class="option-title" data-i18n="case_sensitive_filtering">Case Sensitive Filtering</div>
+              <div class="option-desc" data-i18n="case_sensitive_filtering_desc">Match keywords with exact case</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="case-sensitive-filtering">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>🔧 <span data-i18n="section_advanced">Advanced</span></h2>
+        <div class="action-buttons">
+          <button class="action-btn" id="export-settings" data-i18n="export_settings">Export Settings</button>
+          <button class="action-btn" id="import-settings" data-i18n="import_settings">Import Settings</button>
+          <button class="action-btn danger" id="reset-settings" data-i18n="reset_settings">Reset All Settings</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>ℹ️ <span data-i18n="section_about">About</span></h2>
+        <div class="about-info">
+          <p><strong data-i18n="version">Version</strong>: 2.0.0</p>
+          <p><strong data-i18n="developer">Developer</strong>: Birkan Kader</p>
+          <div class="action-buttons" style="margin-top: 16px;">
+            <button class="action-btn" id="visit-website" data-i18n="visit_website">Visit Website</button>
+            <button class="action-btn" id="report-issue" data-i18n="report_issue">Report Issue</button>
           </div>
         </div>
       </div>

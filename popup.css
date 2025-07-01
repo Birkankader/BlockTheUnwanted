@@ -1421,3 +1421,66 @@ input:focus-visible {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
 }
+
+/* Settings Tab Styles */
+.settings-options {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.setting-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: var(--bg-card);
+  backdrop-filter: blur(20px);
+  border-radius: 12px;
+  border: 1px solid var(--border-secondary);
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 16px var(--shadow-secondary);
+  margin-bottom: 8px;
+}
+
+.setting-option:hover {
+  background: var(--bg-button);
+  border-color: var(--border-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px var(--shadow-primary);
+}
+
+.setting-option .option-info {
+  flex: 1;
+  margin-right: 12px;
+}
+
+.setting-option .option-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.setting-option .option-desc {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.about-info {
+  padding: 16px;
+  background: var(--bg-secondary);
+  border-radius: 10px;
+  border: 1px solid var(--border-primary);
+}
+
+.about-info p {
+  margin: 0 0 8px 0;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.about-info p:last-child {
+  margin-bottom: 0;
+}

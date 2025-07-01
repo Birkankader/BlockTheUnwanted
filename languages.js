@@ -170,6 +170,32 @@ const LANGUAGES = {
     'section_appearance': 'Görünüm',
     'section_advanced': 'Gelişmiş',
     'section_data': 'Veri Yönetimi',
+    'section_blocking': 'Engelleme Davranışı',
+    'section_about': 'Hakkında',
+    
+    // New Settings Keys
+    'hide_filtered_completely': 'Filtrelenmiş İçeriği Tamamen Gizle',
+    'hide_filtered_completely_desc': 'Engellenen içeriği filtre mesajı göstermek yerine tamamen kaldır',
+    'case_sensitive_filtering': 'Büyük/Küçük Harf Duyarlı Filtreleme',
+    'case_sensitive_filtering_desc': 'Anahtar kelimeleri tam harf eşleşmesiyle ara',
+    'export_settings': 'Ayarları Dışa Aktar',
+    'import_settings': 'Ayarları İçe Aktar',
+    'reset_settings': 'Tüm Ayarları Sıfırla',
+    'version': 'Sürüm',
+    'developer': 'Geliştirici',
+    'visit_website': 'Web Sitesini Ziyaret Et',
+    'report_issue': 'Sorun Bildir',
+    
+    // Quick Actions
+    'quick_block': 'Engelle',
+    'block_text': 'Engelle: ',
+    'blocked': 'Engellendi!',
+    'keyword_added': 'Anahtar kelime eklendi!',
+    'community_added': 'Topluluk eklendi!',
+    'community_exists': 'Topluluk zaten engelli!',
+    'user_keyword_added': 'Kullanıcı analiz kelimesi eklendi!',
+    'add_new': 'Ekle',
+    'promoted_account_detected': 'Tanıtılan hesap tespit edildi ve engellendi',
     
     // Visibility Settings
     'hide_filtered_content': 'Filtrelenmiş İçeriği Tamamen Gizle',
@@ -359,6 +385,32 @@ const LANGUAGES = {
     'section_appearance': 'Appearance',
     'section_advanced': 'Advanced',
     'section_data': 'Data Management',
+    'section_blocking': 'Blocking Behavior',
+    'section_about': 'About',
+    
+    // New Settings Keys
+    'hide_filtered_completely': 'Hide Filtered Content Completely',
+    'hide_filtered_completely_desc': 'Remove blocked content instead of showing "Filtered" message',
+    'case_sensitive_filtering': 'Case-Sensitive Filtering',
+    'case_sensitive_filtering_desc': 'Filter keywords by exact match',
+    'export_settings': 'Export Settings',
+    'import_settings': 'Import Settings',
+    'reset_settings': 'Reset All Settings',
+    'version': 'Version',
+    'developer': 'Developer',
+    'visit_website': 'Visit Website',
+    'report_issue': 'Report Issue',
+    
+    // Quick Actions
+    'quick_block': 'Block',
+    'block_text': 'Block: ',
+    'blocked': 'Blocked!',
+    'keyword_added': 'Keyword added!',
+    'community_added': 'Community added!',
+    'community_exists': 'Community already blocked!',
+    'user_keyword_added': 'User analysis keyword added!',
+    'add_new': 'Add',
+    'promoted_account_detected': 'Promoted account detected and blocked',
     
     // Visibility Settings
     'hide_filtered_content': 'Hide Filtered Content Completely',
