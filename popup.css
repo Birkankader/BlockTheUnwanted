@@ -275,7 +275,7 @@ body {
   flex: 1;
   overflow-y: auto;
   padding-bottom: 16px;
-  max-height: calc(600px - 140px);
+  max-height: calc(600px - 140px); /* Adjust based on header + nav height */
 }
 
 .tab-panel {
