@@ -316,16 +316,24 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Setup event listeners
   function setupEventListeners() {
-    // Tab navigation
-    document.querySelectorAll('.nav-tab').forEach(tab => {
-      tab.addEventListener('click', () => switchTab(tab.dataset.tab));
-    });
-
     // Master toggle
     const masterToggle = document.getElementById('master-toggle');
     if (masterToggle) {
-      masterToggle.addEventListener('click', toggleMasterFilter);
+      masterToggle.addEventListener('change', toggleMasterFilter);
     }
+
+    // Settings drawer toggle
+    const settingsToggle = document.getElementById('settings-toggle');
+    if (settingsToggle) {
+      settingsToggle.addEventListener('click', toggleSettingsDrawer);
+    }
+
+    // Update slider values display
+    const sliders = document.querySelectorAll('.slider-input');
+    sliders.forEach(slider => {
+      slider.addEventListener('input', updateSliderValue);
+      updateSliderValue.call(slider); // Initialize display
+    });
     
     // Keywords
     document.getElementById('add-keyword-btn').addEventListener('click', showAddKeywordForm);
@@ -676,10 +684,10 @@ document.addEventListener('DOMContentLoaded', function() {
       communitiesCount.textContent = settings.blockedCommunities.length;
     }
 
-    // User keywords count
+    // User keywords count (for backward compatibility)
     const userKeywordsCount = document.getElementById('user-keywords-count');
     if (userKeywordsCount) {
-      userKeywordsCount.textContent = settings.userAnalysisKeywords.length;
+      userKeywordsCount.textContent = settings.userAnalysisKeywords?.length || 0;
     }
 
     // Blocked users count
@@ -688,10 +696,17 @@ document.addEventListener('DOMContentLoaded', function() {
       blockedUsersCount.textContent = settings.blockedUsers.length;
     }
 
-    // Show/hide controls based on item count
-    toggleListControls('keywords', settings.filterKeywords.length > 0);
-    toggleListControls('communities', settings.blockedCommunities.length > 0);
-    toggleListControls('user-keywords', settings.userAnalysisKeywords.length > 0);
+    // Show search boxes when there are many items
+    const keywordsSearchBox = document.getElementById('keywords-search-box');
+    const communitiesSearchBox = document.getElementById('communities-search-box');
+    
+    if (keywordsSearchBox) {
+      keywordsSearchBox.style.display = settings.filterKeywords.length > 3 ? 'block' : 'none';
+    }
+    
+    if (communitiesSearchBox) {
+      communitiesSearchBox.style.display = settings.blockedCommunities.length > 3 ? 'block' : 'none';
+    }
   }
 
   // Toggle list controls visibility
@@ -719,18 +734,47 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Master filter toggle
   async function toggleMasterFilter() {
-    settings.filteringEnabled = !settings.filteringEnabled;
+    const toggle = document.getElementById('master-toggle');
+    settings.filteringEnabled = toggle.checked;
     console.log('[Popup] Master filter changed to:', settings.filteringEnabled);
     
-    const toggle = document.getElementById('master-toggle');
-    const statusIndicator = document.getElementById('status-indicator');
+    const statusText = document.getElementById('status-text');
+    if (statusText) {
+      statusText.textContent = settings.filteringEnabled ? t('status_active') : t('status_inactive');
+    }
     
-    toggle.classList.toggle('active', settings.filteringEnabled);
-    statusIndicator.classList.toggle('active', settings.filteringEnabled);
-    
-    updateStatusText();
     await saveSettings();
     await notifyContentScript();
+  }
+
+  // Settings drawer toggle
+  function toggleSettingsDrawer() {
+    const toggle = document.getElementById('settings-toggle');
+    const drawer = document.getElementById('settings-drawer');
+    const arrow = toggle.querySelector('.arrow');
+    
+    if (drawer.classList.contains('hidden')) {
+      drawer.classList.remove('hidden');
+      toggle.classList.add('active');
+    } else {
+      drawer.classList.add('hidden');
+      toggle.classList.remove('active');
+    }
+  }
+
+  // Update slider value display
+  function updateSliderValue() {
+    const valueElement = this.parentElement.querySelector('.setting-value');
+    if (valueElement) {
+      if (this.id === 'profile-scan-ratio') {
+        valueElement.textContent = Math.round(this.value * 100) + '%';
+        settings.profileScanRatio = parseFloat(this.value);
+      } else if (this.id === 'keyword-maniac-threshold') {
+        valueElement.textContent = this.value;
+        settings.keywordManyacThreshold = parseInt(this.value);
+      }
+      saveSettings();
+    }
   }
 
   // Update status text
@@ -746,31 +790,16 @@ document.addEventListener('DOMContentLoaded', function() {
     const form = document.getElementById('add-keyword-form');
     const input = document.getElementById('new-keyword');
     
-    form.style.display = 'block';
+    form.classList.remove('hidden');
     input.focus();
-    
-    // Add smooth animation
-    form.style.opacity = '0';
-    form.style.transform = 'translateY(-10px)';
-    setTimeout(() => {
-      form.style.transition = 'all 0.3s ease';
-      form.style.opacity = '1';
-      form.style.transform = 'translateY(0)';
-    }, 10);
   }
 
   function hideAddKeywordForm() {
     const form = document.getElementById('add-keyword-form');
     const input = document.getElementById('new-keyword');
     
-    form.style.transition = 'all 0.3s ease';
-    form.style.opacity = '0';
-    form.style.transform = 'translateY(-10px)';
-    
-    setTimeout(() => {
-      form.style.display = 'none';
-      input.value = '';
-    }, 300);
+    form.classList.add('hidden');
+    input.value = '';
   }
 
   async function saveKeyword() {
@@ -806,7 +835,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const container = document.getElementById('keywords-list');
     
     if (settings.filterKeywords.length === 0) {
-      container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">🔍</div>${t('no_keywords_added')}<br><small>${t('no_keywords_subtitle')}</small></div>`;
+      container.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 20px; font-size: 13px;">No keywords added yet</div>`;
       return;
     }
     
@@ -815,22 +844,9 @@ document.addEventListener('DOMContentLoaded', function() {
       const keywordDiv = document.createElement('div');
       keywordDiv.className = 'keyword-item';
       keywordDiv.innerHTML = `
-        <input type="checkbox" class="item-checkbox" ${selectedItems.keywords.has(keyword) ? 'checked' : ''}>
         <div class="keyword-text">${escapeHtml(keyword)}</div>
         <button class="delete-btn" title="Remove keyword">✕</button>
       `;
-      
-      // Add event listeners
-      const checkbox = keywordDiv.querySelector('.item-checkbox');
-      checkbox.addEventListener('change', (e) => {
-        if (e.target.checked) {
-          selectedItems.keywords.add(keyword);
-        } else {
-          selectedItems.keywords.delete(keyword);
-        }
-        keywordDiv.classList.toggle('selected', e.target.checked);
-        updateBulkActions('keywords');
-      });
       
       const deleteBtn = keywordDiv.querySelector('.delete-btn');
       deleteBtn.addEventListener('click', (e) => {
@@ -847,31 +863,16 @@ document.addEventListener('DOMContentLoaded', function() {
     const form = document.getElementById('add-community-form');
     const input = document.getElementById('new-community');
     
-    form.style.display = 'block';
+    form.classList.remove('hidden');
     input.focus();
-    
-    // Add smooth animation
-    form.style.opacity = '0';
-    form.style.transform = 'translateY(-10px)';
-    setTimeout(() => {
-      form.style.transition = 'all 0.3s ease';
-      form.style.opacity = '1';
-      form.style.transform = 'translateY(0)';
-    }, 10);
   }
 
   function hideAddCommunityForm() {
     const form = document.getElementById('add-community-form');
     const input = document.getElementById('new-community');
     
-    form.style.transition = 'all 0.3s ease';
-    form.style.opacity = '0';
-    form.style.transform = 'translateY(-10px)';
-    
-    setTimeout(() => {
-      form.style.display = 'none';
-      input.value = '';
-    }, 300);
+    form.classList.add('hidden');
+    input.value = '';
   }
 
   async function saveCommunity() {
@@ -901,7 +902,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const container = document.getElementById('communities-list');
     
     if (settings.blockedCommunities.length === 0) {
-      container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">👥</div>${t('no_communities_added')}<br><small>${t('no_communities_subtitle')}</small></div>`;
+      container.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 20px; font-size: 13px;">No communities added yet</div>`;
       return;
     }
     
@@ -910,22 +911,9 @@ document.addEventListener('DOMContentLoaded', function() {
       const communityDiv = document.createElement('div');
       communityDiv.className = 'community-item';
       communityDiv.innerHTML = `
-        <input type="checkbox" class="item-checkbox" ${selectedItems.communities.has(community) ? 'checked' : ''}>
         <div class="community-text">${escapeHtml(community)}</div>
         <button class="delete-btn" title="Remove community">✕</button>
       `;
-      
-      // Add event listeners
-      const checkbox = communityDiv.querySelector('.item-checkbox');
-      checkbox.addEventListener('change', (e) => {
-        if (e.target.checked) {
-          selectedItems.communities.add(community);
-        } else {
-          selectedItems.communities.delete(community);
-        }
-        communityDiv.classList.toggle('selected', e.target.checked);
-        updateBulkActions('communities');
-      });
       
       const deleteBtn = communityDiv.querySelector('.delete-btn');
       deleteBtn.addEventListener('click', (e) => {
@@ -990,17 +978,15 @@ document.addEventListener('DOMContentLoaded', function() {
   function updateUI() {
     // Update master toggle
     const masterToggle = document.getElementById('master-toggle');
-    const statusIndicator = document.getElementById('status-indicator');
-    
     if (masterToggle) {
-      masterToggle.classList.toggle('active', settings.filteringEnabled);
-    }
-    if (statusIndicator) {
-      statusIndicator.classList.toggle('active', settings.filteringEnabled);
+      masterToggle.checked = settings.filteringEnabled !== false;
     }
     
-    // Update status
-    updateStatusText();
+    // Update status text
+    const statusText = document.getElementById('status-text');
+    if (statusText) {
+      statusText.textContent = settings.filteringEnabled ? t('status_active') : t('status_inactive');
+    }
     
     // Update filter toggles
     const textFilteringElement = document.getElementById('text-filtering');
@@ -1013,38 +999,29 @@ document.addEventListener('DOMContentLoaded', function() {
       ocrFilteringElement.checked = settings.ocrEnabled !== false;
     }
     
-    // Video filtering - always false when disabled (coming soon)
-    const videoElement = document.getElementById('video-filtering');
-    if (videoElement) {
-      if (videoElement.disabled) {
-        videoElement.checked = false;
-      } else {
-        videoElement.checked = settings.speechToTextEnabled || settings.videoFiltering || false;
-      }
+    const userAnalysisElement = document.getElementById('user-analysis-enabled');
+    if (userAnalysisElement) {
+      userAnalysisElement.checked = settings.userAnalysisEnabled !== false;
     }
     
-    const communityFilteringElement = document.getElementById('community-filtering');
-    if (communityFilteringElement) {
-      communityFilteringElement.checked = settings.communityFiltering !== false;
+    // Update analysis settings sliders
+    const thresholdSlider = document.getElementById('keyword-maniac-threshold');
+    if (thresholdSlider) {
+      thresholdSlider.value = settings.keywordManyacThreshold || 3;
+      updateSliderValue.call(thresholdSlider);
     }
     
-    // Update confidence slider
-    const confidenceSlider = document.getElementById('confidence-slider');
-    if (confidenceSlider) {
-      confidenceSlider.value = settings.confidenceThreshold;
+    const ratioSlider = document.getElementById('profile-scan-ratio');
+    if (ratioSlider) {
+      ratioSlider.value = settings.profileScanRatio || 0.3;
+      updateSliderValue.call(ratioSlider);
     }
     
-    const confidenceValue = document.getElementById('confidence-value');
-    if (confidenceValue) {
-      confidenceValue.textContent = settings.confidenceThreshold + '%';
+    // Update user analysis settings visibility
+    const userAnalysisSettings = document.getElementById('user-analysis-settings');
+    if (userAnalysisSettings) {
+      userAnalysisSettings.style.display = settings.userAnalysisEnabled !== false ? 'block' : 'none';
     }
-    
-    // Update tier display and free tier restrictions
-    updateTierDisplay();
-    updateFreeTierUI();
-    
-    // Update user analysis UI
-    updateUserAnalysisUI();
   }
   
   // Update UI for free tier restrictions
@@ -1086,22 +1063,17 @@ document.addEventListener('DOMContentLoaded', function() {
   function updateStats() {
     const totalBlocked = document.getElementById('total-blocked');
     if (totalBlocked) {
-      totalBlocked.textContent = settings.filteredCount;
+      totalBlocked.textContent = settings.filteredCount || 0;
     }
     
     const todayBlocked = document.getElementById('today-blocked');
     if (todayBlocked) {
-      todayBlocked.textContent = settings.todayCount;
+      todayBlocked.textContent = settings.todayCount || 0;
     }
     
-    const ocrDetections = document.getElementById('ocr-detections');
-    if (ocrDetections) {
-      ocrDetections.textContent = settings.ocrDetections;
-    }
-    
-    const avgConfidence = document.getElementById('avg-confidence');
-    if (avgConfidence) {
-      avgConfidence.textContent = settings.avgConfidence + '%';
+    const totalBlockedUsers = document.getElementById('total-blocked-users');
+    if (totalBlockedUsers) {
+      totalBlockedUsers.textContent = settings.blockedUsers?.length || 0;
     }
   }
 
