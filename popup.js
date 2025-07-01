@@ -161,10 +161,36 @@ document.addEventListener('DOMContentLoaded', function() {
     const newTheme = toggleTheme();
     updateThemeIcon();
     
+    // Settings tab'deki tema butonunu da güncelle
+    const themeIconSettings = document.querySelector('#theme-toggle-settings .theme-icon');
+    const themeLabelSettings = document.querySelector('#theme-toggle-settings .preference-label');
+    if (themeIconSettings && themeLabelSettings) {
+      switch (newTheme) {
+        case 'light':
+          themeIconSettings.textContent = '☀️';
+          themeLabelSettings.textContent = t('light_theme');
+          break;
+        case 'dark':
+          themeIconSettings.textContent = '🌙';
+          themeLabelSettings.textContent = t('dark_theme');
+          break;
+        case 'auto':
+        default:
+          themeIconSettings.textContent = '🌓';
+          themeLabelSettings.textContent = t('theme_auto');
+          break;
+      }
+    }
+    
     // Buton title'ını güncelle
     const themeButton = document.getElementById('theme-toggle');
     if (themeButton) {
       themeButton.title = t('theme_toggle');
+    }
+    
+    const themeButtonSettings = document.getElementById('theme-toggle-settings');
+    if (themeButtonSettings) {
+      themeButtonSettings.title = t('theme_toggle');
     }
     
     console.log('[Popup] 🎨 Theme changed to:', newTheme);
@@ -299,7 +325,7 @@ document.addEventListener('DOMContentLoaded', function() {
         profileStats: result.profileStats || {},
         keywordManyacThreshold: result.keywordManyacThreshold || 3,
         profileScanRatio: result.profileScanRatio || 0.3,
-        minTweetsForAnalysis: result.minTweetsForAnalysis || 3,
+        minTweetsForAnalysis: result.minTweetsForAnalysis || 10,
         // New settings
         hideFilteredCompletely: result.hideFilteredCompletely || false,
         blockAdvertisements: result.blockAdvertisements !== false, // Default enabled
@@ -1278,11 +1304,8 @@ document.addEventListener('DOMContentLoaded', function() {
     if (videoOption) {
       videoOption.classList.add('disabled');
     }
-    if (videoTitle) {
-      videoTitle.style.color = 'rgba(255, 255, 255, 0.3)';
-    }
+    // Renk ayarları CSS tarafından halledilir, burada elle ayarlamıyoruz
     if (videoDesc) {
-      videoDesc.style.color = 'rgba(255, 255, 255, 0.3)';
       videoDesc.textContent = t('video_analysis_desc_coming_soon');
     }
     if (videoToggle) {
@@ -1494,7 +1517,7 @@ document.addEventListener('DOMContentLoaded', function() {
             settings.userAnalysisEnabled = data.settings.userAnalysisEnabled !== false;
             settings.keywordManyacThreshold = data.settings.keywordManyacThreshold || 3;
             settings.profileScanRatio = data.settings.profileScanRatio || 0.3;
-            settings.minTweetsForAnalysis = data.settings.minTweetsForAnalysis || 3;
+            settings.minTweetsForAnalysis = data.settings.minTweetsForAnalysis || 10;
           }
           
           await saveSettings();
@@ -1631,7 +1654,7 @@ document.addEventListener('DOMContentLoaded', function() {
         } else {
           selectedItems.userKeywords.delete(keyword);
         }
-        keywordDiv.classList.toggle('selected', e.target.checked);
+        keywordDiv.classList.toggle('selected', checkbox.checked);
         updateBulkActions('user-keywords');
       });
       
