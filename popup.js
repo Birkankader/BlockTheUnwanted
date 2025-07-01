@@ -159,7 +159,11 @@ document.addEventListener('DOMContentLoaded', function() {
   // Tema değiştirme işleyicisi
   async function handleThemeToggle() {
     const newTheme = toggleTheme();
-    updateThemeIcon();
+    
+    // Tema ikonunu ve label'ı anında güncelle
+    setTimeout(() => {
+      updateThemeIcon();
+    }, 10);
     
     // Buton title'ını güncelle
     const themeButton = document.getElementById('theme-toggle');
@@ -295,7 +299,7 @@ document.addEventListener('DOMContentLoaded', function() {
         profileStats: result.profileStats || {},
         keywordManyacThreshold: result.keywordManyacThreshold || 3,
         profileScanRatio: result.profileScanRatio || 0.3,
-        minTweetsForAnalysis: result.minTweetsForAnalysis || 3
+        minTweetsForAnalysis: result.minTweetsForAnalysis || 10
       };
       
       console.log('Settings loaded:', settings);
@@ -1301,7 +1305,7 @@ document.addEventListener('DOMContentLoaded', function() {
             settings.userAnalysisEnabled = data.settings.userAnalysisEnabled !== false;
             settings.keywordManyacThreshold = data.settings.keywordManyacThreshold || 3;
             settings.profileScanRatio = data.settings.profileScanRatio || 0.3;
-            settings.minTweetsForAnalysis = data.settings.minTweetsForAnalysis || 3;
+            settings.minTweetsForAnalysis = data.settings.minTweetsForAnalysis || 10;
           }
           
           await saveSettings();

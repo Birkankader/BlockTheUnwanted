@@ -100,6 +100,12 @@ body {
   line-height: 1.4;
   overflow: hidden;
   transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+html {
+  overflow: hidden;
 }
 
 /* Header */
@@ -1420,4 +1426,34 @@ input:focus-visible {
 @keyframes spin {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
+}
+
+/* Light temada disabled elementlerin görünürlüğünü iyileştir */
+[data-theme="light"] .filter-option.disabled {
+  opacity: 0.6;
+  background: rgba(0, 0, 0, 0.02);
+}
+
+[data-theme="light"] .filter-option.disabled .option-title {
+  color: rgba(30, 41, 59, 0.8);
+}
+
+[data-theme="light"] .filter-option.disabled .option-desc {
+  color: rgba(100, 116, 139, 0.8);
+}
+
+/* Auto theme için de aynı düzeltmeler */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .filter-option.disabled {
+    opacity: 0.6;
+    background: rgba(0, 0, 0, 0.02);
+  }
+  
+  :root:not([data-theme]) .filter-option.disabled .option-title {
+    color: rgba(30, 41, 59, 0.8);
+  }
+  
+  :root:not([data-theme]) .filter-option.disabled .option-desc {
+    color: rgba(100, 116, 139, 0.8);
+  }
 }
