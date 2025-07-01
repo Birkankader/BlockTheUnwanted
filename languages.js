@@ -11,6 +11,7 @@ const LANGUAGES = {
     // Navigation
     'nav_keywords': 'Anahtar Kelimeler',
     'nav_filters': 'Filtreler',
+    'nav_settings': 'Ayarlar',
     'nav_stats': 'İstatistikler',
     
     // Keywords Tab
@@ -18,7 +19,7 @@ const LANGUAGES = {
     'section_communities': 'Topluluklar',
     'add_button': 'Ekle',
     'keyword_placeholder': 'Engellenecek anahtar kelimeyi girin...',
-    'community_placeholder': 'Topluluk adı veya bağlantısı...',
+    'community_placeholder': 'Topluluk adı veya linkini girin (örn: /i/communities/123456789)',
     'cancel_button': 'İptal',
     'save_button': 'Kaydet',
     'no_keywords_added': 'Henüz anahtar kelime eklenmemiş',
@@ -162,7 +163,30 @@ const LANGUAGES = {
     'language_setting_desc': 'Arayüz dilini değiştirin',
     'dark_theme': 'Koyu',
     'light_theme': 'Açık',
-    'current_language': 'Türkçe'
+    'current_language': 'Türkçe',
+    
+    // Settings Tab
+    'section_general': 'Genel Ayarlar',
+    'section_appearance': 'Görünüm',
+    'section_advanced': 'Gelişmiş',
+    'section_data': 'Veri Yönetimi',
+    
+    // Visibility Settings
+    'hide_filtered_content': 'Filtrelenmiş İçeriği Tamamen Gizle',
+    'hide_filtered_content_desc': 'Filtrelenmiş tweet\'ler "Filtrelendi" mesajı göstermek yerine tamamen gizlenir',
+    'section_visibility': 'Görünürlük Ayarları',
+    
+    // Ad Blocking
+    'block_advertisements': 'Reklamları Engelle',
+    'block_advertisements_desc': 'Twitter reklamlarını otomatik olarak engeller',
+    'blocked_by_ad_blocker': 'Reklam engelleyici tarafından engellendi',
+    'advertisement_detected': 'Reklam tespit edildi ve engellendi',
+    
+    // Community Link Processing
+    'community_link_processed': 'Community linki işlendi',
+    'community_id_extracted': 'Community ID çıkarıldı',
+    'invalid_community_link': 'Geçersiz community linki. Lütfen geçerli bir link veya ad girin.',
+    'community_prefix': 'Community:'
   },
   
   'en': {
@@ -176,6 +200,7 @@ const LANGUAGES = {
     // Navigation
     'nav_keywords': 'Keywords',
     'nav_filters': 'Filters',
+    'nav_settings': 'Settings',
     'nav_stats': 'Stats',
     
     // Keywords Tab
@@ -183,7 +208,7 @@ const LANGUAGES = {
     'section_communities': 'Communities',
     'add_button': 'Add',
     'keyword_placeholder': 'Enter keyword to block...',
-    'community_placeholder': 'Community name or link...',
+    'community_placeholder': 'Enter community name or link (e.g., /i/communities/123456789)',
     'cancel_button': 'Cancel',
     'save_button': 'Save',
     'no_keywords_added': 'No keywords added yet',
@@ -327,7 +352,30 @@ const LANGUAGES = {
     'language_setting_desc': 'Change interface language',
     'dark_theme': 'Dark',
     'light_theme': 'Light',
-    'current_language': 'English'
+    'current_language': 'English',
+    
+    // Settings Tab
+    'section_general': 'General Settings',
+    'section_appearance': 'Appearance',
+    'section_advanced': 'Advanced',
+    'section_data': 'Data Management',
+    
+    // Visibility Settings
+    'hide_filtered_content': 'Hide Filtered Content Completely',
+    'hide_filtered_content_desc': 'Filtered tweets will be completely hidden instead of showing "Filtered" message',
+    'section_visibility': 'Visibility Settings',
+    
+    // Ad Blocking
+    'block_advertisements': 'Block Advertisements',
+    'block_advertisements_desc': 'Automatically block Twitter advertisements',
+    'blocked_by_ad_blocker': 'Blocked by ad blocker',
+    'advertisement_detected': 'Advertisement detected and blocked',
+    
+    // Community Link Processing
+    'community_link_processed': 'Community link processed',
+    'community_id_extracted': 'Community ID extracted',
+    'invalid_community_link': 'Invalid community link. Please enter a valid link or name.',
+    'community_prefix': 'Community:'
   }
 };
 
