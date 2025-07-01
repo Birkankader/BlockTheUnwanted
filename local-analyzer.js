@@ -115,6 +115,16 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
       // Perform face detection if available
       if (this.faceApiLoaded) {
         try {
+          // Create image element from the safe data URL for face detection
+          const img = new Image();
+          img.src = safeImageUrl;
+          await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = reject;
+            // Timeout after 5 seconds
+            setTimeout(() => reject(new Error('Image load timeout')), 5000);
+          });
+          
           const faceResult = await this._performFaceDetection(img);
           results.faceCount = faceResult.faceCount;
           results.analysisDetails += `Faces detected: ${faceResult.faceCount}. `;
@@ -144,18 +154,32 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
   }
 
   async _fetchImageViaBackground(imageUrl) {
-    return new Promise((resolve) => {
-      chrome.runtime.sendMessage(
-        { action: 'fetchImageAsDataURL', imageUrl: imageUrl },
-        (response) => {
-          if (chrome.runtime.lastError || !response || response.error) {
-            console.warn('[Local Analyzer] Failed to fetch image via background:', response?.error || chrome.runtime.lastError?.message);
-            resolve(null);
-          } else {
+    return new Promise((resolve, reject) => {
+      try {
+        chrome.runtime.sendMessage(
+          { action: 'fetchImageAsDataURL', imageUrl: imageUrl },
+          (response) => {
+            // Check for runtime errors first
+            if (chrome.runtime.lastError) {
+              console.warn('[Local Analyzer] Runtime error fetching image:', chrome.runtime.lastError.message);
+              resolve(null); // Graceful degradation
+              return;
+            }
+            
+            // Check for response errors
+            if (!response || response.error) {
+              console.warn('[Local Analyzer] Failed to fetch image via background:', response?.error || 'Empty response');
+              resolve(null); // Graceful degradation
+              return;
+            }
+            
             resolve(response.dataUrl);
           }
-        }
-      );
+        );
+      } catch (error) {
+        console.error('[Local Analyzer] Exception in _fetchImageViaBackground:', error);
+        resolve(null); // Graceful degradation
+      }
     });
   }
 

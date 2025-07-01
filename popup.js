@@ -810,7 +810,9 @@ document.addEventListener('DOMContentLoaded', function() {
       return;
     }
     
+    // Clear previous event listeners to prevent memory leaks
     container.innerHTML = '';
+    
     settings.filterKeywords.forEach((keyword, index) => {
       const keywordDiv = document.createElement('div');
       keywordDiv.className = 'keyword-item';
@@ -820,22 +822,24 @@ document.addEventListener('DOMContentLoaded', function() {
         <button class="delete-btn" title="Remove keyword">✕</button>
       `;
       
-      // Add event listeners
-      const checkbox = keywordDiv.querySelector('.item-checkbox');
-      checkbox.addEventListener('change', (e) => {
-        if (e.target.checked) {
-          selectedItems.keywords.add(keyword);
-        } else {
-          selectedItems.keywords.delete(keyword);
+      // Use event delegation to prevent memory leaks
+      keywordDiv.addEventListener('change', (e) => {
+        if (e.target.classList.contains('item-checkbox')) {
+          if (e.target.checked) {
+            selectedItems.keywords.add(keyword);
+          } else {
+            selectedItems.keywords.delete(keyword);
+          }
+          keywordDiv.classList.toggle('selected', e.target.checked);
+          updateBulkActions('keywords');
         }
-        keywordDiv.classList.toggle('selected', e.target.checked);
-        updateBulkActions('keywords');
       });
       
-      const deleteBtn = keywordDiv.querySelector('.delete-btn');
-      deleteBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        deleteKeyword(keyword);
+      keywordDiv.addEventListener('click', (e) => {
+        if (e.target.classList.contains('delete-btn')) {
+          e.stopPropagation();
+          deleteKeyword(keyword);
+        }
       });
       
       container.appendChild(keywordDiv);
