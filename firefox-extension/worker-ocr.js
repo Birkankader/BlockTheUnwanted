@@ -208,8 +208,14 @@ self.addEventListener('message', async (event) => {
   }
   
   if (action === 'terminate') {
-    if (tesseractWorker) {
-      await tesseractWorker.terminate();
+    try {
+      if (tesseractWorker) {
+        await tesseractWorker.terminate();
+        tesseractWorker = null;
+      }
+      isInitialized = false;
+    } catch (error) {
+      console.error('[OCR Worker] Error during termination:', error);
     }
     self.close();
   }

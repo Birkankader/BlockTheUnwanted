@@ -1465,9 +1465,14 @@ document.addEventListener('DOMContentLoaded', function() {
         const text = await file.text();
         const data = JSON.parse(text);
         
-        // Veri doğrulama
-        if (!data.keywords || !data.settings) {
-          throw new Error('Geçersiz veri formatı');
+        // Veri doğrulama - ensure data has correct structure
+        if (!data || typeof data !== 'object') {
+          throw new Error('Invalid data format - expected JSON object');
+        }
+        
+        // At least one of these should exist
+        if (!data.keywords && !data.settings && !data.communities && !data.userAnalysisKeywords) {
+          throw new Error('Invalid data format - no valid data found');
         }
         
         // Import işlemi
@@ -1760,9 +1765,14 @@ document.addEventListener('DOMContentLoaded', function() {
     // Remove from blocked list
     settings.blockedUsers = settings.blockedUsers.filter(u => u !== handle);
     
-    // Reset user score
+    // Reset user score - use empty object for keyword-specific scores
     if (settings.userScores[handle]) {
-      settings.userScores[handle] = 0;
+      // Check if it's the new format (object) or legacy format (number)
+      if (typeof settings.userScores[handle] === 'object') {
+        settings.userScores[handle] = {};
+      } else {
+        settings.userScores[handle] = 0;
+      }
     }
     
     // Update profile stats

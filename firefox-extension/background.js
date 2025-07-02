@@ -10,20 +10,34 @@ let isAnalyzingUsers = false;
 let ocrWorker = null;
 
 // Initialize OCR Worker
+let ocrWorkerInitializing = false;
 function initializeOcrWorker() {
   if (ocrWorker) return ocrWorker;
   
+  // Prevent multiple simultaneous initialization attempts
+  if (ocrWorkerInitializing) {
+    console.log('[Background] OCR Worker initialization already in progress');
+    return null;
+  }
+  
   try {
+    ocrWorkerInitializing = true;
     ocrWorker = new Worker(chrome.runtime.getURL('worker-ocr.js'));
     
     ocrWorker.addEventListener('error', (error) => {
       console.error('[Background] OCR Worker error:', error);
+      // Reset worker on error
+      ocrWorker = null;
+      ocrWorkerInitializing = false;
     });
     
     console.log('[Background] OCR Worker initialized');
+    ocrWorkerInitializing = false;
     return ocrWorker;
   } catch (error) {
     console.error('[Background] Failed to initialize OCR Worker:', error);
+    ocrWorker = null;
+    ocrWorkerInitializing = false;
     return null;
   }
 }
@@ -70,8 +84,13 @@ async function performOcrViaWorker(imageUrl, keywords = []) {
     }
   
     return new Promise((resolve, reject) => {
+      let messageHandler;
       const timeout = setTimeout(() => {
         console.log('[Background] OCR operation timed out');
+        // Remove the event listener on timeout to prevent memory leak
+        if (messageHandler) {
+          worker.removeEventListener('message', messageHandler);
+        }
         reject(new Error('OCR operation timed out after 30 seconds.'));
       }, 30000);
 
@@ -79,7 +98,7 @@ async function performOcrViaWorker(imageUrl, keywords = []) {
       console.log('[Background] Created OCR request with ID:', requestId);
 
       // Create a unique message handler for this request
-      const messageHandler = (event) => {
+      messageHandler = (event) => {
         const message = event.data;
         console.log('[Background] Received message from worker:', message);
         
@@ -391,8 +410,13 @@ async function analyzeUserProfile(handle) {
   }
   
   return new Promise((resolve, reject) => {
+    let messageHandler;
     const timeout = setTimeout(() => {
       console.log('[Background] ⏱️ Profil analizi zaman aşımı:', handle);
+      // Remove the event listener on timeout to prevent memory leak
+      if (messageHandler) {
+        worker.removeEventListener('message', messageHandler);
+      }
       reject(new Error('Profile analysis timed out'));
     }, 30000);
 
@@ -400,7 +424,7 @@ async function analyzeUserProfile(handle) {
     console.log('[Background] 🔍 Profil analizi başlatıldı:', requestId, handle);
 
     // Create message handler for this request
-    const messageHandler = (event) => {
+    messageHandler = (event) => {
       const message = event.data;
       if (message.action === 'profileAnalysisResult' && message.requestId === requestId) {
         console.log('[Background] 📊 Profil analizi sonucu alındı:', requestId, message.result);
