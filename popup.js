@@ -631,22 +631,25 @@ document.addEventListener('DOMContentLoaded', function() {
       userKeywordsSearch.addEventListener('keypress', async (e) => {
         if (e.key === 'Enter') {
           const searchValue = e.target.value.trim();
-          if (searchValue && !settings.userAnalysisKeywords.includes(searchValue)) {
-            // Add the user keyword
-            settings.userAnalysisKeywords.push(searchValue);
-            await saveSettings();
-            renderUserKeywords();
-            updateItemCounts();
-            await notifyContentScript();
-            
-            // Clear search and update UI
-            e.target.value = '';
-            filterList('user-keywords', '');
-            toggleClearSearchButton('user-keywords', '');
-            
-            // Show success feedback
-            showQuickFeedback(e.target, t('user_keyword_added', 'User keyword added!'));
-          }
+                  if (searchValue && !settings.userAnalysisKeywords.includes(searchValue)) {
+          // Add the user keyword
+          settings.userAnalysisKeywords.push(searchValue);
+          await saveSettings();
+          renderUserKeywords();
+          updateItemCounts();
+          await notifyContentScript();
+          
+          // Trigger keyword backup after adding
+          await triggerKeywordBackup();
+          
+          // Clear search and update UI
+          e.target.value = '';
+          filterList('user-keywords', '');
+          toggleClearSearchButton('user-keywords', '');
+          
+          // Show success feedback
+          showQuickFeedback(e.target, t('user_keyword_added', 'User keyword added!'));
+        }
         }
       });
     }
@@ -966,6 +969,9 @@ document.addEventListener('DOMContentLoaded', function() {
       hideAddKeywordForm();
       updateItemCounts();
       await notifyContentScript();
+      
+      // Trigger keyword backup after adding
+      await triggerKeywordBackup();
     }
   }
 
@@ -1407,6 +1413,16 @@ document.addEventListener('DOMContentLoaded', function() {
     }, 2000);
   }
 
+  // Trigger keyword backup in background script
+  async function triggerKeywordBackup() {
+    try {
+      await chrome.runtime.sendMessage({ action: 'backupKeywords' });
+      console.log('[Popup] ✅ Keyword backup triggered');
+    } catch (error) {
+      console.warn('[Popup] ⚠️ Failed to trigger keyword backup:', error);
+    }
+  }
+
   function exportData() {
     const data = {
       keywords: settings.filterKeywords,
@@ -1610,6 +1626,9 @@ document.addEventListener('DOMContentLoaded', function() {
       hideAddUserKeywordForm();
       updateItemCounts();
       await notifyContentScript();
+      
+      // Trigger keyword backup after adding
+      await triggerKeywordBackup();
     }
   }
 

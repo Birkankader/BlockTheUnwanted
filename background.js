@@ -6,33 +6,64 @@
 const USER_ANALYSIS_QUEUE = new Set();
 let isAnalyzingUsers = false;
 
-chrome.runtime.onInstalled.addListener(() => {
-  console.log('Block The Unwanted installed');
+// Enhanced initialization with keyword protection
+chrome.runtime.onInstalled.addListener(async function(details) {
+  console.log('Block The Unwanted installed/updated:', details.reason);
   
-  // Initialize default settings
-  chrome.storage.local.set({
-    filterKeywords: [],
-    filteringEnabled: true,
-    debugMode: false,
-    filteredCount: 0,
-    ocrEnabled: true,
-    speechToTextEnabled: true,
-    confidenceThreshold: 80, // Default 80% confidence threshold
-    // User behavior analysis settings
-    userAnalysisEnabled: true,
-    userAnalysisKeywords: [], // Separate keywords for user analysis
-    keywordManyacThreshold: 3, // Keyword score threshold for auto-block
-    profileScanRatio: 0.3, // 30% of tweets containing keywords = maniac
-    minTweetsForAnalysis: 3, // Minimum tweets to analyze before blocking
-    userScores: {}, // { "@handle": score }
-    blockedUsers: [], // ["@handle1", "@handle2"]
-    profileStats: {}, // { "@handle": { keyword_count, total_tweets, ratio } }
-    performanceStats: {
-      processingTime: '0ms',
-      cpuUsage: '< 1%',
-      performanceScore: 'Excellent'
-    }
-  });
+  if (details.reason === 'install') {
+    // First installation
+    chrome.storage.local.set({
+      filterKeywords: [],
+      filteringEnabled: true,
+      debugMode: false,
+      filteredCount: 0,
+      ocrEnabled: true,
+      speechToTextEnabled: true,
+      confidenceThreshold: 80, // Default 80% confidence threshold
+      // User behavior analysis settings
+      userAnalysisEnabled: true,
+      userAnalysisKeywords: [], // Separate keywords for user analysis
+      keywordManyacThreshold: 3, // Keyword score threshold for auto-block
+      profileScanRatio: 0.3, // 30% of tweets containing keywords = maniac
+      minTweetsForAnalysis: 3, // Minimum tweets to analyze before blocking
+      userScores: {}, // { "@handle": score }
+      blockedUsers: [], // ["@handle1", "@handle2"]
+      profileStats: {}, // { "@handle": { keyword_count, total_tweets, ratio } }
+      performanceStats: {
+        processingTime: '0ms',
+        cpuUsage: '< 1%',
+        performanceScore: 'Excellent'
+      },
+      lastVersion: chrome.runtime.getManifest().version
+    });
+    
+    // Initial keyword backup
+    await backupKeywords();
+    console.log('[Background] ✅ Initial installation completed with keyword backup');
+  } else if (details.reason === 'update') {
+    // Extension update - restore keywords if needed
+    console.log('[Background] 🔄 Extension updated, restoring keywords...');
+    await restoreKeywordsIfNeeded();
+    await backupKeywords(); // Backup after update
+  }
+  
+  // Clean expired cache data
+  await cleanExpiredCacheData();
+});
+
+// Periodic keyword backup and cache cleanup (every 24 hours)
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name === 'keywordBackup') {
+    console.log('[Background] ⏰ Scheduled backup and cleanup triggered');
+    await backupKeywords();
+    await cleanExpiredCacheData();
+  }
+});
+
+// Schedule periodic backup and cleanup
+chrome.alarms.create('keywordBackup', { 
+  delayInMinutes: 60, // Start after 1 hour
+  periodInMinutes: 24 * 60 // Repeat every 24 hours
 });
 
 // =================================================================
@@ -212,7 +243,7 @@ async function analyzeVideoWithOpenAI(videoUrl, keywords, apiKey) {
 }
 
 // Listen for messages from content scripts
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener(async (message, sender, sendResponse) => {
   if (message.action === 'updateStats') {
     console.log('updateStats', message.filteredCount, message.performanceStats);
     chrome.storage.local.set({
@@ -234,6 +265,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'updateUserScore') {
     updateUserScore(message.handle, message.score, message.reason, message.detectedKeywords, message.tweetContent);
     return;
+  }
+  
+  // Manual keyword backup trigger from popup
+  if (message.action === 'backupKeywords') {
+    console.log('[Background] 💾 Manual keyword backup triggered from popup');
+    await backupKeywords();
+    sendResponse({ success: true });
+    return true;
   }
   
   if (message.action === 'analyzeImage') {
@@ -345,6 +384,116 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // User Behavior Analysis System
 // =================================================================
 
+// 10-day cache expiry system for user analysis data
+const CACHE_EXPIRY_DAYS = 10;
+const CACHE_EXPIRY_MS = CACHE_EXPIRY_DAYS * 24 * 60 * 60 * 1000; // 10 days in milliseconds
+
+// Backup keywords to prevent loss during updates
+async function backupKeywords() {
+  try {
+    const result = await chrome.storage.local.get(['userAnalysisKeywords', 'filterKeywords']);
+    const backup = {
+      userAnalysisKeywords: result.userAnalysisKeywords || [],
+      filterKeywords: result.filterKeywords || [],
+      version: chrome.runtime.getManifest().version,
+      backupDate: new Date().toISOString()
+    };
+    
+    // Store backup in both local and sync storage for redundancy
+    await chrome.storage.local.set({ keywordBackup: backup });
+    
+    try {
+      await chrome.storage.sync.set({ keywordBackup: backup });
+      console.log('[Background] ✅ Keywords backed up to sync storage');
+    } catch (syncError) {
+      console.warn('[Background] ⚠️ Sync storage backup failed, using local only:', syncError);
+    }
+    
+    console.log('[Background] 💾 Keywords backed up:', backup);
+  } catch (error) {
+    console.error('[Background] ❌ Keyword backup failed:', error);
+  }
+}
+
+// Restore keywords after version update
+async function restoreKeywordsIfNeeded() {
+  try {
+    const currentVersion = chrome.runtime.getManifest().version;
+    const result = await chrome.storage.local.get(['keywordBackup', 'userAnalysisKeywords', 'filterKeywords', 'lastVersion']);
+    
+    // Check if this is a version update
+    if (result.lastVersion !== currentVersion && result.keywordBackup) {
+      console.log('[Background] 🔄 Version update detected, restoring keywords');
+      
+      const backup = result.keywordBackup;
+      const currentUserKeywords = result.userAnalysisKeywords || [];
+      const currentFilterKeywords = result.filterKeywords || [];
+      
+      // Merge backed up keywords with current ones (avoid duplicates)
+      const mergedUserKeywords = [...new Set([...currentUserKeywords, ...(backup.userAnalysisKeywords || [])])];
+      const mergedFilterKeywords = [...new Set([...currentFilterKeywords, ...(backup.filterKeywords || [])])];
+      
+      await chrome.storage.local.set({
+        userAnalysisKeywords: mergedUserKeywords,
+        filterKeywords: mergedFilterKeywords,
+        lastVersion: currentVersion
+      });
+      
+      console.log('[Background] ✅ Keywords restored after version update:', {
+        userKeywords: mergedUserKeywords.length,
+        filterKeywords: mergedFilterKeywords.length
+      });
+    } else {
+      // First time or same version, update lastVersion
+      await chrome.storage.local.set({ lastVersion: currentVersion });
+    }
+  } catch (error) {
+    console.error('[Background] ❌ Keyword restoration failed:', error);
+  }
+}
+
+// Clean expired cache data (older than 10 days)
+async function cleanExpiredCacheData() {
+  try {
+    const result = await chrome.storage.local.get(['userScores', 'profileStats']);
+    let userScores = result.userScores || {};
+    let profileStats = result.profileStats || {};
+    let cleaned = false;
+    
+    const now = Date.now();
+    
+    // Clean user scores older than 10 days
+    Object.keys(userScores).forEach(handle => {
+      const stats = profileStats[handle];
+      if (stats && stats.last_detected) {
+        const lastDetected = new Date(stats.last_detected).getTime();
+        if (now - lastDetected > CACHE_EXPIRY_MS) {
+          delete userScores[handle];
+          delete profileStats[handle];
+          cleaned = true;
+          console.log('[Background] 🧹 Expired user data cleaned:', handle);
+        }
+      } else if (stats && stats.first_detected) {
+        // Fallback to first_detected if last_detected is missing
+        const firstDetected = new Date(stats.first_detected).getTime();
+        if (now - firstDetected > CACHE_EXPIRY_MS) {
+          delete userScores[handle];
+          delete profileStats[handle];
+          cleaned = true;
+          console.log('[Background] 🧹 Expired user data cleaned (by first_detected):', handle);
+        }
+      }
+    });
+    
+    if (cleaned) {
+      await chrome.storage.local.set({ userScores, profileStats });
+      console.log('[Background] ✅ Cache cleanup completed');
+    }
+  } catch (error) {
+    console.error('[Background] ❌ Cache cleanup failed:', error);
+  }
+}
+
 // Process user analysis queue
 async function processUserAnalysisQueue() {
   if (isAnalyzingUsers || USER_ANALYSIS_QUEUE.size === 0) {
@@ -434,7 +583,7 @@ async function analyzeUserProfile(handle) {
   });
 }
 
-// Update user score
+// Enhanced user score update with cache management
 async function updateUserScore(handle, deltaScore, reason, detectedKeywords = [], tweetContent = '') {
   try {
     const result = await chrome.storage.local.get([
@@ -484,7 +633,8 @@ async function updateUserScore(handle, deltaScore, reason, detectedKeywords = []
         total_tweets: 0, 
         total_keyword_tweets: 0,
         ratio: 0,
-        first_detected: new Date().toISOString()
+        first_detected: new Date().toISOString(),
+        last_detected: new Date().toISOString() // Add last_detected for cache expiry
       };
     }
 
@@ -511,7 +661,7 @@ async function updateUserScore(handle, deltaScore, reason, detectedKeywords = []
     profileStats[handle].total_tweets++;
     profileStats[handle].total_keyword_tweets++;
     profileStats[handle].ratio = profileStats[handle].total_keyword_tweets / profileStats[handle].total_tweets;
-    profileStats[handle].last_detected = new Date().toISOString();
+    profileStats[handle].last_detected = new Date().toISOString(); // Update for cache expiry
 
     console.log(`[Background] 📈 Keyword-specific scores updated:`, {
       handle,

@@ -3406,7 +3406,7 @@
     }
   }
 
-  // Enhanced tweet processing with user analysis
+  // Enhanced tweet processing with improved user analysis
   const originalProcessTweets = processTweets;
   processTweets = async function() {
     // Load user analysis settings
@@ -3416,7 +3416,7 @@
     await originalProcessTweets.call(this);
 
     // Additional user behavior analysis
-    if (!userAnalysisEnabled) {
+    if (!userAnalysisEnabled || userAnalysisKeywords.length === 0) {
       return;
     }
 
@@ -3426,36 +3426,83 @@
       return;
     }
 
-    console.log('[Twitter Filter] 👥 Kullanıcı davranış analizi başlıyor:', tweets.length, 'tweet');
+    console.log('[Twitter Filter] 👥 Kullanıcı davranış analizi başlıyor:', tweets.length, 'tweet, keyword sayısı:', userAnalysisKeywords.length);
 
-    for (const tweet of tweets) {
-      try {
-        tweet.dataset.userAnalyzed = 'true';
+    // Process tweets in batches for better performance
+    const batchSize = 10;
+    for (let i = 0; i < tweets.length; i += batchSize) {
+      const batch = Array.from(tweets).slice(i, i + batchSize);
+      
+      await Promise.all(batch.map(async (tweet) => {
+        try {
+          tweet.dataset.userAnalyzed = 'true';
 
-        const handle = extractUserHandle(tweet);
-        if (!handle) {
-          continue; // Skip if can't extract handle
+          const handle = extractUserHandle(tweet);
+          if (!handle) {
+            return; // Skip if can't extract handle
+          }
+
+          // Check if user is already blocked
+          if (isUserBlocked(handle)) {
+            hideBlockedUserTweet(tweet, handle);
+            return;
+          }
+
+          // Extract tweet content for analysis
+          const tweetContent = tweet.textContent || '';
+          
+          // Analyze user behavior immediately without profile scanning
+          await analyzeUserBehaviorImmediate(tweet, handle, tweetContent);
+
+        } catch (error) {
+          console.error('[Twitter Filter] ❌ Tweet kullanıcı analizi hatası:', error);
         }
-
-        // Check if user is already blocked
-        if (isUserBlocked(handle)) {
-          hideBlockedUserTweet(tweet, handle);
-          continue;
-        }
-
-        // Extract tweet content for analysis
-        const tweetContent = tweet.textContent || '';
-        
-        // Analyze user behavior
-        await analyzeUserBehavior(tweet, handle, tweetContent);
-
-      } catch (error) {
-        console.error('[Twitter Filter] ❌ Tweet kullanıcı analizi hatası:', error);
+      }));
+      
+      // Small delay between batches to prevent blocking
+      if (i + batchSize < tweets.length) {
+        await new Promise(resolve => setTimeout(resolve, 50));
       }
     }
 
     console.log('[Twitter Filter] ✅ Kullanıcı davranış analizi tamamlandı');
   };
+  
+  // Immediate user behavior analysis (without profile scanning)
+  async function analyzeUserBehaviorImmediate(tweetElement, handle, tweetContent) {
+    if (!userAnalysisEnabled || !handle || isUserBlocked(handle)) {
+      return;
+    }
+
+    try {
+      // Check if tweet contains user analysis keywords
+      const matchedKeywords = getUserAnalysisMatchedKeywords(tweetContent);
+      
+      if (matchedKeywords.length > 0) {
+        console.log('[Twitter Filter] 🎯 User Analysis Keyword tespit edildi (anında):', {
+          handle,
+          keywords: matchedKeywords,
+          tweetPreview: tweetContent.substring(0, 100)
+        });
+
+        // Send immediate score update to background script
+        chrome.runtime.sendMessage({
+          action: 'updateUserScore',
+          handle: handle,
+          score: 1,
+          reason: 'keyword_detected_immediate',
+          detectedKeywords: matchedKeywords,
+          tweetContent: tweetContent.substring(0, 200)
+        });
+
+        // Mark this user for potential blocking (scores are managed in background)
+        console.log('[Twitter Filter] 📈 Kullanıcı skoru güncellendi (anında):', handle);
+      }
+
+    } catch (error) {
+      console.error('[Twitter Filter] ❌ Anında kullanıcı analizi hatası:', error);
+    }
+  }
 
   // Listen for user block notifications from background script
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
