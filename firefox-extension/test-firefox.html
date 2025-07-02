@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firefox Extension Test - Block The Unwanted</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .pending {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeeba;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        code {
+            background-color: #f8f9fa;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+        #log {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🦊 Firefox Extension Test Suite</h1>
+    <p>This page helps verify that the Block The Unwanted extension is working correctly in Firefox.</p>
+
+    <div class="test-section">
+        <h2>1. Extension APIs Test</h2>
+        <button onclick="testExtensionAPIs()">Run API Tests</button>
+        <div id="api-results"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>2. Web Worker Test</h2>
+        <button onclick="testWebWorker()">Test OCR Worker</button>
+        <div id="worker-results"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>3. Storage Test</h2>
+        <button onclick="testStorage()">Test Storage API</button>
+        <div id="storage-results"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>4. Content Script Communication</h2>
+        <button onclick="testContentScript()">Test Message Passing</button>
+        <div id="content-results"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Console Log</h2>
+        <div id="log"></div>
+    </div>
+
+    <script>
+        function log(message) {
+            const logDiv = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            logDiv.innerHTML += `[${timestamp}] ${message}<br>`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function addResult(containerId, message, status = 'pending') {
+            const container = document.getElementById(containerId);
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `test-result ${status}`;
+            resultDiv.innerHTML = message;
+            container.appendChild(resultDiv);
+            return resultDiv;
+        }
+
+        async function testExtensionAPIs() {
+            const container = document.getElementById('api-results');
+            container.innerHTML = '';
+            
+            // Test chrome/browser namespace
+            const namespaceTest = addResult('api-results', 'Testing extension namespace...');
+            try {
+                const hasChrome = typeof chrome !== 'undefined';
+                const hasBrowser = typeof browser !== 'undefined';
+                namespaceTest.className = 'test-result success';
+                namespaceTest.innerHTML = `✓ Extension namespace available (chrome: ${hasChrome}, browser: ${hasBrowser})`;
+                log(`Namespace test passed - chrome: ${hasChrome}, browser: ${hasBrowser}`);
+            } catch (e) {
+                namespaceTest.className = 'test-result error';
+                namespaceTest.innerHTML = `✗ Extension namespace error: ${e.message}`;
+                log(`Namespace test failed: ${e.message}`);
+            }
+
+            // Test runtime API
+            const runtimeTest = addResult('api-results', 'Testing runtime API...');
+            try {
+                const manifest = chrome.runtime.getManifest();
+                runtimeTest.className = 'test-result success';
+                runtimeTest.innerHTML = `✓ Runtime API working - Extension: ${manifest.name} v${manifest.version}`;
+                log(`Runtime API test passed - ${manifest.name} v${manifest.version}`);
+            } catch (e) {
+                runtimeTest.className = 'test-result error';
+                runtimeTest.innerHTML = `✗ Runtime API error: ${e.message}`;
+                log(`Runtime API test failed: ${e.message}`);
+            }
+
+            // Test tabs API
+            const tabsTest = addResult('api-results', 'Testing tabs API...');
+            try {
+                const tabs = await chrome.tabs.query({active: true, currentWindow: true});
+                tabsTest.className = 'test-result success';
+                tabsTest.innerHTML = `✓ Tabs API working - Current tab: ${tabs[0]?.title || 'Unknown'}`;
+                log(`Tabs API test passed - Found ${tabs.length} tabs`);
+            } catch (e) {
+                tabsTest.className = 'test-result error';
+                tabsTest.innerHTML = `✗ Tabs API error: ${e.message}`;
+                log(`Tabs API test failed: ${e.message}`);
+            }
+        }
+
+        async function testWebWorker() {
+            const container = document.getElementById('worker-results');
+            container.innerHTML = '';
+            
+            const workerTest = addResult('worker-results', 'Creating Web Worker...');
+            
+            try {
+                // Note: This is a simplified test. The actual extension would use chrome.runtime.getURL
+                const worker = new Worker('worker-ocr.js');
+                
+                workerTest.className = 'test-result success';
+                workerTest.innerHTML = '✓ Web Worker created successfully';
+                log('Web Worker creation test passed');
+                
+                const messageTest = addResult('worker-results', 'Testing Worker communication...');
+                
+                worker.postMessage({action: 'test', requestId: 'test-123'});
+                
+                worker.onmessage = (e) => {
+                    messageTest.className = 'test-result success';
+                    messageTest.innerHTML = '✓ Worker communication successful';
+                    log('Worker communication test passed');
+                    worker.terminate();
+                };
+                
+                worker.onerror = (e) => {
+                    messageTest.className = 'test-result error';
+                    messageTest.innerHTML = `✗ Worker error: ${e.message}`;
+                    log(`Worker error: ${e.message}`);
+                };
+                
+                // Timeout after 5 seconds
+                setTimeout(() => {
+                    if (messageTest.className.includes('pending')) {
+                        messageTest.className = 'test-result error';
+                        messageTest.innerHTML = '✗ Worker communication timeout';
+                        log('Worker communication timeout');
+                        worker.terminate();
+                    }
+                }, 5000);
+                
+            } catch (e) {
+                workerTest.className = 'test-result error';
+                workerTest.innerHTML = `✗ Web Worker creation failed: ${e.message}`;
+                log(`Web Worker test failed: ${e.message}`);
+            }
+        }
+
+        async function testStorage() {
+            const container = document.getElementById('storage-results');
+            container.innerHTML = '';
+            
+            // Test local storage
+            const localTest = addResult('storage-results', 'Testing local storage...');
+            try {
+                const testData = { test: 'firefox-test', timestamp: Date.now() };
+                await chrome.storage.local.set(testData);
+                const retrieved = await chrome.storage.local.get(['test', 'timestamp']);
+                
+                if (retrieved.test === testData.test) {
+                    localTest.className = 'test-result success';
+                    localTest.innerHTML = '✓ Local storage working correctly';
+                    log('Local storage test passed');
+                } else {
+                    throw new Error('Data mismatch');
+                }
+            } catch (e) {
+                localTest.className = 'test-result error';
+                localTest.innerHTML = `✗ Local storage error: ${e.message}`;
+                log(`Local storage test failed: ${e.message}`);
+            }
+
+            // Test storage size
+            const sizeTest = addResult('storage-results', 'Checking storage usage...');
+            try {
+                const usage = await chrome.storage.local.getBytesInUse();
+                sizeTest.className = 'test-result success';
+                sizeTest.innerHTML = `✓ Storage usage: ${usage} bytes`;
+                log(`Storage usage: ${usage} bytes`);
+            } catch (e) {
+                sizeTest.className = 'test-result error';
+                sizeTest.innerHTML = `✗ Storage size check error: ${e.message}`;
+                log(`Storage size check failed: ${e.message}`);
+            }
+        }
+
+        async function testContentScript() {
+            const container = document.getElementById('content-results');
+            container.innerHTML = '';
+            
+            const messageTest = addResult('content-results', 'Testing message passing...');
+            
+            try {
+                const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
+                
+                if (!tab) {
+                    throw new Error('No active tab found');
+                }
+                
+                // Send a test message
+                chrome.tabs.sendMessage(tab.id, {action: 'ping'}, (response) => {
+                    if (chrome.runtime.lastError) {
+                        messageTest.className = 'test-result error';
+                        messageTest.innerHTML = `✗ Message error: ${chrome.runtime.lastError.message}`;
+                        log(`Message test failed: ${chrome.runtime.lastError.message}`);
+                    } else if (response && response.pong) {
+                        messageTest.className = 'test-result success';
+                        messageTest.innerHTML = '✓ Content script communication working';
+                        log('Content script communication test passed');
+                    } else {
+                        messageTest.className = 'test-result error';
+                        messageTest.innerHTML = '✗ No response from content script';
+                        log('No response from content script');
+                    }
+                });
+                
+            } catch (e) {
+                messageTest.className = 'test-result error';
+                messageTest.innerHTML = `✗ Message test error: ${e.message}`;
+                log(`Message test failed: ${e.message}`);
+            }
+        }
+
+        // Auto-run basic tests on load
+        window.addEventListener('load', () => {
+            log('Firefox extension test page loaded');
+            log('Click the buttons above to run specific tests');
+        });
+    </script>
+</body>
+</html>

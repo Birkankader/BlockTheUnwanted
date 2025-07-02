@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Extension Storage Test</title>
+</head>
+<body>
+    <h2>Chrome Extension Storage Test</h2>
+    
+    <div>
+        <input type="text" id="test-keyword" placeholder="Enter keyword">
+        <button id="add-test">Add</button>
+        <button id="clear-test">Clear All</button>
+        <button id="reload-test">Reload</button>
+    </div>
+    
+    <div id="keywords-display"></div>
+    <div id="storage-debug"></div>
+
+    <script>
+        let testKeywords = [];
+
+        async function loadTestKeywords() {
+            const result = await chrome.storage.local.get(['filterKeywords']);
+            testKeywords = result.filterKeywords || [];
+            console.log('Loaded keywords:', testKeywords);
+            displayKeywords();
+            displayStorageDebug(result);
+        }
+
+        async function saveTestKeywords() {
+            await chrome.storage.local.set({ filterKeywords: testKeywords });
+            console.log('Saved keywords:', testKeywords);
+            
+            // Verify save
+            const verification = await chrome.storage.local.get(['filterKeywords']);
+            console.log('Verification:', verification);
+        }
+
+        function displayKeywords() {
+            const display = document.getElementById('keywords-display');
+            display.innerHTML = '<h3>Current Keywords:</h3>' + 
+                (testKeywords.length === 0 ? '<p>No keywords</p>' : 
+                testKeywords.map((k, i) => `<div>${i}: ${k}</div>`).join(''));
+        }
+
+        function displayStorageDebug(data) {
+            const debug = document.getElementById('storage-debug');
+            debug.innerHTML = '<h3>Storage Debug:</h3><pre>' + JSON.stringify(data, null, 2) + '</pre>';
+        }
+
+        document.getElementById('add-test').addEventListener('click', async () => {
+            const input = document.getElementById('test-keyword');
+            const keyword = input.value.trim();
+            if (keyword && !testKeywords.includes(keyword)) {
+                testKeywords.push(keyword);
+                await saveTestKeywords();
+                displayKeywords();
+                input.value = '';
+            }
+        });
+
+        document.getElementById('clear-test').addEventListener('click', async () => {
+            testKeywords = [];
+            await saveTestKeywords();
+            displayKeywords();
+        });
+
+        document.getElementById('reload-test').addEventListener('click', async () => {
+            await loadTestKeywords();
+        });
+
+        // Initialize
+        loadTestKeywords();
+    </script>
+</body>
+</html>
