@@ -160,6 +160,8 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
   }
 
   async _performOCR(imageUrl, keywords = []) {
+    console.log('[Local Analyzer] Starting OCR for image with keywords:', keywords);
+    
     return new Promise((resolve, reject) => {
       chrome.runtime.sendMessage(
         { action: 'localOcrRequest', imageUrl: imageUrl, keywords: keywords },
@@ -168,6 +170,8 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
             console.warn('[Local Analyzer] OCR request failed:', chrome.runtime.lastError.message);
             return reject(new Error(chrome.runtime.lastError.message));
           }
+          
+          console.log('[Local Analyzer] OCR response received:', response);
           
           // Handle cases where the response might be null or have an error
           if (!response || response.error) {
@@ -179,6 +183,7 @@ window.LocalContentAnalyzer = class LocalContentAnalyzer {
           console.log('[Local Analyzer] OCR completed via background script.');
           console.log('[Local Analyzer] Extracted text:', response.extractedText);
           console.log('[Local Analyzer] Detected keywords:', response.detectedKeywords);
+          console.log('[Local Analyzer] Should block:', response.shouldBlock);
           
           resolve({
             text: response.extractedText || '',

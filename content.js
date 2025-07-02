@@ -2703,6 +2703,7 @@
       // Reload settings and re-evaluate all tweets
       loadSettings().then(() => {
         console.log('[Twitter Filter] ⚙️ Settings reloaded, starting re-evaluation...');
+        console.log('[Twitter Filter] 🔑 Current keywords:', filterKeywords);
         
         // Clear all processing flags to force re-evaluation with new keywords
         document.querySelectorAll('[data-twitter-filter-processed="true"]').forEach(tweet => {
@@ -2720,27 +2721,33 @@
         
         console.log('[Twitter Filter] 🧹 Cleared analysis caches and DOM cache for fresh analysis with new keywords');
         
-        // Re-evaluate all tweets with new settings first
+        // Re-evaluate all tweets with new settings immediately
         reEvaluateAllTweets();
 
-        // Force comprehensive re-processing of all tweets including OCR
+        // Process tweets immediately after re-evaluation
         setTimeout(() => {
-          console.log('[Twitter Filter] 🔄 Starting comprehensive re-processing with new keywords...');
+          console.log('[Twitter Filter] 🔄 Processing tweets with new keywords...');
           processTweets();
-        }, 100);
-        
-        // Additional processing for tweets that might have images loaded after initial scan
-        setTimeout(() => {
-          console.log('[Twitter Filter] 🔍 Secondary scan for expanded tweets with images...');
-          processTweets();
-        }, 500);
-        
-        // Handle hidden OCR and video tweets AFTER all processing is complete
-        setTimeout(() => {
-          console.log('[Twitter Filter] 🎯 Final check: Handling hidden OCR/video tweets...');
-          handleImageOcrKeywordChanges();
-          // handleVideoAnalysisKeywordChanges();
-        }, 600);
+          
+          // Force re-analysis of images that might have been cached
+          if (ocrEnabled) {
+            console.log('[Twitter Filter] 🖼️ Re-analyzing images with new keywords...');
+            const tweetsWithImages = document.querySelectorAll('[data-testid="tweet"] img');
+            tweetsWithImages.forEach(img => {
+              const tweet = img.closest('[data-testid="tweet"]');
+              if (tweet) {
+                // Force re-processing by removing processed flag
+                tweet.dataset.twitterFilterProcessed = 'false';
+              }
+            });
+          }
+          
+          // Handle OCR and video tweets after initial processing
+          setTimeout(() => {
+            console.log('[Twitter Filter] 🎯 Final check: Handling OCR/video tweets...');
+            handleImageOcrKeywordChanges();
+          }, 200);
+        }, 50);
         
         sendResponse({ success: true, message: 'Settings reloaded and tweets re-evaluated' });
       }).catch(error => {

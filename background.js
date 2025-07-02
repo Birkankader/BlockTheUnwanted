@@ -72,54 +72,65 @@ async function setupOffscreenDocument() {
 }
 
 async function performOcrViaOffscreen(imageUrl) {
-    console.log('[Background] performOcrViaOffscreen', imageUrl);
-    await setupOffscreenDocument();
+  console.log('[Background] performOcrViaOffscreen called with:', imageUrl);
   
-    return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        console.log('[Background] OCR operation timed out');
-        chrome.runtime.onMessage.removeListener(messageHandler);
-        reject(new Error('OCR operation timed out after 30 seconds.'));
-      }, 30000);
+  try {
+    // First ensure offscreen document is ready
+    await setupOffscreenDocument();
+    console.log('[Background] Offscreen document setup complete');
+  } catch (error) {
+    console.error('[Background] Failed to setup offscreen document:', error);
+    throw error;
+  }
+  
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      console.log('[Background] OCR operation timed out');
+      chrome.runtime.onMessage.removeListener(messageHandler);
+      reject(new Error('OCR operation timed out after 30 seconds.'));
+    }, 30000);
 
-      const requestId = `ocr_${Date.now()}_${Math.random()}`;
-      console.log('[Background] Created OCR request with ID:', requestId);
+    const requestId = `ocr_${Date.now()}_${Math.random()}`;
+    console.log('[Background] Created OCR request with ID:', requestId);
 
-      // Create a unique message handler for this request
-      const messageHandler = (message, sender, sendResponse) => {
-        console.log('[Background] Received message:', message);
-        if (message.action === 'ocrResponse' && message.requestId === requestId) {
-          console.log('[Background] OCR response received for request:', requestId, message);
-          chrome.runtime.onMessage.removeListener(messageHandler);
-          clearTimeout(timeout);
-          
-          if (message.error) {
-            console.log('[Background] OCR error:', message.error);
-            reject(new Error(message.error));
-          } else {
-            console.log('[Background] OCR success:', message.result);
-            resolve(message.result);
-          }
-        }
-      };
-
-      // Add listener for the response
-      chrome.runtime.onMessage.addListener(messageHandler);
-
-      // Send message to offscreen document
-      console.log('[Background] Sending OCR request to offscreen document');
-      chrome.runtime.sendMessage({
-        target: 'offscreen',
-        action: 'recognize',
-        imageUrl: imageUrl,
-        requestId: requestId
-      }).catch(error => {
-        console.error('[Background] Failed to send message to offscreen:', error);
+    // Create message handler for this request
+    const messageHandler = (message, sender, sendResponse) => {
+      console.log('[Background] Received message:', message.action, 'requestId:', message.requestId);
+      
+      if (message.action === 'ocrResponse' && message.requestId === requestId) {
+        console.log('[Background] OCR response received for request:', requestId, message);
         chrome.runtime.onMessage.removeListener(messageHandler);
         clearTimeout(timeout);
-        reject(new Error(error.message || 'Failed to send message to offscreen document'));
-      });
+        
+        if (message.error) {
+          console.log('[Background] OCR error:', message.error);
+          reject(new Error(message.error));
+        } else {
+          console.log('[Background] OCR success:', message.result);
+          resolve(message.result);
+        }
+      }
+    };
+
+    // Add listener for response
+    chrome.runtime.onMessage.addListener(messageHandler);
+
+    console.log('[Background] Sending OCR request to offscreen document');
+    // Send message to offscreen document
+    chrome.runtime.sendMessage({
+      target: 'offscreen',
+      action: 'recognize',
+      imageUrl: imageUrl,
+      requestId: requestId
+    }).then(() => {
+      console.log('[Background] Message sent successfully to offscreen');
+    }).catch(error => {
+      console.error('[Background] Failed to send message to offscreen:', error);
+      chrome.runtime.onMessage.removeListener(messageHandler);
+      clearTimeout(timeout);
+      reject(new Error(error.message || 'Failed to send message to offscreen document'));
     });
+  });
 }
 
 // =================================================================
@@ -281,7 +292,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   
   if (message.action === 'localOcrRequest') {
     (async () => {
-       console.log('localOcrRequest', message.imageUrl);
+      console.log('[Background] localOcrRequest received with imageUrl:', message.imageUrl);
+      console.log('[Background] Keywords to check:', message.keywords);
+      
       try {
         const result = await performOcrViaOffscreen(message.imageUrl);
         console.log('[Background] OCR result received:', result);
@@ -290,12 +303,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (result && result.data && result.data.text) {
           const extractedText = result.data.text.trim();
           console.log('[Background] Extracted text:', extractedText);
+          console.log('[Background] Text length:', extractedText.length);
           
           // Check if extracted text contains any filtered keywords
           const keywords = message.keywords || [];
+          console.log('[Background] Checking keywords:', keywords);
+          
           const detectedKeywords = keywords.filter(keyword => 
             extractedText.toLowerCase().includes(keyword.toLowerCase())
           );
+          
+          console.log('[Background] Detected keywords:', detectedKeywords);
+          console.log('[Background] Should block:', detectedKeywords.length > 0);
           
           sendResponse({
             success: true,
@@ -305,6 +324,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             shouldBlock: detectedKeywords.length > 0
           });
         } else {
+          console.log('[Background] No text extracted from OCR result');
           sendResponse({ success: false, error: 'No text extracted from image' });
         }
       } catch (e) {
