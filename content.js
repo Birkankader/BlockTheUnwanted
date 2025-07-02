@@ -3595,6 +3595,9 @@
           user-select: none;
           display: inline-block;
           vertical-align: middle;
+          pointer-events: auto;
+          position: relative;
+          z-index: 10;
         `;
         
         button.title = `Block user: ${username}`;
@@ -3712,6 +3715,9 @@
           color: #f59e0b;
           display: inline-block;
           vertical-align: middle;
+          pointer-events: auto;
+          position: relative;
+          z-index: 10;
         `;
         
         button.title = `Block group: ${groupName}`;
@@ -3862,10 +3868,13 @@
         }, 500); // Biraz daha uzun çünkü feedback gösteriyoruz
       }
       
-      // Clear selection to prevent green tick issue
+      // Clear selection only if necessary (prevent green tick issue)
       setTimeout(() => {
-        window.getSelection().removeAllRanges();
-      }, 100);
+        // Only clear if there's no user interaction happening
+        if (!document.querySelector(':hover') || document.querySelector('#twitter-filter-quick-block:hover')) {
+          window.getSelection().removeAllRanges();
+        }
+      }, 500); // Longer delay to avoid interfering with selection
     };
   }
   
@@ -3963,28 +3972,43 @@
   
   // Handle text selection events with improved cleanup
   document.addEventListener('mouseup', (e) => {
-    // Don't hide if clicking on any quick block button
+    // Don't interfere if clicking on any quick block button
     if (e.target.closest('#twitter-filter-quick-block') || 
         e.target.closest('.twitter-filter-user-quick-block') ||
         e.target.closest('.twitter-filter-group-quick-block')) {
       return;
     }
     
-    // Clear previous timeout
+    // Allow natural text selection to complete first
     clearTimeout(selectionTimeout);
     
-    // Check selection after a short delay
+    // Check selection after allowing natural selection behavior
     selectionTimeout = setTimeout(() => {
-      handleSelection();
-    }, 50);
+      // Only handle if there's actually a selection or need to hide button
+      const hasSelection = window.getSelection().toString().trim().length > 0;
+      const buttonVisible = isQuickBlockVisible;
+      
+      if (hasSelection || buttonVisible) {
+        handleSelection();
+      }
+    }, 100); // Longer delay to allow selection to complete
   });
   
-  // Also check on selection change (for keyboard selection)
+  // Also check on selection change (for keyboard selection) - less aggressive
   document.addEventListener('selectionchange', () => {
+    // Don't interfere too much with natural selection behavior
     clearTimeout(selectionTimeout);
+    
+    // Only handle if selection is stable (not rapidly changing)
     selectionTimeout = setTimeout(() => {
-      handleSelection();
-    }, 200);
+      const selection = window.getSelection();
+      const selectedText = selection.toString().trim();
+      
+      // Only handle significant selections or when hiding button
+      if (selectedText.length > 2 || (selectedText.length === 0 && isQuickBlockVisible)) {
+        handleSelection();
+      }
+    }, 300); // Even longer delay for selection change events
   });
   
   // Hide button on scroll and add buttons to newly loaded content
@@ -4009,16 +4033,21 @@
     }, 300);
   }, true);
   
-  // Hide on click outside and clean selection
+  // Hide on click outside but allow text selection
   document.addEventListener('mousedown', (e) => {
-    if (!e.target.closest('#twitter-filter-quick-block')) {
-      hideQuickBlockButton();
-      // Clear selection to prevent green tick persistence
-      setTimeout(() => {
-        if (window.getSelection().toString().trim() === '') {
-          window.getSelection().removeAllRanges();
-        }
-      }, 50);
+    // Only hide if clicking outside our buttons AND not attempting text selection
+    if (!e.target.closest('#twitter-filter-quick-block') && 
+        !e.target.closest('.twitter-filter-user-quick-block') &&
+        !e.target.closest('.twitter-filter-group-quick-block')) {
+      
+      // Check if user is starting a text selection (don't interfere)
+      const isTextSelectionStart = e.detail === 1 && !e.target.onclick && 
+                                   (e.target.tagName === 'SPAN' || e.target.tagName === 'DIV' || 
+                                    e.target.tagName === 'P' || e.target.nodeType === Node.TEXT_NODE);
+      
+      if (!isTextSelectionStart) {
+        hideQuickBlockButton();
+      }
     }
   });
 
