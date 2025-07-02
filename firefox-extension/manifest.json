@@ -56,7 +56,9 @@
         "worker-ocr.js",
         "engine/*",
         "engine/tesseract/*",
-        "tessdata/*"
+        "tessdata/*",
+        "tessdata/eng.traineddata.gz",
+        "test-ocr-and-settings.html"
       ],
       "matches": [
         "https://twitter.com/*",

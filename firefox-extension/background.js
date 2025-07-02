@@ -61,8 +61,8 @@ chrome.runtime.onInstalled.addListener(() => {
 // Web Worker OCR Service (Replaces Offscreen Document)
 // =================================================================
 
-async function performOcrViaWorker(imageUrl) {
-    console.log('[Background] performOcrViaWorker', imageUrl);
+async function performOcrViaWorker(imageUrl, keywords = []) {
+    console.log('[Background] performOcrViaWorker', imageUrl, 'keywords:', keywords);
     
     const worker = initializeOcrWorker();
     if (!worker) {
@@ -106,6 +106,7 @@ async function performOcrViaWorker(imageUrl) {
       worker.postMessage({
         action: 'recognize',
         imageUrl: imageUrl,
+        keywords: keywords || [],
         requestId: requestId
       });
     });
@@ -270,9 +271,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   
   if (message.action === 'localOcrRequest') {
     (async () => {
-       console.log('localOcrRequest', message.imageUrl);
+       console.log('localOcrRequest', message.imageUrl, 'keywords:', message.keywords);
       try {
-        const result = await performOcrViaWorker(message.imageUrl);
+        const result = await performOcrViaWorker(message.imageUrl, message.keywords);
         console.log('[Background] OCR result received:', result);
         
         // Extract the text from the OCR result and check for keywords
@@ -280,11 +281,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           const extractedText = result.data.text.trim();
           console.log('[Background] Extracted text:', extractedText);
           
-          // Check if extracted text contains any filtered keywords
-          const keywords = message.keywords || [];
-          const detectedKeywords = keywords.filter(keyword => 
-            extractedText.toLowerCase().includes(keyword.toLowerCase())
-          );
+          // Use detected keywords from worker if available, otherwise calculate them
+          let detectedKeywords = result.data.detectedKeywords || [];
+          if (detectedKeywords.length === 0 && message.keywords && message.keywords.length > 0) {
+            // Fallback to local keyword detection if worker didn't provide it
+            const keywords = message.keywords || [];
+            detectedKeywords = keywords.filter(keyword => 
+              extractedText.toLowerCase().includes(keyword.toLowerCase())
+            );
+          }
+          
+          console.log('[Background] Detected keywords:', detectedKeywords);
           
           sendResponse({
             success: true,
