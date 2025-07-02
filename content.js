@@ -2720,19 +2720,35 @@
             tweetTextLower.includes(community.toLowerCase())
           );
           
-          const shouldBeHidden = matchedKeywords.length > 0 || matchedCommunities.length > 0;
+          // IMPORTANT: Also check for ads to prevent ads from showing when settings change
+          const adCheck = isAdvertisement(tweet);
+          const isAd = adCheck.isAd;
+          
+          const shouldBeHidden = matchedKeywords.length > 0 || matchedCommunities.length > 0 || isAd;
           const isCurrentlyHidden = tweet.dataset.twitterFilterHidden === 'true';
           
           if (shouldBeHidden && !isCurrentlyHidden) {
             // Tweet should be hidden but isn't - hide it
-            const filterType = matchedKeywords.length > 0 ? 'text' : 'community';
-            const detectedKeywords = matchedKeywords.length > 0 ? matchedKeywords : matchedCommunities;
-            const reason = matchedKeywords.length > 0 
-              ? t('text_contains_blocked_keywords', 'Text contains blocked keywords')
-              : t('blocked_community_content', 'Blocked community content');
+            let filterType, detectedKeywords, reason;
+            
+            if (isAd) {
+              filterType = 'ad';
+              detectedKeywords = [adCheck.reason || 'Advertisement'];
+              reason = t('advertisement_detected', 'Advertisement detected');
+              console.log('[Twitter Filter] 🚫 Settings Change: Hiding ad tweet');
+            } else if (matchedKeywords.length > 0) {
+              filterType = 'text';
+              detectedKeywords = matchedKeywords;
+              reason = t('text_contains_blocked_keywords', 'Text contains blocked keywords');
+              console.log('[Twitter Filter] 🚫 Settings Change: Hiding tweet due to keywords:', detectedKeywords);
+            } else {
+              filterType = 'community';
+              detectedKeywords = matchedCommunities;
+              reason = t('blocked_community_content', 'Blocked community content');
+              console.log('[Twitter Filter] 🚫 Settings Change: Hiding tweet due to community:', detectedKeywords);
+            }
             
             hideTweet(tweet, reason, filterType, detectedKeywords);
-            console.log('[Twitter Filter] 🚫 Hiding tweet due to settings change:', detectedKeywords);
             hiddenCount++;
           } else if (!shouldBeHidden && isCurrentlyHidden) {
             // Tweet shouldn't be hidden but is - show it
@@ -4089,19 +4105,35 @@
           tweetTextLower.includes(community.toLowerCase())
         );
         
-        const shouldBeHidden = matchedKeywords.length > 0 || matchedCommunities.length > 0;
+        // IMPORTANT: Also check for ads to prevent ads from showing when user blocks are applied
+        const adCheck = isAdvertisement(tweet);
+        const isAd = adCheck.isAd;
+        
+        const shouldBeHidden = matchedKeywords.length > 0 || matchedCommunities.length > 0 || isAd;
         const isCurrentlyHidden = tweet.dataset.twitterFilterHidden === 'true';
         
         if (shouldBeHidden && !isCurrentlyHidden) {
           // Tweet should be hidden but isn't - hide it
-          const filterType = matchedKeywords.length > 0 ? 'text' : 'community';
-          const detectedKeywords = matchedKeywords.length > 0 ? matchedKeywords : matchedCommunities;
-          const reason = matchedKeywords.length > 0 
-            ? t('text_contains_blocked_keywords', 'Text contains blocked keywords')
-            : t('blocked_community_content', 'Blocked community content');
+          let filterType, detectedKeywords, reason;
+          
+          if (isAd) {
+            filterType = 'ad';
+            detectedKeywords = [adCheck.reason || 'Advertisement'];
+            reason = t('advertisement_detected', 'Advertisement detected');
+            console.log('[Twitter Filter] 🚫 QuickBlock: Hiding ad tweet');
+          } else if (matchedKeywords.length > 0) {
+            filterType = 'text';
+            detectedKeywords = matchedKeywords;
+            reason = t('text_contains_blocked_keywords', 'Text contains blocked keywords');
+            console.log('[Twitter Filter] 🚫 QuickBlock: Hiding tweet:', detectedKeywords);
+          } else {
+            filterType = 'community';
+            detectedKeywords = matchedCommunities;
+            reason = t('blocked_community_content', 'Blocked community content');
+            console.log('[Twitter Filter] 🚫 QuickBlock: Hiding tweet:', detectedKeywords);
+          }
           
           hideTweet(tweet, reason, filterType, detectedKeywords);
-          console.log('[Twitter Filter] 🚫 QuickBlock: Hiding tweet:', detectedKeywords);
           quickBlockHiddenCount++;
         } else if (!shouldBeHidden && isCurrentlyHidden) {
           // Tweet shouldn't be hidden but is - show it
