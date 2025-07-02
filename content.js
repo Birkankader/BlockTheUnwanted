@@ -2692,26 +2692,26 @@
       loadSettings().then(() => {
         console.log('[Twitter Filter] ⚙️ Settings reloaded, starting re-evaluation...');
         
-        // IMMEDIATE FILTERING - Apply new keywords instantly
+        // IMMEDIATE FILTERING - Apply new keywords/communities instantly AND show unblocked ones
         const currentFilterKeywords = [...filterKeywords];
         const currentBlockedCommunities = [...blockedCommunities];
         
-        // Immediately hide tweets that match the new keywords (only new matches)
+        console.log('[Twitter Filter] 📊 Current filter state:', {
+          keywords: currentFilterKeywords.length,
+          communities: currentBlockedCommunities.length
+        });
+        
+        // Process all tweets (hidden and visible)
         const tweets = document.querySelectorAll('[data-testid="tweet"], article[role="article"]');
         const alreadyHiddenTweets = new Set();
+        let shownCount = 0;
+        let hiddenCount = 0;
         
         tweets.forEach(tweet => {
-          // Store already hidden tweets to preserve their state
-          if (tweet.dataset.twitterFilterHidden === 'true') {
-            alreadyHiddenTweets.add(tweet);
-            console.log('[Twitter Filter] 🔒 Settings Change - Preserving already hidden tweet:', tweet.textContent?.substring(0, 50) + '...');
-            return; // Skip already hidden tweets
-          }
-          
           const tweetText = tweet.textContent || '';
           const tweetTextLower = tweetText.toLowerCase();
           
-          // Check if tweet contains any of the keywords
+          // Check if tweet contains any of the current keywords/communities
           const matchedKeywords = currentFilterKeywords.filter(keyword => 
             tweetTextLower.includes(keyword.toLowerCase())
           );
@@ -2720,8 +2720,11 @@
             tweetTextLower.includes(community.toLowerCase())
           );
           
-          // If tweet matches keywords, hide it
-          if (matchedKeywords.length > 0 || matchedCommunities.length > 0) {
+          const shouldBeHidden = matchedKeywords.length > 0 || matchedCommunities.length > 0;
+          const isCurrentlyHidden = tweet.dataset.twitterFilterHidden === 'true';
+          
+          if (shouldBeHidden && !isCurrentlyHidden) {
+            // Tweet should be hidden but isn't - hide it
             const filterType = matchedKeywords.length > 0 ? 'text' : 'community';
             const detectedKeywords = matchedKeywords.length > 0 ? matchedKeywords : matchedCommunities;
             const reason = matchedKeywords.length > 0 
@@ -2729,8 +2732,25 @@
               : t('blocked_community_content', 'Blocked community content');
             
             hideTweet(tweet, reason, filterType, detectedKeywords);
-            console.log('[Twitter Filter] 🚫 Immediately blocked new tweet from settings change:', detectedKeywords);
+            console.log('[Twitter Filter] 🚫 Hiding tweet due to settings change:', detectedKeywords);
+            hiddenCount++;
+          } else if (!shouldBeHidden && isCurrentlyHidden) {
+            // Tweet shouldn't be hidden but is - show it
+            showTweet(tweet);
+            console.log('[Twitter Filter] 👁️ Showing tweet due to settings change (no longer matches filters)');
+            shownCount++;
+          } else if (isCurrentlyHidden) {
+            // Tweet is correctly hidden, preserve its state
+            alreadyHiddenTweets.add(tweet);
+            console.log('[Twitter Filter] 🔒 Settings Change - Preserving correctly hidden tweet:', tweet.textContent?.substring(0, 50) + '...');
           }
+        });
+        
+        console.log('[Twitter Filter] ⚡ Settings change filtering complete:', {
+          tweetsProcessed: tweets.length,
+          newlyHidden: hiddenCount,
+          newlyShown: shownCount,
+          preserved: alreadyHiddenTweets.size
         });
         
         // Then continue with full re-analysis in the background
@@ -3478,7 +3498,7 @@
         box-shadow: 0 4px 12px rgba(0,0,0,0.15);
         transition: all 0.2s ease;
       ">
-        <span style="font-size: 16px;">🚫</span>
+        <span style="font-size: 16px;">📝🚫</span>
         <span>${t('quick_block', 'Block')}</span>
       </div>
     `;
@@ -3585,7 +3605,7 @@
         // Create small, inline button
         const button = document.createElement('span');
         button.className = 'twitter-filter-user-quick-block';
-        button.innerHTML = '🚫';
+        button.innerHTML = '👤🚫'; // Person + block icon for user blocking
         button.style.cssText = `
           margin-left: 6px;
           cursor: pointer;
@@ -3600,7 +3620,7 @@
           z-index: 10;
         `;
         
-        button.title = `Block user: ${username}`;
+        button.title = `Bu kullanıcıyı engelle: ${username}`;
         
         // Hover effect
         button.addEventListener('mouseenter', () => {
@@ -3658,44 +3678,30 @@
     }
   }
 
-  // Add group quick block button next to group name
+      // Add group quick block button next to group name
   function addGroupQuickBlockButton(tweet) {
     try {
-      // Look for group/community indicators
-      const groupSelectors = [
-        'span[dir="ltr"]', // Group names are often in LTR spans
-        'div[role="group"] span',
-        'a[href*="/i/communities/"] span',
-        'span' // General spans
-      ];
+      // Look for Twitter community links directly
+      const communityLink = tweet.querySelector('a[href^="/i/communities/"]');
       
-      let groupElement = null;
-      let groupName = null;
-      
-      for (const selector of groupSelectors) {
-        const elements = tweet.querySelectorAll(selector);
-        for (const element of elements) {
-          const text = element.textContent?.trim();
-          // Look for group patterns (Turkish group names, associations, etc.)
-          if (text && text.length > 5 && text.length < 50 &&
-              (text.includes('Derneği') || 
-               text.includes('Dernek') ||
-               text.includes('Association') ||
-               text.includes('Community') ||
-               text.includes('Topluluk') ||
-               text.includes('Grubu') ||
-               text.includes('Group') ||
-               // Look for patterns like "Saat Severler Derneği"
-               text.match(/[A-ZÇĞIŞÖÜ][a-zçğışöü]+\s+[A-ZÇĞIŞÖÜ][a-zçğışöü]+\s+(Derneği|Dernek|Group|Community)/))) {
-            groupElement = element;
-            groupName = text;
-            break;
-          }
-        }
-        if (groupElement) break;
+      if (!communityLink) {
+        // No community link found - skip this tweet
+        return;
       }
       
-      if (groupElement && groupName) {
+      // Extract community name from the link text
+      const groupName = communityLink.textContent?.trim();
+      if (!groupName || groupName.length < 2) {
+        console.log('[Twitter Filter] ⚠️ Community link found but no valid text');
+        return;
+      }
+      
+      console.log('[Twitter Filter] 🎯 Found community via link:', groupName);
+      
+      // Use the community link as the target element to add button inside
+      const groupElement = communityLink.querySelector('span:first-child');
+        
+        if (groupElement && groupName) {
         // Check if button already exists or group already blocked
         const existingButton = tweet.querySelector('.twitter-filter-group-quick-block');
         const existingInCommunities = blockedCommunities.includes(groupName);
@@ -3704,12 +3710,12 @@
         // Create small, inline button
         const button = document.createElement('span');
         button.className = 'twitter-filter-group-quick-block';
-        button.innerHTML = '🚫';
+        button.innerHTML = '🏢🚫'; // Building + block icon for communities/groups
         button.style.cssText = `
           margin-left: 6px;
           cursor: pointer;
           opacity: 0.7;
-          font-size: 13px;
+          font-size: 15px;
           transition: all 0.2s ease;
           user-select: none;
           color: #f59e0b;
@@ -3720,7 +3726,7 @@
           z-index: 10;
         `;
         
-        button.title = `Block group: ${groupName}`;
+        button.title = `Bu community'yi engelle: ${groupName}`;
         
         // Hover effect
         button.addEventListener('mouseenter', () => {
@@ -3761,14 +3767,8 @@
           }
         });
         
-        // Insert button directly into group element or its parent
-        if (groupElement.parentElement) {
-          // Try to add to the parent container
-          groupElement.parentElement.appendChild(button);
-        } else {
-          // Fallback: add to the group element itself
-          groupElement.appendChild(button);
-        }
+        // Insert button directly into community link (inside the <a> tag)
+        groupElement.appendChild(button);
         
         console.log('[Twitter Filter] ✅ Group button added for:', groupName);
       }
@@ -4070,22 +4070,17 @@
       const currentFilterKeywords = [...filterKeywords];
       const currentBlockedCommunities = [...blockedCommunities];
       
-      // 2. Immediately hide tweets that match the new keywords (only new matches)
+      // 2. Process tweets - hide new matches and show unblocked ones
       const tweets = document.querySelectorAll('[data-testid="tweet"], article[role="article"]');
       const alreadyHiddenTweets = new Set();
+      let quickBlockShownCount = 0;
+      let quickBlockHiddenCount = 0;
       
       tweets.forEach(tweet => {
-        // Store already hidden tweets to preserve their state
-        if (tweet.dataset.twitterFilterHidden === 'true') {
-          alreadyHiddenTweets.add(tweet);
-          console.log('[Twitter Filter] 🔒 Preserving already hidden tweet:', tweet.textContent?.substring(0, 50) + '...');
-          return; // Skip already hidden tweets
-        }
-        
         const tweetText = tweet.textContent || '';
         const tweetTextLower = tweetText.toLowerCase();
         
-        // Check if tweet contains any of the keywords
+        // Check if tweet contains any of the current keywords/communities
         const matchedKeywords = currentFilterKeywords.filter(keyword => 
           tweetTextLower.includes(keyword.toLowerCase())
         );
@@ -4094,8 +4089,11 @@
           tweetTextLower.includes(community.toLowerCase())
         );
         
-        // If tweet matches keywords, hide it
-        if (matchedKeywords.length > 0 || matchedCommunities.length > 0) {
+        const shouldBeHidden = matchedKeywords.length > 0 || matchedCommunities.length > 0;
+        const isCurrentlyHidden = tweet.dataset.twitterFilterHidden === 'true';
+        
+        if (shouldBeHidden && !isCurrentlyHidden) {
+          // Tweet should be hidden but isn't - hide it
           const filterType = matchedKeywords.length > 0 ? 'text' : 'community';
           const detectedKeywords = matchedKeywords.length > 0 ? matchedKeywords : matchedCommunities;
           const reason = matchedKeywords.length > 0 
@@ -4103,9 +4101,28 @@
             : t('blocked_community_content', 'Blocked community content');
           
           hideTweet(tweet, reason, filterType, detectedKeywords);
-          console.log('[Twitter Filter] 🚫 Immediately blocked new tweet:', detectedKeywords);
+          console.log('[Twitter Filter] 🚫 QuickBlock: Hiding tweet:', detectedKeywords);
+          quickBlockHiddenCount++;
+        } else if (!shouldBeHidden && isCurrentlyHidden) {
+          // Tweet shouldn't be hidden but is - show it
+          showTweet(tweet);
+          console.log('[Twitter Filter] 👁️ QuickBlock: Showing unblocked tweet');
+          quickBlockShownCount++;
+        } else if (isCurrentlyHidden) {
+          // Tweet is correctly hidden, preserve its state
+          alreadyHiddenTweets.add(tweet);
+          console.log('[Twitter Filter] 🔒 QuickBlock: Preserving correctly hidden tweet:', tweet.textContent?.substring(0, 50) + '...');
         }
       });
+      
+      if (debugMode) {
+        console.log('[Twitter Filter] 📊 QuickBlock filtering stats:', {
+          processed: tweets.length,
+          hidden: quickBlockHiddenCount,
+          shown: quickBlockShownCount,
+          preserved: alreadyHiddenTweets.size
+        });
+      }
       
       // 3. Then trigger full re-analysis in the background (with protection for already hidden tweets)
       setTimeout(() => {
