@@ -190,6 +190,10 @@ const LANGUAGES = {
     'quick_block': 'Engelle',
     'block_text': 'Engelle: ',
     'blocked': 'Engellendi!',
+    'block_user': 'Kullanıcıyı Engelle',
+    'block_community': 'Topluluğu Engelle',
+    'user_blocked': 'Kullanıcı Engellendi!',
+    'community_blocked': 'Topluluk Engellendi!',
     'keyword_added': 'Anahtar kelime eklendi!',
     'community_added': 'Topluluk eklendi!',
     'community_exists': 'Topluluk zaten engelli!',
@@ -212,7 +216,7 @@ const LANGUAGES = {
     'community_link_processed': 'Community linki işlendi',
     'community_id_extracted': 'Community ID çıkarıldı',
     'invalid_community_link': 'Geçersiz community linki. Lütfen geçerli bir link veya ad girin.',
-    'community_prefix': 'Community:'
+    'community_prefix': 'Topluluk:'
   },
   
   'en': {
@@ -405,6 +409,10 @@ const LANGUAGES = {
     'quick_block': 'Block',
     'block_text': 'Block: ',
     'blocked': 'Blocked!',
+    'block_user': 'Block User',
+    'block_community': 'Block Community',
+    'user_blocked': 'User Blocked!',
+    'community_blocked': 'Community Blocked!',
     'keyword_added': 'Keyword added!',
     'community_added': 'Community added!',
     'community_exists': 'Community already blocked!',

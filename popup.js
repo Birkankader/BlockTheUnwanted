@@ -965,7 +965,7 @@ document.addEventListener('DOMContentLoaded', function() {
       renderKeywords();
       hideAddKeywordForm();
       updateItemCounts();
-      notifyContentScript();
+      await notifyContentScript();
     }
   }
 
@@ -1092,7 +1092,7 @@ document.addEventListener('DOMContentLoaded', function() {
     await saveSettings();
     renderCommunities();
     updateItemCounts();
-    notifyContentScript();
+    await notifyContentScript();
   }
 
   function renderCommunities() {
@@ -1136,7 +1136,7 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   // Tier management
-  function selectTier(tier) {
+  async function selectTier(tier) {
     if (tier === 'premium') {
       // Premium tier is coming soon
       alert(t('premium_coming_soon'));
@@ -1145,8 +1145,8 @@ document.addEventListener('DOMContentLoaded', function() {
       settings.premiumTier = false;
       settings.openaiApiKey = '';
       updateTierDisplay();
-      saveSettings();
-      notifyContentScript();
+      await saveSettings();
+      await notifyContentScript();
     }
   }
 
@@ -1159,7 +1159,7 @@ document.addEventListener('DOMContentLoaded', function() {
       await saveSettings();
       updateTierDisplay();
       document.getElementById('api-setup').style.display = 'none';
-      notifyContentScript();
+      await notifyContentScript();
     }
   }
 

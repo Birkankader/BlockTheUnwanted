@@ -762,107 +762,55 @@
         console.log('[Twitter Filter] Checking for advertisements in tweet');
       }
       
-      // Look for Twitter's specific ad indicators, NOT in tweet content
-      // Ad indicators should only be in specific UI elements, not in tweet text
+      // Basit ve etkili reklam tespit - Twitter'ın UI'ında görünen metinleri ara
       const adIndicators = [
         // English indicators
         'Ad', 'Sponsored', 'Promoted',
         // Turkish indicators  
-        'Reklam', 'Sponsorlu',
+        'Reklam', 'Sponsorlu', 'Tanıtım',
         // Other common indicators
-        'Advertisement', 'Publicité', 'Anuncio'
+        'Advertisement', 'Publicité', 'Anuncio', 'Publicidad'
       ];
       
-      // Look for promoted tweet indicators in specific Twitter UI elements ONLY
-      // These are elements Twitter uses to mark ads, not the tweet content itself
-      const promotedSelectors = [
-        // Twitter's specific ad marker elements
-        '[data-testid="socialContext"] span:first-child', // Only first span in social context
-        'span[role="presentation"]', // Presentation role spans (often used for labels)
-        'svg[aria-label*="Promoted"]', // SVG icons for promoted content
-        // Look for the specific area where Twitter shows "Ad" or "Promoted"
-        'div[data-testid="UserCell"] > div > div:first-child span',
-        // The area above the tweet author where "Ad" appears
-        'article > div > div > div:first-child span[dir="auto"]',
-        // Twitter's promotion disclosure area
-        'div[style*="text-decoration-line: underline"] span',
-        // Look for spans that are NOT part of the tweet text
-        'div:not([data-testid="tweetText"]) > span[dir="auto"]'
-      ];
+      // Basit yaklaşım: Tüm span'larda kısa metinleri ara
+      const allSpans = tweetElement.querySelectorAll('span');
+      for (const span of allSpans) {
+        const text = span.textContent?.trim();
+        if (!text || text.length > 15) continue; // Reklam etiketleri kısa olur
+        
+        // Tweet content'inin içinde olup olmadığını kontrol et
+        const isInTweetContent = span.closest('[data-testid="tweetText"]') !== null;
+        if (isInTweetContent) continue; // Tweet içeriğindeki metinleri atla
+        
+        // Reklam göstergesi ara
+        for (const indicator of adIndicators) {
+          if (text === indicator || text.toLowerCase() === indicator.toLowerCase()) {
+            if (debugMode) {
+              console.log('[Twitter Filter] ✅ Advertisement detected:', indicator, 'in span:', text);
+            }
+            return { 
+              isAd: true, 
+              indicator: indicator,
+              reason: t('advertisement_detected', 'Advertisement detected and blocked')
+            };
+          }
+        }
+      }
       
-      // First, check for Twitter's official promoted content marker
+      // Ek kontrol: Social context alanında reklam göstergesi ara
       const socialContext = tweetElement.querySelector('[data-testid="socialContext"]');
       if (socialContext) {
-        // Check only the first text element (where "Ad" label appears)
-        const firstTextElement = socialContext.querySelector('span[dir="auto"]:first-child');
-        if (firstTextElement) {
-          const contextText = firstTextElement.textContent.trim();
+        const contextText = socialContext.textContent?.trim();
+        if (contextText && contextText.length < 20) { // Kısa metinler
           for (const indicator of adIndicators) {
-            // Exact match for ad indicators in social context
             if (contextText === indicator || contextText.toLowerCase() === indicator.toLowerCase()) {
               if (debugMode) {
-                console.log('[Twitter Filter] Advertisement detected in social context:', indicator);
+                console.log('[Twitter Filter] ✅ Advertisement detected in social context:', indicator);
               }
               return { 
                 isAd: true, 
                 indicator: indicator,
                 reason: t('advertisement_detected', 'Advertisement detected and blocked')
-              };
-            }
-          }
-        }
-      }
-      
-      // Check other promoted selectors, but EXCLUDE tweet text content
-      for (const selector of promotedSelectors) {
-        const elements = tweetElement.querySelectorAll(selector);
-        for (const element of elements) {
-          // Skip if this element is inside the tweet text
-          const isInTweetText = element.closest('[data-testid="tweetText"]') !== null;
-          if (isInTweetText) {
-            continue; // Skip elements that are part of the tweet content
-          }
-          
-          // Skip if element has too much text (likely actual content)
-          const elementText = element.textContent.trim();
-          if (elementText.length > 20) {
-            continue; // Ad labels are short
-          }
-          
-          // Check for exact or near-exact matches only
-          for (const indicator of adIndicators) {
-            if (elementText === indicator || 
-                elementText.toLowerCase() === indicator.toLowerCase() ||
-                (elementText.startsWith(indicator) && elementText.length <= indicator.length + 5)) {
-              if (debugMode) {
-                console.log('[Twitter Filter] Advertisement detected by selector:', selector, 'with text:', elementText);
-              }
-              return { 
-                isAd: true, 
-                indicator: indicator,
-                reason: t('advertisement_detected', 'Advertisement detected and blocked')
-              };
-            }
-          }
-        }
-      }
-      
-      // Also check for promoted account suggestions (different structure)
-      const userCell = tweetElement.querySelector('[data-testid="UserCell"]');
-      if (userCell) {
-        // Look for "Promoted" text in user cells (for promoted accounts)
-        const promotedLabel = userCell.querySelector('div > div:first-child span[dir="auto"]');
-        if (promotedLabel && promotedLabel.textContent.length < 20) {
-          const labelText = promotedLabel.textContent.trim();
-          for (const indicator of adIndicators) {
-            if (labelText === indicator || labelText.toLowerCase() === indicator.toLowerCase()) {
-              if (debugMode) {
-                console.log('[Twitter Filter] Promoted account detected:', indicator);
-              }
-              return { 
-                isAd: true, 
-                indicator: indicator,
-                reason: t('promoted_account_detected', 'Promoted account detected and blocked')
               };
             }
           }
@@ -1912,8 +1860,25 @@
     tweetElement.dataset.twitterFilterHidden = 'false';
     tweetElement.style.display = '';
     
-    // Remove the hidden indicator (filter message) if it exists
-    const hiddenIndicator = tweetElement.parentNode?.querySelector('.twitter-filter-hidden');
+    // Remove the overlay that belongs to THIS tweet only
+    let hiddenIndicator = null;
+
+    // 1. Check the element placed immediately before the tweet
+    if (tweetElement.previousElementSibling && tweetElement.previousElementSibling.classList.contains('twitter-filter-hidden')) {
+      hiddenIndicator = tweetElement.previousElementSibling;
+    }
+
+    // 2. Fallback: check the element placed immediately after the tweet (just in case)
+    if (!hiddenIndicator && tweetElement.nextElementSibling && tweetElement.nextElementSibling.classList.contains('twitter-filter-hidden')) {
+      hiddenIndicator = tweetElement.nextElementSibling;
+    }
+
+    // 3. As a final fallback, search only among siblings to avoid removing unrelated overlays
+    if (!hiddenIndicator) {
+      const siblings = tweetElement.parentNode ? Array.from(tweetElement.parentNode.children) : [];
+      hiddenIndicator = siblings.find(el => el.classList && el.classList.contains('twitter-filter-hidden') && (el.compareDocumentPosition(tweetElement) & Node.DOCUMENT_POSITION_FOLLOWING));
+    }
+
     if (hiddenIndicator) {
       hiddenIndicator.remove();
     }
@@ -2357,6 +2322,12 @@
           const analysisResults = JSON.parse(analysisData);
           const wasHidden = tweet.dataset.twitterFilterHidden === 'true';
           
+          // If tweet is already hidden, preserve its state and skip re-evaluation
+          if (wasHidden) {
+            console.log(`[Twitter Filter] ⏭️ Preserving already hidden tweet ${index} state`);
+            return;
+          }
+          
           applyFilteringRules(tweet, analysisResults);
           reEvaluatedCount++;
           
@@ -2464,6 +2435,14 @@
     const analysisPromises = tweets.map(async (tweet) => {
       // Skip if already processed AND has cached analysis (not cleared)
       if (tweet.dataset.twitterFilterProcessed === 'true' && tweet.dataset.twitterFilterAnalysis) {
+        return null;
+      }
+      
+      // Skip if tweet is already hidden (preserve existing filtered state)
+      if (tweet.dataset.twitterFilterHidden === 'true') {
+        if (debugMode) {
+          console.log('[Twitter Filter] ⏭️ Skipping already hidden tweet - preserving state');
+        }
         return null;
       }
       
@@ -2691,6 +2670,15 @@
         processingTime: processingTime
       });
     }
+    
+    // Add quick block buttons after processing tweets (always, not just on settings change)
+    setTimeout(() => {
+      try {
+        addQuickBlockButtons();
+      } catch (error) {
+        console.warn('[Twitter Filter] Quick block buttons ekleme hatası:', error);
+      }
+    }, 100);
   }
 
   // Listen for settings changes from popup
@@ -2704,43 +2692,89 @@
       loadSettings().then(() => {
         console.log('[Twitter Filter] ⚙️ Settings reloaded, starting re-evaluation...');
         
-        // Clear all processing flags to force re-evaluation with new keywords
-        document.querySelectorAll('[data-twitter-filter-processed="true"]').forEach(tweet => {
-          tweet.dataset.twitterFilterProcessed = 'false';
-          // Clear analysis cache to force fresh analysis
-          delete tweet.dataset.twitterFilterAnalysis;
+        // IMMEDIATE FILTERING - Apply new keywords instantly
+        const currentFilterKeywords = [...filterKeywords];
+        const currentBlockedCommunities = [...blockedCommunities];
+        
+        // Immediately hide tweets that match the new keywords (only new matches)
+        const tweets = document.querySelectorAll('[data-testid="tweet"], article[role="article"]');
+        const alreadyHiddenTweets = new Set();
+        
+        tweets.forEach(tweet => {
+          // Store already hidden tweets to preserve their state
+          if (tweet.dataset.twitterFilterHidden === 'true') {
+            alreadyHiddenTweets.add(tweet);
+            console.log('[Twitter Filter] 🔒 Settings Change - Preserving already hidden tweet:', tweet.textContent?.substring(0, 50) + '...');
+            return; // Skip already hidden tweets
+          }
+          
+          const tweetText = tweet.textContent || '';
+          const tweetTextLower = tweetText.toLowerCase();
+          
+          // Check if tweet contains any of the keywords
+          const matchedKeywords = currentFilterKeywords.filter(keyword => 
+            tweetTextLower.includes(keyword.toLowerCase())
+          );
+          
+          const matchedCommunities = currentBlockedCommunities.filter(community =>
+            tweetTextLower.includes(community.toLowerCase())
+          );
+          
+          // If tweet matches keywords, hide it
+          if (matchedKeywords.length > 0 || matchedCommunities.length > 0) {
+            const filterType = matchedKeywords.length > 0 ? 'text' : 'community';
+            const detectedKeywords = matchedKeywords.length > 0 ? matchedKeywords : matchedCommunities;
+            const reason = matchedKeywords.length > 0 
+              ? t('text_contains_blocked_keywords', 'Text contains blocked keywords')
+              : t('blocked_community_content', 'Blocked community content');
+            
+            hideTweet(tweet, reason, filterType, detectedKeywords);
+            console.log('[Twitter Filter] 🚫 Immediately blocked new tweet from settings change:', detectedKeywords);
+          }
         });
         
-        // Clear OCR and video analysis caches to force re-analysis with new keywords
-        ocrAnalysisCache.clear();
-        videoAnalysisCache.clear();
-        
-        // Clear DOM cache to ensure fresh queries after settings change
-        invalidateDOMCache();
-        
-        console.log('[Twitter Filter] 🧹 Cleared analysis caches and DOM cache for fresh analysis with new keywords');
-        
-        // Re-evaluate all tweets with new settings first
-        reEvaluateAllTweets();
+        // Then continue with full re-analysis in the background
+        setTimeout(() => {
+          // Clear all processing flags to force re-evaluation with new keywords (except already hidden tweets)
+          document.querySelectorAll('[data-twitter-filter-processed="true"]').forEach(tweet => {
+            // Don't reprocess already hidden tweets
+            if (!alreadyHiddenTweets.has(tweet)) {
+              tweet.dataset.twitterFilterProcessed = 'false';
+              // Clear analysis cache to force fresh analysis
+              delete tweet.dataset.twitterFilterAnalysis;
+            }
+          });
+          
+          // Clear OCR and video analysis caches to force re-analysis with new keywords
+          ocrAnalysisCache.clear();
+          videoAnalysisCache.clear();
+          
+          // Clear DOM cache to ensure fresh queries after settings change
+          invalidateDOMCache();
+          
+          console.log('[Twitter Filter] 🧹 Cleared analysis caches and DOM cache for fresh analysis with new keywords');
+          
+          // Skip reEvaluateAllTweets since we preserve already hidden tweets state
 
-        // Force comprehensive re-processing of all tweets including OCR
-        setTimeout(() => {
-          console.log('[Twitter Filter] 🔄 Starting comprehensive re-processing with new keywords...');
-          processTweets();
-        }, 100);
-        
-        // Additional processing for tweets that might have images loaded after initial scan
-        setTimeout(() => {
-          console.log('[Twitter Filter] 🔍 Secondary scan for expanded tweets with images...');
-          processTweets();
-        }, 500);
-        
-        // Handle hidden OCR and video tweets AFTER all processing is complete
-        setTimeout(() => {
-          console.log('[Twitter Filter] 🎯 Final check: Handling hidden OCR/video tweets...');
-          handleImageOcrKeywordChanges();
-          // handleVideoAnalysisKeywordChanges();
-        }, 600);
+          // Force comprehensive re-processing of all tweets including OCR
+          setTimeout(() => {
+            console.log('[Twitter Filter] 🔄 Starting comprehensive re-processing with new keywords...');
+            processTweets();
+          }, 100);
+          
+          // Additional processing for tweets that might have images loaded after initial scan
+          setTimeout(() => {
+            console.log('[Twitter Filter] 🔍 Secondary scan for expanded tweets with images...');
+            processTweets();
+          }, 500);
+          
+          // Handle hidden OCR and video tweets AFTER all processing is complete
+          setTimeout(() => {
+            console.log('[Twitter Filter] 🎯 Final check: Handling hidden OCR/video tweets...');
+            handleImageOcrKeywordChanges();
+            // handleVideoAnalysisKeywordChanges();
+          }, 600);
+        }, 50);
         
         sendResponse({ success: true, message: 'Settings reloaded and tweets re-evaluated' });
       }).catch(error => {
@@ -3054,6 +3088,15 @@
               )) {
                 shouldProcess = true;
                 significantChange = true; // New tweets = significant DOM change
+                
+                // Immediately add quick block buttons to new tweets (without waiting for full processing)
+                setTimeout(() => {
+                  try {
+                    addQuickBlockButtons();
+                  } catch (error) {
+                    console.warn('[Twitter Filter] Quick block buttons immediate add error:', error);
+                  }
+                }, 50);
               }
               
               // Also check for other significant DOM changes
@@ -3465,6 +3508,269 @@
     quickBlockButton = button;
     return button;
   }
+
+  // Legacy functions removed - using simplified approach now
+
+  // Add quick block buttons to tweets - Simplified and working approach
+  function addQuickBlockButtons() {
+    const tweets = document.querySelectorAll('[data-testid="tweet"]:not([data-quick-blocks-added]), article[role="article"]:not([data-quick-blocks-added])');
+    
+    if (tweets.length === 0) return;
+    
+    console.log(`[Twitter Filter] 🔧 Adding quick block buttons to ${tweets.length} new tweets`);
+    
+    tweets.forEach(tweet => {
+      tweet.dataset.quickBlocksAdded = 'true';
+      
+      try {
+        // 1. Add USER QUICK BLOCK BUTTON (Yeşil işaret - username yanında)
+        addUserQuickBlockButton(tweet);
+        
+        // 2. Add GROUP QUICK BLOCK BUTTON (Kırmızı işaret - group name yanında)  
+        addGroupQuickBlockButton(tweet);
+        
+      } catch (error) {
+        console.warn('[Twitter Filter] Quick block button error:', error);
+      }
+    });
+  }
+
+  // Add user quick block button next to username
+  function addUserQuickBlockButton(tweet) {
+    try {
+      // Twitter'da username'i bulmak için daha basit yaklaşım
+      // Username genellikle @handle şeklinde tweet içinde geçer
+      let usernameElement = null;
+      let username = null;
+      
+      // 1. Önce @username pattern'ını ara (tweet content içinde)
+      const usernameWithAtElements = tweet.querySelectorAll('span');
+      for (const element of usernameWithAtElements) {
+        const text = element.textContent?.trim();
+        if (text && text.startsWith('@') && text.length > 2 && text.length < 25) {
+          // @username bulundu
+          usernameElement = element;
+          username = text; // @işareti ile birlikte
+          break;
+        }
+      }
+      
+      // 2. Eğer @username bulunamadıysa, profile link'inde ara
+      if (!usernameElement) {
+        const profileLinks = tweet.querySelectorAll('a[href^="/"]');
+        for (const link of profileLinks) {
+          const href = link.getAttribute('href');
+          if (href && href.length > 1 && href.length < 25 && 
+              !href.includes('/status/') && !href.includes('/photo/') && 
+              !href.includes('/video/') && !href.includes('?') &&
+              href.match(/^\/[a-zA-Z0-9_çğışöüÇĞIŞÖÜ]+$/)) {
+            
+            // Bu link'in içindeki span'ı bul
+            const spanElement = link.querySelector('span');
+            if (spanElement && spanElement.textContent?.trim()) {
+              usernameElement = spanElement;
+              username = '@' + href.substring(1); // / işaretini kaldır ve @ ekle
+              break;
+            }
+          }
+        }
+      }
+      
+      if (usernameElement && username) {
+        // Check if button already exists
+        const existingButton = tweet.querySelector('.twitter-filter-user-quick-block');
+        const existingInKeywords = filterKeywords.includes(username);
+        if (existingButton || existingInKeywords) return;
+        
+        // Create small, inline button
+        const button = document.createElement('span');
+        button.className = 'twitter-filter-user-quick-block';
+        button.innerHTML = '🚫';
+        button.style.cssText = `
+          margin-left: 6px;
+          cursor: pointer;
+          opacity: 0.7;
+          font-size: 18px;
+          transition: all 0.2s ease;
+          user-select: none;
+          display: inline-block;
+          vertical-align: middle;
+        `;
+        
+        button.title = `Block user: ${username}`;
+        
+        // Hover effect
+        button.addEventListener('mouseenter', () => {
+          button.style.opacity = '1';
+          button.style.transform = 'scale(1.2)';
+        });
+        
+        button.addEventListener('mouseleave', () => {
+          button.style.opacity = '0.6';
+          button.style.transform = 'scale(1)';
+        });
+        
+        // Click handler - Add username to keywords (not blockedUsers)
+        button.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          
+          if (!filterKeywords.includes(username)) {
+            filterKeywords.push(username);
+            await chrome.storage.local.set({ filterKeywords });
+            
+            console.log('[Twitter Filter] ⚡ User added to keywords:', username);
+            
+            // Visual feedback
+            button.innerHTML = '✅';
+            button.style.color = '#10b981';
+            
+            // Immediately refresh without await (fire and forget)
+            quickBlockImmediateRefresh();
+
+            // Ayar değişikliği mesajını da gönder (arka plana senkronize)
+            chrome.runtime.sendMessage({ action: 'settingsChanged' }).catch(() => {});
+            
+            // Remove button after success
+            setTimeout(() => {
+              button.remove();
+            }, 2000);
+          }
+        });
+        
+        // Insert button directly into username element or its parent
+        if (usernameElement.parentElement) {
+          // Try to add to the parent container
+          usernameElement.parentElement.appendChild(button);
+        } else {
+          // Fallback: add to the username element itself
+          usernameElement.appendChild(button);
+        }
+        
+        console.log('[Twitter Filter] ✅ User button added for:', username);
+      }
+      
+    } catch (error) {
+      console.warn('[Twitter Filter] User button error:', error);
+    }
+  }
+
+  // Add group quick block button next to group name
+  function addGroupQuickBlockButton(tweet) {
+    try {
+      // Look for group/community indicators
+      const groupSelectors = [
+        'span[dir="ltr"]', // Group names are often in LTR spans
+        'div[role="group"] span',
+        'a[href*="/i/communities/"] span',
+        'span' // General spans
+      ];
+      
+      let groupElement = null;
+      let groupName = null;
+      
+      for (const selector of groupSelectors) {
+        const elements = tweet.querySelectorAll(selector);
+        for (const element of elements) {
+          const text = element.textContent?.trim();
+          // Look for group patterns (Turkish group names, associations, etc.)
+          if (text && text.length > 5 && text.length < 50 &&
+              (text.includes('Derneği') || 
+               text.includes('Dernek') ||
+               text.includes('Association') ||
+               text.includes('Community') ||
+               text.includes('Topluluk') ||
+               text.includes('Grubu') ||
+               text.includes('Group') ||
+               // Look for patterns like "Saat Severler Derneği"
+               text.match(/[A-ZÇĞIŞÖÜ][a-zçğışöü]+\s+[A-ZÇĞIŞÖÜ][a-zçğışöü]+\s+(Derneği|Dernek|Group|Community)/))) {
+            groupElement = element;
+            groupName = text;
+            break;
+          }
+        }
+        if (groupElement) break;
+      }
+      
+      if (groupElement && groupName) {
+        // Check if button already exists or group already blocked
+        const existingButton = tweet.querySelector('.twitter-filter-group-quick-block');
+        const existingInCommunities = blockedCommunities.includes(groupName);
+        if (existingButton || existingInCommunities) return;
+        
+        // Create small, inline button
+        const button = document.createElement('span');
+        button.className = 'twitter-filter-group-quick-block';
+        button.innerHTML = '🚫';
+        button.style.cssText = `
+          margin-left: 6px;
+          cursor: pointer;
+          opacity: 0.7;
+          font-size: 13px;
+          transition: all 0.2s ease;
+          user-select: none;
+          color: #f59e0b;
+          display: inline-block;
+          vertical-align: middle;
+        `;
+        
+        button.title = `Block group: ${groupName}`;
+        
+        // Hover effect
+        button.addEventListener('mouseenter', () => {
+          button.style.opacity = '1';
+          button.style.transform = 'scale(1.2)';
+        });
+        
+        button.addEventListener('mouseleave', () => {
+          button.style.opacity = '0.6';
+          button.style.transform = 'scale(1)';
+        });
+        
+        // Click handler - Add group to blocked communities
+        button.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          
+          if (!blockedCommunities.includes(groupName)) {
+            blockedCommunities.push(groupName);
+            await chrome.storage.local.set({ blockedCommunities });
+            
+            console.log('[Twitter Filter] ⚡ Group blocked:', groupName);
+            
+            // Visual feedback
+            button.innerHTML = '✅';
+            button.style.color = '#10b981';
+            
+            // Hemen yerel filtrelemeyi tetikle
+            quickBlockImmediateRefresh();
+
+            // Ayar değişikliği mesajını da gönder (arka plana senkronize)
+            chrome.runtime.sendMessage({ action: 'settingsChanged' }).catch(() => {});
+            
+            // Remove button after success
+            setTimeout(() => {
+              button.remove();
+            }, 2000);
+          }
+        });
+        
+        // Insert button directly into group element or its parent
+        if (groupElement.parentElement) {
+          // Try to add to the parent container
+          groupElement.parentElement.appendChild(button);
+        } else {
+          // Fallback: add to the group element itself
+          groupElement.appendChild(button);
+        }
+        
+        console.log('[Twitter Filter] ✅ Group button added for:', groupName);
+      }
+      
+    } catch (error) {
+      console.warn('[Twitter Filter] Group button error:', error);
+    }
+  }
   
   function showQuickBlockButton(selectedText, x, y) {
     const button = createQuickBlockButton();
@@ -3544,16 +3850,22 @@
           </div>
         `;
         
-        // Re-evaluate tweets after adding keyword
+        // Yerel filtrelemeyi hemen uygula
+        quickBlockImmediateRefresh();
+        
+        // UI feedback sonrası butonu gizle
         setTimeout(() => {
           hideQuickBlockButton();
-          reEvaluateAllTweets();
-          processTweets();
-        }, 1000);
+          
+          // Arka plana da senkronize mesaj gönder
+          chrome.runtime.sendMessage({ action: 'settingsChanged' }).catch(() => {});
+        }, 500); // Biraz daha uzun çünkü feedback gösteriyoruz
       }
       
-      // Clear selection
-      window.getSelection().removeAllRanges();
+      // Clear selection to prevent green tick issue
+      setTimeout(() => {
+        window.getSelection().removeAllRanges();
+      }, 100);
     };
   }
   
@@ -3571,6 +3883,47 @@
         }
       }, 200);
     }
+  }
+
+  // Clean up quick block buttons when needed
+  function cleanupQuickBlockButtons() {
+    // Remove orphaned user buttons
+    const orphanedUserButtons = document.querySelectorAll('.twitter-filter-user-quick-block');
+    orphanedUserButtons.forEach(button => {
+      if (!button.parentElement || !document.contains(button.parentElement)) {
+        button.remove();
+      }
+    });
+    
+    // Remove orphaned group buttons
+    const orphanedGroupButtons = document.querySelectorAll('.twitter-filter-group-quick-block');
+    orphanedGroupButtons.forEach(button => {
+      if (!button.parentElement || !document.contains(button.parentElement)) {
+        button.remove();
+      }
+    });
+    
+    // Clean up duplicate or stuck overlays
+    const overlays = document.querySelectorAll('.twitter-filter-overlay');
+    overlays.forEach(overlay => {
+      const tweet = overlay.parentElement;
+      if (tweet) {
+        // Check if this tweet should still be hidden
+        const tweetText = tweet.textContent || '';
+        const shouldBeHidden = filterKeywords.some(keyword => 
+          tweetText.toLowerCase().includes(keyword.toLowerCase())
+        ) || blockedCommunities.some(community => 
+          tweetText.toLowerCase().includes(community.toLowerCase())
+        );
+        
+        // If tweet shouldn't be hidden anymore, remove overlay
+        if (!shouldBeHidden) {
+          overlay.remove();
+          tweet.style.display = '';
+          tweet.classList.remove('twitter-filter-hidden');
+        }
+      }
+    });
   }
   
   // Listen for text selection with better handling
@@ -3608,10 +3961,12 @@
     hideQuickBlockButton();
   }
   
-  // Handle text selection events
+  // Handle text selection events with improved cleanup
   document.addEventListener('mouseup', (e) => {
-    // Don't hide if clicking on the quick block button
-    if (e.target.closest('#twitter-filter-quick-block')) {
+    // Don't hide if clicking on any quick block button
+    if (e.target.closest('#twitter-filter-quick-block') || 
+        e.target.closest('.twitter-filter-user-quick-block') ||
+        e.target.closest('.twitter-filter-group-quick-block')) {
       return;
     }
     
@@ -3632,8 +3987,9 @@
     }, 200);
   });
   
-  // Hide button on scroll
+  // Hide button on scroll and add buttons to newly loaded content
   let scrollTimeout;
+  let scrollAddButtonsTimeout;
   document.addEventListener('scroll', () => {
     if (isQuickBlockVisible) {
       clearTimeout(scrollTimeout);
@@ -3641,13 +3997,113 @@
         hideQuickBlockButton();
       }, 150);
     }
+    
+    // Add quick block buttons to newly loaded tweets on scroll
+    clearTimeout(scrollAddButtonsTimeout);
+    scrollAddButtonsTimeout = setTimeout(() => {
+      try {
+        addQuickBlockButtons();
+      } catch (error) {
+        console.warn('[Twitter Filter] Scroll quick block buttons error:', error);
+      }
+    }, 300);
   }, true);
   
-  // Hide on click outside
+  // Hide on click outside and clean selection
   document.addEventListener('mousedown', (e) => {
     if (!e.target.closest('#twitter-filter-quick-block')) {
       hideQuickBlockButton();
+      // Clear selection to prevent green tick persistence
+      setTimeout(() => {
+        if (window.getSelection().toString().trim() === '') {
+          window.getSelection().removeAllRanges();
+        }
+      }, 50);
     }
   });
+
+  // Add quick block buttons periodically (more frequent for better UX)
+  setInterval(() => {
+    try {
+      addQuickBlockButtons();
+      cleanupQuickBlockButtons();
+    } catch (error) {
+      console.warn('[Twitter Filter] Quick block buttons maintenance error:', error);
+    }
+  }, 1000); // 1 saniyede bir kontrol et (2 saniye yerine)
+
+  // === QUICK BLOCK IMMEDIATE REFRESH ===
+  function quickBlockImmediateRefresh() {
+    try {
+      console.log('[Twitter Filter] 🚀 QuickBlock refresh starting...');
+      
+      // 1. Get current keywords for immediate check
+      const currentFilterKeywords = [...filterKeywords];
+      const currentBlockedCommunities = [...blockedCommunities];
+      
+      // 2. Immediately hide tweets that match the new keywords (only new matches)
+      const tweets = document.querySelectorAll('[data-testid="tweet"], article[role="article"]');
+      const alreadyHiddenTweets = new Set();
+      
+      tweets.forEach(tweet => {
+        // Store already hidden tweets to preserve their state
+        if (tweet.dataset.twitterFilterHidden === 'true') {
+          alreadyHiddenTweets.add(tweet);
+          console.log('[Twitter Filter] 🔒 Preserving already hidden tweet:', tweet.textContent?.substring(0, 50) + '...');
+          return; // Skip already hidden tweets
+        }
+        
+        const tweetText = tweet.textContent || '';
+        const tweetTextLower = tweetText.toLowerCase();
+        
+        // Check if tweet contains any of the keywords
+        const matchedKeywords = currentFilterKeywords.filter(keyword => 
+          tweetTextLower.includes(keyword.toLowerCase())
+        );
+        
+        const matchedCommunities = currentBlockedCommunities.filter(community =>
+          tweetTextLower.includes(community.toLowerCase())
+        );
+        
+        // If tweet matches keywords, hide it
+        if (matchedKeywords.length > 0 || matchedCommunities.length > 0) {
+          const filterType = matchedKeywords.length > 0 ? 'text' : 'community';
+          const detectedKeywords = matchedKeywords.length > 0 ? matchedKeywords : matchedCommunities;
+          const reason = matchedKeywords.length > 0 
+            ? t('text_contains_blocked_keywords', 'Text contains blocked keywords')
+            : t('blocked_community_content', 'Blocked community content');
+          
+          hideTweet(tweet, reason, filterType, detectedKeywords);
+          console.log('[Twitter Filter] 🚫 Immediately blocked new tweet:', detectedKeywords);
+        }
+      });
+      
+      // 3. Then trigger full re-analysis in the background (with protection for already hidden tweets)
+      setTimeout(() => {
+        // Clear caches
+        invalidateDOMCache();
+        ocrAnalysisCache.clear();
+        videoAnalysisCache.clear();
+        
+        // Mark only non-hidden tweets for re-processing
+        document.querySelectorAll('[data-twitter-filter-processed="true"]').forEach(tweet => {
+          // Don't reprocess already hidden tweets
+          if (!alreadyHiddenTweets.has(tweet)) {
+            tweet.dataset.twitterFilterProcessed = 'false';
+            delete tweet.dataset.twitterFilterAnalysis;
+          }
+        });
+        
+        // Process only non-hidden tweets with full analysis
+        processTweets();
+      }, 50);
+      
+      if (debugMode) {
+        console.log('[Twitter Filter] 🚀 QuickBlock immediate refresh completed');
+      }
+    } catch (e) {
+      console.warn('[Twitter Filter] QuickBlock immediate refresh error:', e);
+    }
+  }
 
 })();

@@ -28,6 +28,11 @@ Visit **[blocktheunwanted.birkankader.dev](https://blocktheunwanted.birkankader.
 
 - **Real-time OCR**: Detects text in images using OpenAI GPT-4o
 - **Speech-to-Text**: Analyzes video content for keyword mentions
+- **Quick Block Actions**: 
+  - Select text to instantly block keywords
+  - Click username to block users
+  - Click community tags to block communities
+- **User Behavior Analysis**: Automatically detects and blocks excessive keyword users
 - **Multi-language**: Filters content across different languages
 - **Performance**: <5ms processing with intelligent caching
 - **Statistics**: Live tracking of filtered content and analysis
