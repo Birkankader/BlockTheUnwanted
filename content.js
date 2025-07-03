@@ -1550,8 +1550,11 @@
     // Mark as hidden
     tweetElement.dataset.twitterFilterHidden = 'true';
     
-    // If hideFilteredCompletely is enabled, completely remove the tweet
-    if (hideFilteredCompletely) {
+    // SPECIAL CASE: Always completely hide advertisements regardless of user settings
+    const shouldCompletelyHide = hideFilteredCompletely || (filterType === 'ad');
+    
+    // If hideFilteredCompletely is enabled OR this is an ad, completely remove the tweet
+    if (shouldCompletelyHide) {
       tweetElement.style.display = 'none';
       tweetElement.style.visibility = 'hidden';
       tweetElement.style.height = '0';
@@ -1582,7 +1585,11 @@
       }
       
       if (debugMode) {
-        console.log('[Twitter Filter] Tweet completely hidden (hideFilteredCompletely enabled)');
+        if (filterType === 'ad') {
+          console.log('[Twitter Filter] Advertisement completely hidden (ads are always hidden completely)');
+        } else {
+          console.log('[Twitter Filter] Tweet completely hidden (hideFilteredCompletely enabled)');
+        }
       }
       
       // Update stats even when completely hidden
@@ -2687,7 +2694,105 @@
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     console.log('[Twitter Filter] 📨 Received message:', message);
     
-    if (message.action === 'settingsChanged') {
+    if (message.action === 'toggleChanged') {
+      console.log('[Twitter Filter] 🔄 Toggle changed:', message.toggleName, '=', message.value);
+      
+      if (message.toggleName === 'hideFilteredCompletely') {
+        hideFilteredCompletely = message.value;
+        console.log('[Twitter Filter] 👁️ Hide filtered completely updated to:', hideFilteredCompletely);
+        
+                 // Immediately re-evaluate all currently hidden tweets
+         const hiddenTweets = document.querySelectorAll('[data-twitter-filter-hidden="true"]');
+         console.log(`[Twitter Filter] 🔄 Re-evaluating ${hiddenTweets.length} hidden tweets for visibility toggle`);
+         
+         hiddenTweets.forEach(tweet => {
+           const filterMessage = tweet.previousElementSibling;
+           const isFilterMessage = filterMessage && filterMessage.classList.contains('twitter-filter-hidden');
+           
+           // Check if this is an advertisement - ads should always be completely hidden
+           const filterTypes = tweet.dataset.twitterFilterTypes ? JSON.parse(tweet.dataset.twitterFilterTypes) : [];
+           const isAdvertisement = filterTypes.includes('ad');
+           
+           if (hideFilteredCompletely || isAdvertisement) {
+            // Switch to complete hide mode
+            tweet.style.display = 'none';
+            tweet.style.visibility = 'hidden';
+            tweet.style.height = '0';
+            tweet.style.overflow = 'hidden';
+            tweet.style.margin = '0';
+            tweet.style.padding = '0';
+            
+            // Hide parent containers
+            const parentArticle = tweet.closest('article');
+            if (parentArticle) {
+              parentArticle.style.display = 'none';
+              parentArticle.style.visibility = 'hidden';
+              parentArticle.style.height = '0';
+              parentArticle.style.overflow = 'hidden';
+              parentArticle.style.margin = '0';
+              parentArticle.style.padding = '0';
+            }
+            
+            const parentContainer = tweet.closest('div[data-testid="cellInnerDiv"]');
+            if (parentContainer) {
+              parentContainer.style.display = 'none';
+              parentContainer.style.visibility = 'hidden';
+              parentContainer.style.height = '0';
+              parentContainer.style.overflow = 'hidden';
+              parentContainer.style.margin = '0';
+              parentContainer.style.padding = '0';
+            }
+            
+            // Remove filter message if exists
+            if (isFilterMessage) {
+              filterMessage.style.display = 'none';
+            }
+                     } else {
+             // Switch to filter overlay mode (but not for ads)
+             if (!isAdvertisement) {
+               if (isFilterMessage) {
+                 // Show existing filter message
+                 filterMessage.style.display = '';
+               }
+               
+               // Reset tweet styles (keep it hidden, but reset dimensions)
+               tweet.style.display = 'none';
+               tweet.style.visibility = '';
+               tweet.style.height = '';
+               tweet.style.overflow = '';
+               tweet.style.margin = '';
+               tweet.style.padding = '';
+               
+               const parentArticle = tweet.closest('article');
+               if (parentArticle) {
+                 parentArticle.style.display = '';
+                 parentArticle.style.visibility = '';
+                 parentArticle.style.height = '';
+                 parentArticle.style.overflow = '';
+                 parentArticle.style.margin = '';
+                 parentArticle.style.padding = '';
+               }
+               
+               const parentContainer = tweet.closest('div[data-testid="cellInnerDiv"]');
+               if (parentContainer) {
+                 parentContainer.style.display = '';
+                 parentContainer.style.visibility = '';
+                 parentContainer.style.height = '';
+                 parentContainer.style.overflow = '';
+                 parentContainer.style.margin = '';
+                 parentContainer.style.padding = '';
+               }
+             } else {
+               // Advertisements should always remain completely hidden
+               console.log('[Twitter Filter] 🚫 Advertisement remains completely hidden regardless of toggle');
+             }
+           }
+        });
+        
+        sendResponse({ status: 'success', message: 'Toggle updated immediately' });
+        return true;
+      }
+    } else if (message.action === 'settingsChanged') {
       console.log('[Twitter Filter] 📢 Settings changed, reloading and re-evaluating tweets');
       
       // Reload settings and re-evaluate all tweets

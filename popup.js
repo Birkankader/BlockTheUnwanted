@@ -265,6 +265,27 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
+  // Content script'e anında toggle değişikliğini bildir
+  async function notifyContentScriptToggleChange(toggleName, value) {
+    try {
+      console.log(`[Popup] 🔄 Notifying content script of ${toggleName} toggle change:`, value);
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      
+      if (tab && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
+        const response = await chrome.tabs.sendMessage(tab.id, {
+          action: 'toggleChanged',
+          toggleName: toggleName,
+          value: value
+        });
+        console.log('[Popup] ✅ Toggle change notified. Response:', response);
+      } else {
+        console.log('[Popup] ⚠️ Not on Twitter/X, skipping toggle notification');
+      }
+    } catch (error) {
+      console.error('[Popup] ❌ Could not notify content script of toggle change:', error);
+    }
+  }
+
   // Load settings from Chrome storage
   async function loadSettings() {
     try {
@@ -541,7 +562,9 @@ document.addEventListener('DOMContentLoaded', function() {
       console.log('[Popup] Hide filtered completely changed to:', e.target.checked);
       settings.hideFilteredCompletely = e.target.checked;
       await saveSettings();
-      await notifyContentScript();
+      
+      // Send immediate toggle update to content script
+      await notifyContentScriptToggleChange('hideFilteredCompletely', e.target.checked);
     });
     
     document.getElementById('block-advertisements').addEventListener('change', async (e) => {
