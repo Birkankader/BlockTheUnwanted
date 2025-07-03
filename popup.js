@@ -464,6 +464,14 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('new-user-keyword').addEventListener('keypress', (e) => {
       if (e.key === 'Enter') saveUserKeyword();
     });
+    
+    // Quick import/export buttons
+    document.getElementById('import-keywords-quick').addEventListener('click', importKeywords);
+    document.getElementById('export-keywords-quick').addEventListener('click', exportKeywords);
+    document.getElementById('import-communities-quick').addEventListener('click', importCommunities);
+    document.getElementById('export-communities-quick').addEventListener('click', exportCommunities);
+    document.getElementById('import-user-keywords-quick').addEventListener('click', importUserKeywords);
+    document.getElementById('export-user-keywords-quick').addEventListener('click', exportUserKeywords);
 
     // Action buttons
     const extensionWebsiteBtn = document.getElementById('extension-website');
@@ -565,6 +573,8 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('export-settings').addEventListener('click', exportData);
     document.getElementById('import-settings').addEventListener('click', importData);
     document.getElementById('reset-settings').addEventListener('click', resetAllSettings);
+    
+
   }
 
   // Debounce utility for performance optimization
@@ -1481,7 +1491,8 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
-  function exportData() {
+  // Export all data (settings, keywords, communities, user keywords)
+  function exportAllData() {
     const data = {
       keywords: settings.filterKeywords,
       communities: settings.blockedCommunities,
@@ -1495,7 +1506,10 @@ document.addEventListener('DOMContentLoaded', function() {
         userAnalysisEnabled: settings.userAnalysisEnabled,
         keywordManyacThreshold: settings.keywordManyacThreshold,
         profileScanRatio: settings.profileScanRatio,
-        minTweetsForAnalysis: settings.minTweetsForAnalysis
+        minTweetsForAnalysis: settings.minTweetsForAnalysis,
+        hideFilteredCompletely: settings.hideFilteredCompletely,
+        blockAdvertisements: settings.blockAdvertisements,
+        caseSensitiveFiltering: settings.caseSensitiveFiltering
       },
       stats: {
         filteredCount: settings.filteredCount,
@@ -1503,30 +1517,120 @@ document.addEventListener('DOMContentLoaded', function() {
         ocrDetections: settings.ocrDetections,
         avgConfidence: settings.avgConfidence
       },
-      exportDate: new Date().toISOString()
+      exportDate: new Date().toISOString(),
+      exportType: 'all'
     };
     
+    downloadData(data, 'twitter-filter-all-data', 'export-all-data');
+  }
+
+  // Export only keywords
+  function exportKeywords() {
+    const data = {
+      keywords: settings.filterKeywords,
+      exportDate: new Date().toISOString(),
+      exportType: 'keywords'
+    };
+    
+    downloadData(data, 'twitter-filter-keywords', 'export-keywords');
+  }
+
+  // Export only communities
+  function exportCommunities() {
+    const data = {
+      communities: settings.blockedCommunities,
+      exportDate: new Date().toISOString(),
+      exportType: 'communities'
+    };
+    
+    downloadData(data, 'twitter-filter-communities', 'export-communities');
+  }
+
+  // Export only user analysis keywords
+  function exportUserKeywords() {
+    const data = {
+      userAnalysisKeywords: settings.userAnalysisKeywords,
+      exportDate: new Date().toISOString(),
+      exportType: 'userKeywords'
+    };
+    
+    downloadData(data, 'twitter-filter-user-keywords', 'export-user-keywords');
+  }
+
+  // Export only settings
+  function exportData() {
+    const data = {
+      settings: {
+        textFiltering: settings.textFiltering,
+        ocrFiltering: settings.ocrFiltering,
+        videoFiltering: settings.videoFiltering,
+        communityFiltering: settings.communityFiltering,
+        confidenceThreshold: settings.confidenceThreshold,
+        userAnalysisEnabled: settings.userAnalysisEnabled,
+        keywordManyacThreshold: settings.keywordManyacThreshold,
+        profileScanRatio: settings.profileScanRatio,
+        minTweetsForAnalysis: settings.minTweetsForAnalysis,
+        hideFilteredCompletely: settings.hideFilteredCompletely,
+        blockAdvertisements: settings.blockAdvertisements,
+        caseSensitiveFiltering: settings.caseSensitiveFiltering
+      },
+      exportDate: new Date().toISOString(),
+      exportType: 'settings'
+    };
+    
+    downloadData(data, 'twitter-filter-settings', 'export-settings');
+  }
+
+  // Helper function to download data
+  function downloadData(data, filename, buttonId) {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `twitter-filter-data-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `${filename}-${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
     
     // Show success feedback
-    const btn = document.getElementById('export-data');
-    const originalText = btn.textContent;
-    btn.textContent = '✓ Exported!';
-    btn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
-    setTimeout(() => {
-      btn.textContent = originalText;
-      btn.style.background = '';
-    }, 2000);
+    const btn = document.getElementById(buttonId);
+    if (btn) {
+      const originalText = btn.textContent;
+      btn.textContent = '✓ Dışa Aktarıldı!';
+      btn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+      setTimeout(() => {
+        btn.textContent = originalText;
+        btn.style.background = '';
+      }, 2000);
+    }
   }
 
+  // Import all data
+  function importAllData() {
+    importFileData('import-all-data', 'all', '⚠️ Bu işlem mevcut tüm verilerinizi değiştirecek. Devam etmek istiyor musunuz?');
+  }
+
+  // Import only keywords
+  function importKeywords() {
+    importFileData('import-keywords', 'keywords', '⚠️ Bu işlem mevcut anahtar kelimelerinizi değiştirecek. Devam etmek istiyor musunuz?');
+  }
+
+  // Import only communities
+  function importCommunities() {
+    importFileData('import-communities', 'communities', '⚠️ Bu işlem mevcut topluluk listesini değiştirecek. Devam etmek istiyor musunuz?');
+  }
+
+  // Import only user analysis keywords
+  function importUserKeywords() {
+    importFileData('import-user-keywords', 'userKeywords', '⚠️ Bu işlem mevcut kullanıcı analiz anahtar kelimelerinizi değiştirecek. Devam etmek istiyor musunuz?');
+  }
+
+  // Import only settings
   function importData() {
-    // Dosya seçici input elementi oluştur
+    importFileData('import-settings', 'settings', '⚠️ Bu işlem mevcut ayarlarınızı değiştirecek. Devam etmek istiyor musunuz?');
+  }
+
+  // Helper function to import file data
+  function importFileData(buttonId, importType, confirmMessage) {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.json';
@@ -1540,86 +1644,151 @@ document.addEventListener('DOMContentLoaded', function() {
         const data = JSON.parse(text);
         
         // Veri doğrulama
-        if (!data.keywords || !data.settings) {
-          throw new Error('Geçersiz veri formatı');
+        if (!validateImportData(data, importType)) {
+          throw new Error('Geçersiz veri formatı veya uyumsuz dosya türü');
         }
         
         // Import işlemi
-        if (confirm('⚠️ Bu işlem mevcut ayarlarınızı değiştirecek. Devam etmek istiyor musunuz?')) {
-          // Keywords ve communities ekle (mevcut olanlarla birleştir)
-          if (data.keywords && Array.isArray(data.keywords)) {
-            const existingKeywords = settings.filterKeywords || [];
-            data.keywords.forEach(keyword => {
-              if (!existingKeywords.includes(keyword)) {
-                existingKeywords.push(keyword);
-              }
-            });
-            settings.filterKeywords = existingKeywords;
-          }
-          
-          if (data.communities && Array.isArray(data.communities)) {
-            const existingCommunities = settings.blockedCommunities || [];
-            data.communities.forEach(community => {
-              if (!existingCommunities.includes(community)) {
-                existingCommunities.push(community);
-              }
-            });
-            settings.blockedCommunities = existingCommunities;
-          }
-          
-          if (data.userAnalysisKeywords && Array.isArray(data.userAnalysisKeywords)) {
-            const existingUserKeywords = settings.userAnalysisKeywords || [];
-            data.userAnalysisKeywords.forEach(keyword => {
-              if (!existingUserKeywords.includes(keyword)) {
-                existingUserKeywords.push(keyword);
-              }
-            });
-            settings.userAnalysisKeywords = existingUserKeywords;
-          }
-          
-          // Ayarları güncelle
-          if (data.settings) {
-            settings.textFiltering = data.settings.textFiltering !== false;
-            settings.ocrFiltering = data.settings.ocrFiltering !== false;
-            settings.ocrEnabled = data.settings.ocrFiltering !== false;
-            settings.videoFiltering = data.settings.videoFiltering !== false;
-            settings.speechToTextEnabled = data.settings.videoFiltering !== false;
-            settings.communityFiltering = data.settings.communityFiltering !== false;
-            settings.confidenceThreshold = data.settings.confidenceThreshold || 80;
-            
-            // User analysis settings
-            settings.userAnalysisEnabled = data.settings.userAnalysisEnabled !== false;
-            settings.keywordManyacThreshold = data.settings.keywordManyacThreshold || 3;
-            settings.profileScanRatio = data.settings.profileScanRatio || 0.3;
-            settings.minTweetsForAnalysis = data.settings.minTweetsForAnalysis || 10;
-          }
-          
-          await saveSettings();
-          await loadSettings();
-          renderKeywords();
-          renderCommunities();
-          renderUserKeywords();
-          updateUI();
-          updateItemCounts();
-          await notifyContentScript();
-          
-          // Başarı mesajı
-          const btn = document.getElementById('import-data');
-          const originalText = btn.textContent;
-          btn.textContent = '✓ İçe Aktarıldı!';
-          btn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
-          setTimeout(() => {
-            btn.textContent = originalText;
-            btn.style.background = '';
-          }, 2000);
+        if (confirm(confirmMessage)) {
+          await processImportData(data, importType);
+          showImportSuccess(buttonId);
         }
       } catch (error) {
-        alert('❌ Veri içe aktarılırken hata oluştu: ' + error.message);
-        console.error('[Popup] Import error:', error);
+        console.error('Import hatası:', error);
+        showImportError(buttonId, error.message);
       }
     };
     
     input.click();
+  }
+
+  // Validate import data
+  function validateImportData(data, importType) {
+    switch (importType) {
+      case 'all':
+        return data.keywords || data.communities || data.userAnalysisKeywords || data.settings;
+      case 'keywords':
+        return data.keywords && Array.isArray(data.keywords);
+      case 'communities':
+        return data.communities && Array.isArray(data.communities);
+      case 'userKeywords':
+        return data.userAnalysisKeywords && Array.isArray(data.userAnalysisKeywords);
+      case 'settings':
+        return data.settings && typeof data.settings === 'object';
+      default:
+        return false;
+    }
+  }
+
+  // Process import data
+  async function processImportData(data, importType) {
+    let updated = false;
+
+    // Import keywords
+    if ((importType === 'all' || importType === 'keywords') && data.keywords && Array.isArray(data.keywords)) {
+      const existingKeywords = settings.filterKeywords || [];
+      data.keywords.forEach(keyword => {
+        if (!existingKeywords.includes(keyword)) {
+          existingKeywords.push(keyword);
+          updated = true;
+        }
+      });
+      settings.filterKeywords = existingKeywords;
+    }
+    
+    // Import communities
+    if ((importType === 'all' || importType === 'communities') && data.communities && Array.isArray(data.communities)) {
+      const existingCommunities = settings.blockedCommunities || [];
+      data.communities.forEach(community => {
+        if (!existingCommunities.includes(community)) {
+          existingCommunities.push(community);
+          updated = true;
+        }
+      });
+      settings.blockedCommunities = existingCommunities;
+    }
+    
+    // Import user analysis keywords
+    if ((importType === 'all' || importType === 'userKeywords') && data.userAnalysisKeywords && Array.isArray(data.userAnalysisKeywords)) {
+      const existingUserKeywords = settings.userAnalysisKeywords || [];
+      data.userAnalysisKeywords.forEach(keyword => {
+        if (!existingUserKeywords.includes(keyword)) {
+          existingUserKeywords.push(keyword);
+          updated = true;
+        }
+      });
+      settings.userAnalysisKeywords = existingUserKeywords;
+    }
+    
+    // Import settings
+    if ((importType === 'all' || importType === 'settings') && data.settings) {
+      settings.textFiltering = data.settings.textFiltering !== false;
+      settings.ocrFiltering = data.settings.ocrFiltering !== false;
+      settings.ocrEnabled = data.settings.ocrFiltering !== false;
+      settings.videoFiltering = data.settings.videoFiltering !== false;
+      settings.speechToTextEnabled = data.settings.videoFiltering !== false;
+      settings.communityFiltering = data.settings.communityFiltering !== false;
+      settings.confidenceThreshold = data.settings.confidenceThreshold || 80;
+      
+      // User analysis settings
+      settings.userAnalysisEnabled = data.settings.userAnalysisEnabled !== false;
+      settings.keywordManyacThreshold = data.settings.keywordManyacThreshold || 3;
+      settings.profileScanRatio = data.settings.profileScanRatio || 0.3;
+      settings.minTweetsForAnalysis = data.settings.minTweetsForAnalysis || 10;
+      
+      // New settings
+      if (data.settings.hideFilteredCompletely !== undefined) {
+        settings.hideFilteredCompletely = data.settings.hideFilteredCompletely;
+      }
+      if (data.settings.blockAdvertisements !== undefined) {
+        settings.blockAdvertisements = data.settings.blockAdvertisements;
+      }
+      if (data.settings.caseSensitiveFiltering !== undefined) {
+        settings.caseSensitiveFiltering = data.settings.caseSensitiveFiltering;
+      }
+      
+      updated = true;
+    }
+    
+    if (updated) {
+      await saveSettings();
+      await loadSettings();
+      renderKeywords();
+      renderCommunities();
+      renderUserKeywords();
+      updateUI();
+      updateItemCounts();
+      await notifyContentScript();
+    }
+  }
+
+  // Show import success
+  function showImportSuccess(buttonId) {
+    const btn = document.getElementById(buttonId);
+    if (btn) {
+      const originalText = btn.textContent;
+      btn.textContent = '✓ İçe Aktarıldı!';
+      btn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+      setTimeout(() => {
+        btn.textContent = originalText;
+        btn.style.background = '';
+      }, 2000);
+    }
+  }
+
+  // Show import error
+  function showImportError(buttonId, errorMessage) {
+    const btn = document.getElementById(buttonId);
+    if (btn) {
+      const originalText = btn.textContent;
+      btn.textContent = '❌ Hata!';
+      btn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+      setTimeout(() => {
+        btn.textContent = originalText;
+        btn.style.background = '';
+      }, 3000);
+    }
+    alert('❌ Dosya okuma hatası: ' + errorMessage);
   }
 
   async function resetAllSettings() {
