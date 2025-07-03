@@ -40,14 +40,6 @@ chrome.runtime.onMessage.addListener(async (message, sender, sendResponse) => {
 ```
 **Durum**: ✅ Çözüldü
 
-### 🐛 Bug #2: Alarm Permission Eksikliği
-**Problem**: Manifest.json'da alarm permission'ı yoktu.
-**Çözüm**: Permissions array'ine "alarms" eklendi.
-```json
-"permissions": ["activeTab", "storage", "tabs", "offscreen", "alarms"]
-```
-**Durum**: ✅ Çözüldü
-
 ### 🐛 Bug #3: Cache Expiry Logic
 **Problem**: İlk implementasyonda sadece `first_detected` kullanılıyordu, aktif kullanıcılar da silinebiliyordu.
 **Çözüm**: `last_detected` timestamp eklendi ve öncelik sırası: last_detected → first_detected

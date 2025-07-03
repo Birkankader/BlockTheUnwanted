@@ -51,20 +51,6 @@ chrome.runtime.onInstalled.addListener(async function(details) {
   await cleanExpiredCacheData();
 });
 
-// Periodic keyword backup and cache cleanup (every 24 hours)
-chrome.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name === 'keywordBackup') {
-    console.log('[Background] ⏰ Scheduled backup and cleanup triggered');
-    await backupKeywords();
-    await cleanExpiredCacheData();
-  }
-});
-
-// Schedule periodic backup and cleanup
-chrome.alarms.create('keywordBackup', { 
-  delayInMinutes: 60, // Start after 1 hour
-  periodInMinutes: 24 * 60 // Repeat every 24 hours
-});
 
 // =================================================================
 // Offscreen Document OCR Service
