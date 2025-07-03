@@ -275,6 +275,14 @@ chrome.runtime.onMessage.addListener(async (message, sender, sendResponse) => {
     return true;
   }
   
+  // Manual cache cleanup trigger
+  if (message.action === 'cleanExpiredCache') {
+    console.log('[Background] 🧹 Manual cache cleanup triggered');
+    await cleanExpiredCacheData();
+    sendResponse({ success: true });
+    return true;
+  }
+  
   if (message.action === 'analyzeImage') {
     console.log('analyzeImage', message.imageUrl);
     chrome.storage.local.get(['openaiApiKey'], async (result) => {

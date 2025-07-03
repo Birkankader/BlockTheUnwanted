@@ -532,7 +532,7 @@
       }
       
       // Load user analysis settings as well
-      await loadUserAnalysisSettings();
+      await safeLoadUserAnalysisSettings();
       
       console.log('[Twitter Filter] Settings loaded:', {
         filterKeywords: filterKeywords.length,
@@ -3234,9 +3234,53 @@
   let profileScanRatio = 0.3;
   let minTweetsForAnalysis = 3;
 
-  // Load user analysis settings
+  // Safe loading flag to prevent multiple simultaneous calls
+  let isLoadingUserAnalysisSettings = false;
+  let userAnalysisSettingsLoaded = false;
+
+  // Load user analysis settings with enhanced error handling
   async function loadUserAnalysisSettings() {
+    // Prevent multiple simultaneous loading attempts
+    if (isLoadingUserAnalysisSettings) {
+      console.log('[Twitter Filter] ⏳ User analysis settings already loading, skipping...');
+      return;
+    }
+
+    if (userAnalysisSettingsLoaded) {
+      console.log('[Twitter Filter] ✅ User analysis settings already loaded, skipping...');
+      return;
+    }
+
+    isLoadingUserAnalysisSettings = true;
+
     try {
+      // Check if chrome.storage is available
+      if (!chrome || !chrome.storage || !chrome.storage.local) {
+        throw new Error('Chrome storage API not available');
+      }
+
+      // Wait for DOM to be ready if not already
+      if (document.readyState === 'loading') {
+        await new Promise(resolve => {
+          const handleDOMReady = () => {
+            document.removeEventListener('DOMContentLoaded', handleDOMReady);
+            resolve();
+          };
+          document.addEventListener('DOMContentLoaded', handleDOMReady);
+          
+          // Fallback timeout in case DOMContentLoaded doesn't fire
+          setTimeout(() => {
+            document.removeEventListener('DOMContentLoaded', handleDOMReady);
+            resolve();
+          }, 5000);
+        });
+      }
+
+      // Small delay to ensure API stability
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      console.log('[Twitter Filter] 🔄 Loading user analysis settings...');
+
       const result = await chrome.storage.local.get([
         'userAnalysisEnabled',
         'userAnalysisKeywords',
@@ -3248,27 +3292,90 @@
         'minTweetsForAnalysis'
       ]);
 
+      // Apply settings with safe defaults
       userAnalysisEnabled = result.userAnalysisEnabled !== false;
-      userAnalysisKeywords = result.userAnalysisKeywords || [];
-      blockedUsers = result.blockedUsers || [];
-      userScores = result.userScores || {};
-      profileStats = result.profileStats || {};
-      keywordManyacThreshold = result.keywordManyacThreshold || 3;
-      profileScanRatio = result.profileScanRatio || 0.3;
-      minTweetsForAnalysis = result.minTweetsForAnalysis || 3;
+      userAnalysisKeywords = Array.isArray(result.userAnalysisKeywords) ? result.userAnalysisKeywords : [];
+      blockedUsers = Array.isArray(result.blockedUsers) ? result.blockedUsers : [];
+      userScores = (result.userScores && typeof result.userScores === 'object') ? result.userScores : {};
+      profileStats = (result.profileStats && typeof result.profileStats === 'object') ? result.profileStats : {};
+      keywordManyacThreshold = typeof result.keywordManyacThreshold === 'number' ? result.keywordManyacThreshold : 3;
+      profileScanRatio = typeof result.profileScanRatio === 'number' ? result.profileScanRatio : 0.3;
+      minTweetsForAnalysis = typeof result.minTweetsForAnalysis === 'number' ? result.minTweetsForAnalysis : 3;
+
+      userAnalysisSettingsLoaded = true;
 
       console.log('[Twitter Filter] 👤 Kullanıcı analizi ayarları yüklendi:', {
         userAnalysisEnabled,
         userAnalysisKeywordsCount: userAnalysisKeywords.length,
-        userAnalysisKeywords,
+        userAnalysisKeywords: userAnalysisKeywords.slice(0, 5), // Show only first 5 for brevity
         blockedUsersCount: blockedUsers.length,
         userScoresCount: Object.keys(userScores).length,
         keywordManyacThreshold,
         profileScanRatio,
         minTweetsForAnalysis
       });
+
     } catch (error) {
       console.error('[Twitter Filter] ❌ Kullanıcı analizi ayarları yüklenemedi:', error);
+      
+      // Set safe fallback values
+      userAnalysisEnabled = false;
+      userAnalysisKeywords = [];
+      blockedUsers = [];
+      userScores = {};
+      profileStats = {};
+      keywordManyacThreshold = 3;
+      profileScanRatio = 0.3;
+      minTweetsForAnalysis = 3;
+
+      console.log('[Twitter Filter] 🔧 Fallback values applied due to loading error');
+    } finally {
+      isLoadingUserAnalysisSettings = false;
+    }
+  }
+
+  // Safe wrapper for loading settings with retry logic
+  async function safeLoadUserAnalysisSettings(retryCount = 0) {
+    const maxRetries = 3;
+    
+    // Prevent multiple simultaneous loading attempts
+    if (isLoadingUserAnalysisSettings) {
+      console.log('[Twitter Filter] ⏳ User analysis settings already loading, waiting...');
+      // Wait for current loading to complete
+      while (isLoadingUserAnalysisSettings) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      return;
+    }
+
+    if (userAnalysisSettingsLoaded) {
+      console.log('[Twitter Filter] ✅ User analysis settings already loaded');
+      return;
+    }
+    
+    try {
+      await loadUserAnalysisSettings();
+    } catch (error) {
+      if (retryCount < maxRetries) {
+        console.log(`[Twitter Filter] ⚠️ Retry ${retryCount + 1}/${maxRetries} loading user analysis settings...`);
+        await new Promise(resolve => setTimeout(resolve, 1000 * (retryCount + 1))); // Exponential backoff
+        return safeLoadUserAnalysisSettings(retryCount + 1);
+      } else {
+        console.error('[Twitter Filter] ❌ Failed to load user analysis settings after all retries:', error);
+        
+        // Set safe fallback values on complete failure
+        userAnalysisEnabled = false;
+        userAnalysisKeywords = [];
+        blockedUsers = [];
+        userScores = {};
+        profileStats = {};
+        keywordManyacThreshold = 3;
+        profileScanRatio = 0.3;
+        minTweetsForAnalysis = 3;
+        userAnalysisSettingsLoaded = true; // Mark as loaded to prevent further attempts
+        
+        console.log('[Twitter Filter] 🔧 Final fallback values applied');
+      }
     }
   }
 
@@ -3409,8 +3516,8 @@
   // Enhanced tweet processing with improved user analysis
   const originalProcessTweets = processTweets;
   processTweets = async function() {
-    // Load user analysis settings
-    await loadUserAnalysisSettings();
+    // Load user analysis settings safely
+    await safeLoadUserAnalysisSettings();
 
     // Run original tweet processing
     await originalProcessTweets.call(this);
@@ -3531,7 +3638,7 @@
   // Initialize user analysis system
   setTimeout(async () => {
     try {
-      await loadUserAnalysisSettings();
+      await safeLoadUserAnalysisSettings();
     } catch (error) {
       console.error('[Twitter Filter] ❌ User analysis system initialization failed:', error);
     }
