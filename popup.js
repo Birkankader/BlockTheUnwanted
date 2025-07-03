@@ -466,15 +466,67 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Action buttons
-    document.getElementById('extension-website').addEventListener('click', openExtensionWebsite);
-    document.getElementById('clear-stats').addEventListener('click', clearStats);
-    document.getElementById('export-data').addEventListener('click', exportData);
-    document.getElementById('import-data').addEventListener('click', importData);
-    document.getElementById('reset-all').addEventListener('click', resetAllSettings);
+    const extensionWebsiteBtn = document.getElementById('extension-website');
+    if (extensionWebsiteBtn) {
+      extensionWebsiteBtn.addEventListener('click', openExtensionWebsite);
+    }
+    
+    const clearStatsBtn = document.getElementById('clear-stats');
+    if (clearStatsBtn) {
+      clearStatsBtn.addEventListener('click', clearStats);
+    }
+    
+    const exportDataBtn = document.getElementById('export-data');
+    if (exportDataBtn) {
+      exportDataBtn.addEventListener('click', exportData);
+    }
+    
+    const importDataBtn = document.getElementById('import-data');
+    if (importDataBtn) {
+      importDataBtn.addEventListener('click', importData);
+    }
+    
+    const resetAllBtn = document.getElementById('reset-all');
+    if (resetAllBtn) {
+      resetAllBtn.addEventListener('click', resetAllSettings);
+    }
+
+    // Bug report button
+    const bugReportBtn = document.getElementById('bug-report-btn');
+    if (bugReportBtn) {
+      bugReportBtn.addEventListener('click', reportIssue);
+    }
+
+    // Donate button
+    const donateBtn = document.getElementById('donate-btn');
+    if (donateBtn) {
+      donateBtn.addEventListener('click', openDonatePage);
+    }
 
     // Tema ve dil butonları
     document.getElementById('theme-toggle')?.addEventListener('click', handleThemeToggle);
     document.getElementById('language-toggle')?.addEventListener('click', handleLanguageToggle);
+    
+    // Settings tab butonları
+    const themeToggleSettingsBtn = document.getElementById('theme-toggle-settings');
+    if (themeToggleSettingsBtn) {
+      themeToggleSettingsBtn.addEventListener('click', handleThemeToggle);
+    }
+    
+    const languageToggleSettingsBtn = document.getElementById('language-toggle-settings');
+    if (languageToggleSettingsBtn) {
+      languageToggleSettingsBtn.addEventListener('click', handleLanguageToggle);
+    }
+    
+    const visitWebsiteBtn = document.getElementById('visit-website');
+    if (visitWebsiteBtn) {
+      visitWebsiteBtn.addEventListener('click', openExtensionWebsite);
+    }
+    
+    const reportIssueBtn = document.getElementById('report-issue');
+    if (reportIssueBtn) {
+      reportIssueBtn.addEventListener('click', reportIssue);
+    }
     
     // Settings tab event listeners
     document.getElementById('hide-filtered-completely').addEventListener('change', async (e) => {
@@ -514,6 +566,7 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('import-settings').addEventListener('click', importData);
     document.getElementById('reset-settings').addEventListener('click', resetAllSettings);
     document.getElementById('visit-website').addEventListener('click', openExtensionWebsite);
+    document.getElementById('donate-btn').addEventListener('click', openDonatePage);
     document.getElementById('report-issue').addEventListener('click', () => {
       chrome.tabs.create({ url: 'https://blocktheunwanted.birkankader.dev/#bug-report' });
     });
@@ -1392,6 +1445,14 @@ document.addEventListener('DOMContentLoaded', function() {
         btn.style.background = '';
       }, 2000);
     }
+  }
+
+  function openDonatePage() {
+    chrome.tabs.create({ url: 'https://buymeacoffee.com/birkankader' });
+  }
+
+  function reportIssue() {
+    chrome.tabs.create({ url: 'https://blocktheunwanted.birkankader.dev/#bug-report' });
   }
 
   async function clearStats() {

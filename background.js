@@ -25,7 +25,7 @@ chrome.runtime.onInstalled.addListener(async function(details) {
       userAnalysisKeywords: [], // Separate keywords for user analysis
       keywordManyacThreshold: 3, // Keyword score threshold for auto-block
       profileScanRatio: 0.3, // 30% of tweets containing keywords = maniac
-      minTweetsForAnalysis: 3, // Minimum tweets to analyze before blocking
+      minTweetsForAnalysis: 10, // Minimum tweets to analyze before blocking
       userScores: {}, // { "@handle": score }
       blockedUsers: [], // ["@handle1", "@handle2"]
       profileStats: {}, // { "@handle": { keyword_count, total_tweets, ratio } }
@@ -263,7 +263,14 @@ chrome.runtime.onMessage.addListener(async (message, sender, sendResponse) => {
   }
   
   if (message.action === 'updateUserScore') {
-    updateUserScore(message.handle, message.score, message.reason, message.detectedKeywords, message.tweetContent);
+    updateUserScore(message.handle, message.score, message.reason, message.detectedKeywords, message.tweetContent, message.isProfileAnalysis);
+    return;
+  }
+  
+  // Profile analysis completion
+  if (message.action === 'profileAnalysisComplete') {
+    console.log('[Background] 📊 Profil analizi tamamlandı:', message.handle);
+    await processProfileAnalysisResults(message.handle, message.totalTweets, message.totalKeywordMatches, message.analysisRatio);
     return;
   }
   
@@ -592,7 +599,7 @@ async function analyzeUserProfile(handle) {
 }
 
 // Enhanced user score update with cache management
-async function updateUserScore(handle, deltaScore, reason, detectedKeywords = [], tweetContent = '') {
+async function updateUserScore(handle, deltaScore, reason, detectedKeywords = [], tweetContent = '', isProfileAnalysis = false) {
   try {
     const result = await chrome.storage.local.get([
       'userScores', 
@@ -666,8 +673,16 @@ async function updateUserScore(handle, deltaScore, reason, detectedKeywords = []
     });
 
     // Update general stats
-    profileStats[handle].total_tweets++;
-    profileStats[handle].total_keyword_tweets++;
+    if (isProfileAnalysis) {
+      // For profile analysis, we get bulk data with specific counts
+      profileStats[handle].total_tweets += 1; // Each call represents analyzed tweets
+      profileStats[handle].total_keyword_tweets += 1; // This tweet contained keywords
+      profileStats[handle].is_profile_analyzed = true;
+    } else {
+      // For real-time analysis, increment normally
+      profileStats[handle].total_tweets++;
+      profileStats[handle].total_keyword_tweets++;
+    }
     profileStats[handle].ratio = profileStats[handle].total_keyword_tweets / profileStats[handle].total_tweets;
     profileStats[handle].last_detected = new Date().toISOString(); // Update for cache expiry
 
@@ -766,5 +781,101 @@ async function blockUser(handle, analysisData) {
 
   } catch (error) {
     console.error('[Background] ❌ Kullanıcı bloke etme hatası:', error);
+  }
+}
+
+// Process profile analysis results
+async function processProfileAnalysisResults(handle, totalTweets, totalKeywordMatches, analysisRatio) {
+  try {
+    console.log('[Background] 📊 Profil analiz sonuçları işleniyor:', {
+      handle,
+      totalTweets,
+      totalKeywordMatches,
+      analysisRatio
+    });
+
+    // Get current settings
+    const result = await chrome.storage.local.get([
+      'userScores', 
+      'profileStats', 
+      'keywordManyacThreshold',
+      'profileScanRatio',
+      'minTweetsForAnalysis'
+    ]);
+
+    let userScores = result.userScores || {};
+    let profileStats = result.profileStats || {};
+    const threshold = result.keywordManyacThreshold || 3;
+    const scanRatio = result.profileScanRatio || 0.3; // 30% threshold
+    const minTweets = result.minTweetsForAnalysis || 10;
+
+    // Initialize user data if not exists
+    if (!userScores[handle]) {
+      userScores[handle] = {};
+    }
+    if (!profileStats[handle]) {
+      profileStats[handle] = { 
+        keyword_counts: {},
+        total_tweets: 0,
+        total_keyword_tweets: 0,
+        ratio: 0,
+        first_detected: new Date().toISOString(),
+        last_detected: new Date().toISOString()
+      };
+    }
+
+    // Update profile statistics with bulk data
+    profileStats[handle].total_tweets = Math.max(profileStats[handle].total_tweets, totalTweets);
+    profileStats[handle].total_keyword_tweets = Math.max(profileStats[handle].total_keyword_tweets, totalKeywordMatches);
+    profileStats[handle].ratio = totalKeywordMatches / totalTweets;
+    profileStats[handle].last_detected = new Date().toISOString();
+    profileStats[handle].is_profile_analyzed = true;
+    profileStats[handle].profile_analysis_date = new Date().toISOString();
+
+    // Calculate if user should be blocked based on profile analysis
+    const shouldBlock = totalTweets >= minTweets && analysisRatio >= scanRatio;
+
+    console.log('[Background] 📈 Profil analiz değerlendirmesi:', {
+      handle,
+      totalTweets,
+      totalKeywordMatches,
+      analysisRatio,
+      minTweets,
+      scanRatio,
+      shouldBlock
+    });
+
+    if (shouldBlock) {
+      console.log('[Background] 🚫 Profil analizi sonucu kullanıcı bloke edilecek:', handle);
+
+      // Create comprehensive analysis data
+      const analysisData = {
+        reason: 'profile_analysis_excessive_keywords',
+        total_tweets: totalTweets,
+        keyword_tweet_count: totalKeywordMatches,
+        ratio: analysisRatio,
+        threshold_ratio: scanRatio,
+        min_tweets: minTweets,
+        analysis_type: 'profile_scan',
+        analysis_date: new Date().toISOString()
+      };
+
+      // Block the user
+      await blockUser(handle, analysisData);
+    } else {
+      console.log('[Background] ✅ Profil analizi tamamlandı, blok gerekli değil:', {
+        handle,
+        reason: totalTweets < minTweets ? 'insufficient_tweets' : 'ratio_below_threshold'
+      });
+    }
+
+    // Save updated statistics
+    await chrome.storage.local.set({ 
+      userScores: userScores, 
+      profileStats: profileStats 
+    });
+
+  } catch (error) {
+    console.error('[Background] ❌ Profil analiz sonuçları işleme hatası:', error);
   }
 }
