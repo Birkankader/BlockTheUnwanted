@@ -565,11 +565,6 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('export-settings').addEventListener('click', exportData);
     document.getElementById('import-settings').addEventListener('click', importData);
     document.getElementById('reset-settings').addEventListener('click', resetAllSettings);
-    document.getElementById('visit-website').addEventListener('click', openExtensionWebsite);
-    document.getElementById('donate-btn').addEventListener('click', openDonatePage);
-    document.getElementById('report-issue').addEventListener('click', () => {
-      chrome.tabs.create({ url: 'https://blocktheunwanted.birkankader.dev/#bug-report' });
-    });
   }
 
   // Debounce utility for performance optimization
@@ -958,10 +953,12 @@ document.addEventListener('DOMContentLoaded', function() {
     console.log('[Popup] Master filter changed to:', settings.filteringEnabled);
     
     const toggle = document.getElementById('master-toggle');
-    const statusIndicator = document.getElementById('status-indicator');
+    const statusText = document.getElementById('status-text');
     
     toggle.classList.toggle('active', settings.filteringEnabled);
-    statusIndicator.classList.toggle('active', settings.filteringEnabled);
+    if (statusText) {
+      statusText.classList.toggle('active', settings.filteringEnabled);
+    }
     
     updateStatusText();
     await saveSettings();
@@ -970,9 +967,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Update status text
   function updateStatusText() {
-    const statusIndicator = document.getElementById('status-indicator');
-    if (statusIndicator) {
-      statusIndicator.textContent = settings.filteringEnabled ? t('status_active') : t('status_inactive');
+    const statusText = document.getElementById('status-text');
+    if (statusText) {
+      statusText.textContent = settings.filteringEnabled ? t('status_active') : t('status_inactive');
     }
   }
 
@@ -1247,13 +1244,13 @@ document.addEventListener('DOMContentLoaded', function() {
   function updateUI() {
     // Update master toggle
     const masterToggle = document.getElementById('master-toggle');
-    const statusIndicator = document.getElementById('status-indicator');
+    const statusText = document.getElementById('status-text');
     
     if (masterToggle) {
       masterToggle.classList.toggle('active', settings.filteringEnabled);
     }
-    if (statusIndicator) {
-      statusIndicator.classList.toggle('active', settings.filteringEnabled);
+    if (statusText) {
+      statusText.classList.toggle('active', settings.filteringEnabled);
     }
     
     // Update status
