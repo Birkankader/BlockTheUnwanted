@@ -228,156 +228,130 @@ async function analyzeVideoWithOpenAI(videoUrl, keywords, apiKey) {
   }
 }
 
+
 // Listen for messages from content scripts
-chrome.runtime.onMessage.addListener(async (message, sender, sendResponse) => {
-  if (message.action === 'updateStats') {
-    console.log('updateStats', message.filteredCount, message.performanceStats);
-    chrome.storage.local.set({
-      filteredCount: message.filteredCount,
-      performanceStats: message.performanceStats
-    });
-  }
-  
-  // User behavior analysis
-  if (message.action === 'queueUserForAnalysis') {
-    console.log('[Background] 👤 Kullanıcı analiz kuyruğuna eklendi:', message.handle);
-    if (!USER_ANALYSIS_QUEUE.has(message.handle)) {
-      USER_ANALYSIS_QUEUE.add(message.handle);
+const ACTION_HANDLERS = {
+  /** Stats coming in from content script */
+  updateStats ({ filteredCount, performanceStats }) {
+    console.log('[Background] updateStats', filteredCount, performanceStats);
+    return chrome.storage.local.set({ filteredCount, performanceStats });
+  },
+
+  /** Queue user for deferred analysis */
+  queueUserForAnalysis ({ handle }) {
+    console.log('[Background] 👤 Kullanıcı analiz kuyruğuna eklendi:', handle);
+    if (!USER_ANALYSIS_QUEUE.has(handle)) {
+      USER_ANALYSIS_QUEUE.add(handle);
       processUserAnalysisQueue();
     }
-    return;
-  }
-  
-  if (message.action === 'updateUserScore') {
-    updateUserScore(message.handle, message.score, message.reason, message.detectedKeywords, message.tweetContent, message.isProfileAnalysis);
-    return;
-  }
-  
-  // Profile analysis completion
-  if (message.action === 'profileAnalysisComplete') {
-    console.log('[Background] 📊 Profil analizi tamamlandı:', message.handle);
-    await processProfileAnalysisResults(message.handle, message.totalTweets, message.totalKeywordMatches, message.analysisRatio);
-    return;
-  }
-  
-  // Manual keyword backup trigger from popup
-  if (message.action === 'backupKeywords') {
-    console.log('[Background] 💾 Manual keyword backup triggered from popup');
+  },
+
+  /** Individual tweet or profile score update */
+  updateUserScore ({ handle, score, reason, detectedKeywords, tweetContent, isProfileAnalysis }) {
+    updateUserScore(handle, score, reason, detectedKeywords, tweetContent, isProfileAnalysis);
+  },
+
+  /** Profile‑wide analysis finished */
+  async profileAnalysisComplete ({ handle, totalTweets, totalKeywordMatches, analysisRatio }) {
+    console.log('[Background] 📊 Profil analizi tamamlandı:', handle);
+    await processProfileAnalysisResults(handle, totalTweets, totalKeywordMatches, analysisRatio);
+  },
+
+  /** Manual keyword backup via popup */
+  async backupKeywords (_msg, _sender, sendResponse) {
+    console.log('[Background] 💾 Manual keyword backup triggered');
     await backupKeywords();
     sendResponse({ success: true });
-    return true;
-  }
-  
-  // Manual cache cleanup trigger
-  if (message.action === 'cleanExpiredCache') {
+  },
+
+  /** Manual expired‑cache cleanup */
+  async cleanExpiredCache (_msg, _sender, sendResponse) {
     console.log('[Background] 🧹 Manual cache cleanup triggered');
     await cleanExpiredCacheData();
     sendResponse({ success: true });
-    return true;
-  }
-  
-  if (message.action === 'analyzeImage') {
-    console.log('analyzeImage', message.imageUrl);
-    chrome.storage.local.get(['openaiApiKey'], async (result) => {
-      if (!result.openaiApiKey) {
-        sendResponse({ success: false, error: 'OpenAI API key not configured' });
-        return;
-      }
-      
-      try {
-        const analysis = await analyzeImageWithOpenAI(
-          message.imageUrl, 
-          message.keywords, 
-          result.openaiApiKey
-        );
-        sendResponse({ success: true, analysis });
-      } catch (error) {
-        sendResponse({ success: false, error: error.message });
-      }
-    });
-    return true;
-  }
-  
-  if (message.action === 'analyzeVideo') {
-    chrome.storage.local.get(['openaiApiKey'], async (result) => {
-      if (!result.openaiApiKey) {
-        sendResponse({ success: false, error: 'OpenAI API key not configured' });
-        return;
-      }
-      
-      try {
-        const analysis = await analyzeVideoWithOpenAI(
-          message.videoUrl, 
-          message.keywords, 
-          result.openaiApiKey
-        );
-        sendResponse({ success: true, analysis });
-      } catch (error) {
-        sendResponse({ success: false, error: error.message });
-      }
-    });
-    return true;
-  }
-  
-  if (message.action === 'localOcrRequest') {
-    (async () => {
-       console.log('localOcrRequest', message.imageUrl);
-      try {
-        const result = await performOcrViaOffscreen(message.imageUrl);
-        console.log('[Background] OCR result received:', result);
-        
-        // Extract the text from the OCR result and check for keywords
-        if (result && result.data && result.data.text) {
-          const extractedText = result.data.text.trim();
-          console.log('[Background] Extracted text:', extractedText);
-          
-          // Check if extracted text contains any filtered keywords
-          const keywords = message.keywords || [];
-          const detectedKeywords = keywords.filter(keyword => 
-            extractedText.toLowerCase().includes(keyword.toLowerCase())
-          );
-          
-          sendResponse({
-            success: true,
-            extractedText: extractedText,
-            detectedKeywords: detectedKeywords,
-            confidence: result.data.confidence || 0.8,
-            shouldBlock: detectedKeywords.length > 0
-          });
-        } else {
-          sendResponse({ success: false, error: 'No text extracted from image' });
-        }
-      } catch (e) {
-        console.error("[Background] Error performing OCR via offscreen document:", e);
-        sendResponse({ error: e ? e.message : 'Unknown error' });
-      }
-    })();
-    return true; // Indicates that the response is sent asynchronously
-  }
+  },
 
-  if (message.action === 'fetchImageAsDataURL') {
-    (async () => {
-      console.log('fetchImageAsDataURL', message.imageUrl);
-      try {
-        const response = await fetch(message.imageUrl, { credentials: 'omit' });
-        if (!response.ok) {
-          throw new Error(`Failed to fetch image: ${response.statusText}`);
-        }
-        const blob = await response.blob();
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          sendResponse({ dataUrl: reader.result });
-        };
-        reader.onerror = () => {
-          sendResponse({ error: 'Failed to read blob as data URL' });
-        };
-        reader.readAsDataURL(blob);
-      } catch (e) {
-        console.error("Error fetching image as data URL:", e);
-        sendResponse({ error: e ? e.message : 'Unknown error' });
-      }
-    })();
-    return true; // Indicates that the response is sent asynchronously
+  /** OCR over an arbitrary image */
+  async analyzeImage ({ imageUrl, keywords }, _sender, sendResponse) {
+    try {
+      const result = await performOCR(imageUrl, keywords);
+      sendResponse(result);
+    } catch (error) {
+      sendResponse({ success: false, error: error.message });
+    }
+  },
+
+  /** Transcription/analysis of user‑supplied video */
+  async analyzeVideo ({ videoUrl, keywords }, _sender, sendResponse) {
+    const { openaiApiKey } = await chrome.storage.local.get(['openaiApiKey']);
+    if (!openaiApiKey) {
+      sendResponse({ success: false, error: 'OpenAI API key not configured' });
+      return;
+    }
+    try {
+      const analysis = await analyzeVideoWithOpenAI(videoUrl, keywords, openaiApiKey);
+      sendResponse({ success: true, analysis });
+    } catch (error) {
+      sendResponse({ success: false, error: error.message });
+    }
+  },
+
+  /** OCR via offscreen document (local) */
+  async localOcrRequest ({ imageUrl, keywords = [] }, _sender, sendResponse) {
+    try {
+      console.log('[Background] localOcrRequest', imageUrl);
+      const result = await performOcrViaOffscreen(imageUrl);
+      const extractedText = result?.data?.text?.trim() ?? '';
+      const detectedKeywords = keywords.filter(k =>
+        extractedText.toLowerCase().includes(k.toLowerCase())
+      );
+      sendResponse({
+        success: true,
+        extractedText,
+        detectedKeywords,
+        confidence: result?.data?.confidence ?? 0.8,
+        shouldBlock: detectedKeywords.length > 0
+      });
+    } catch (error) {
+      console.error('[Background] Error performing OCR via offscreen document:', error);
+      sendResponse({ error: error.message });
+    }
+  },
+
+  /** Fetch remote image & return as data URL */
+  async fetchImageAsDataURL ({ imageUrl }, _sender, sendResponse) {
+    try {
+      console.log('[Background] fetchImageAsDataURL', imageUrl);
+      const response = await fetch(imageUrl, { credentials: 'omit' });
+      if (!response.ok) throw new Error(`Failed to fetch image: ${response.statusText}`);
+      const blob = await response.blob();
+      const reader = new FileReader();
+      reader.onloadend = () => sendResponse({ dataUrl: reader.result });
+      reader.onerror = () => sendResponse({ error: 'Failed to read blob as data URL' });
+      reader.readAsDataURL(blob);
+    } catch (error) {
+      console.error('[Background] Error fetching image as data URL:', error);
+      sendResponse({ error: error.message });
+    }
+  }
+};
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  try {
+    const { action } = message || {};
+    console.log('[Background] Received message:', action, message);
+
+    const handler = ACTION_HANDLERS[action];
+    if (!handler) {
+      console.warn('[Background] ⚠️ Unknown action received:', action);
+      return; // No async response required
+    }
+
+    const maybePromise = handler(message, sender, sendResponse);
+    // Keep port open if async work is pending
+    return maybePromise instanceof Promise;
+  } catch (err) {
+    console.error('[Background] 💥 onMessage dispatcher failure', err);
   }
 });
 

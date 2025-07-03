@@ -649,6 +649,7 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // Show success feedback
             showQuickFeedback(e.target, t('keyword_added', 'Keyword added!'));
+            clearSearch('keywords');
           }
         }
       });
@@ -688,6 +689,7 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // Show success feedback
             showQuickFeedback(e.target, t('community_added', 'Community added!'));
+            clearSearch('communities');
           }
         }
       });
@@ -730,6 +732,7 @@ document.addEventListener('DOMContentLoaded', function() {
           
           // Show success feedback
           showQuickFeedback(e.target, t('user_keyword_added', 'User keyword added!'));
+          clearSearch('user-keywords');
         }
         }
       });
