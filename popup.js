@@ -466,15 +466,67 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Action buttons
-    document.getElementById('extension-website').addEventListener('click', openExtensionWebsite);
-    document.getElementById('clear-stats').addEventListener('click', clearStats);
-    document.getElementById('export-data').addEventListener('click', exportData);
-    document.getElementById('import-data').addEventListener('click', importData);
-    document.getElementById('reset-all').addEventListener('click', resetAllSettings);
+    const extensionWebsiteBtn = document.getElementById('extension-website');
+    if (extensionWebsiteBtn) {
+      extensionWebsiteBtn.addEventListener('click', openExtensionWebsite);
+    }
+    
+    const clearStatsBtn = document.getElementById('clear-stats');
+    if (clearStatsBtn) {
+      clearStatsBtn.addEventListener('click', clearStats);
+    }
+    
+    const exportDataBtn = document.getElementById('export-data');
+    if (exportDataBtn) {
+      exportDataBtn.addEventListener('click', exportData);
+    }
+    
+    const importDataBtn = document.getElementById('import-data');
+    if (importDataBtn) {
+      importDataBtn.addEventListener('click', importData);
+    }
+    
+    const resetAllBtn = document.getElementById('reset-all');
+    if (resetAllBtn) {
+      resetAllBtn.addEventListener('click', resetAllSettings);
+    }
+
+    // Bug report button
+    const bugReportBtn = document.getElementById('bug-report-btn');
+    if (bugReportBtn) {
+      bugReportBtn.addEventListener('click', reportIssue);
+    }
+
+    // Donate button
+    const donateBtn = document.getElementById('donate-btn');
+    if (donateBtn) {
+      donateBtn.addEventListener('click', openDonatePage);
+    }
 
     // Tema ve dil butonları
     document.getElementById('theme-toggle')?.addEventListener('click', handleThemeToggle);
     document.getElementById('language-toggle')?.addEventListener('click', handleLanguageToggle);
+    
+    // Settings tab butonları
+    const themeToggleSettingsBtn = document.getElementById('theme-toggle-settings');
+    if (themeToggleSettingsBtn) {
+      themeToggleSettingsBtn.addEventListener('click', handleThemeToggle);
+    }
+    
+    const languageToggleSettingsBtn = document.getElementById('language-toggle-settings');
+    if (languageToggleSettingsBtn) {
+      languageToggleSettingsBtn.addEventListener('click', handleLanguageToggle);
+    }
+    
+    const visitWebsiteBtn = document.getElementById('visit-website');
+    if (visitWebsiteBtn) {
+      visitWebsiteBtn.addEventListener('click', openExtensionWebsite);
+    }
+    
+    const reportIssueBtn = document.getElementById('report-issue');
+    if (reportIssueBtn) {
+      reportIssueBtn.addEventListener('click', reportIssue);
+    }
     
     // Settings tab event listeners
     document.getElementById('hide-filtered-completely').addEventListener('change', async (e) => {
@@ -514,6 +566,7 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('import-settings').addEventListener('click', importData);
     document.getElementById('reset-settings').addEventListener('click', resetAllSettings);
     document.getElementById('visit-website').addEventListener('click', openExtensionWebsite);
+    document.getElementById('donate-btn').addEventListener('click', openDonatePage);
     document.getElementById('report-issue').addEventListener('click', () => {
       chrome.tabs.create({ url: 'https://blocktheunwanted.birkankader.dev/#bug-report' });
     });
@@ -631,22 +684,25 @@ document.addEventListener('DOMContentLoaded', function() {
       userKeywordsSearch.addEventListener('keypress', async (e) => {
         if (e.key === 'Enter') {
           const searchValue = e.target.value.trim();
-          if (searchValue && !settings.userAnalysisKeywords.includes(searchValue)) {
-            // Add the user keyword
-            settings.userAnalysisKeywords.push(searchValue);
-            await saveSettings();
-            renderUserKeywords();
-            updateItemCounts();
-            await notifyContentScript();
-            
-            // Clear search and update UI
-            e.target.value = '';
-            filterList('user-keywords', '');
-            toggleClearSearchButton('user-keywords', '');
-            
-            // Show success feedback
-            showQuickFeedback(e.target, t('user_keyword_added', 'User keyword added!'));
-          }
+                  if (searchValue && !settings.userAnalysisKeywords.includes(searchValue)) {
+          // Add the user keyword
+          settings.userAnalysisKeywords.push(searchValue);
+          await saveSettings();
+          renderUserKeywords();
+          updateItemCounts();
+          await notifyContentScript();
+          
+          // Trigger keyword backup after adding
+          await triggerKeywordBackup();
+          
+          // Clear search and update UI
+          e.target.value = '';
+          filterList('user-keywords', '');
+          toggleClearSearchButton('user-keywords', '');
+          
+          // Show success feedback
+          showQuickFeedback(e.target, t('user_keyword_added', 'User keyword added!'));
+        }
         }
       });
     }
@@ -966,6 +1022,9 @@ document.addEventListener('DOMContentLoaded', function() {
       hideAddKeywordForm();
       updateItemCounts();
       await notifyContentScript();
+      
+      // Trigger keyword backup after adding
+      await triggerKeywordBackup();
     }
   }
 
@@ -1388,6 +1447,14 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
+  function openDonatePage() {
+    chrome.tabs.create({ url: 'https://buymeacoffee.com/birkankader' });
+  }
+
+  function reportIssue() {
+    chrome.tabs.create({ url: 'https://blocktheunwanted.birkankader.dev/#bug-report' });
+  }
+
   async function clearStats() {
     settings.filteredCount = 0;
     settings.todayCount = 0;
@@ -1405,6 +1472,16 @@ document.addEventListener('DOMContentLoaded', function() {
       btn.textContent = originalText;
       btn.style.background = '';
     }, 2000);
+  }
+
+  // Trigger keyword backup in background script
+  async function triggerKeywordBackup() {
+    try {
+      await chrome.runtime.sendMessage({ action: 'backupKeywords' });
+      console.log('[Popup] ✅ Keyword backup triggered');
+    } catch (error) {
+      console.warn('[Popup] ⚠️ Failed to trigger keyword backup:', error);
+    }
   }
 
   function exportData() {
@@ -1610,6 +1687,9 @@ document.addEventListener('DOMContentLoaded', function() {
       hideAddUserKeywordForm();
       updateItemCounts();
       await notifyContentScript();
+      
+      // Trigger keyword backup after adding
+      await triggerKeywordBackup();
     }
   }
 

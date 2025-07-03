@@ -221,7 +221,7 @@ async function analyzeUserProfile(handle) {
     
     const keywords = settings.userAnalysisKeywords || [];
     const requiredRatio = settings.profileScanRatio || 0.3;
-    const minTweets = settings.minTweetsForAnalysis || 3;
+    const minTweets = settings.minTweetsForAnalysis || 10;
     
     if (keywords.length === 0) {
       console.log('[Offscreen] ⚠️ Filtreleme keywordu yok, profil analizi atlanıyor');

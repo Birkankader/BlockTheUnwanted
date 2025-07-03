@@ -532,7 +532,7 @@
       }
       
       // Load user analysis settings as well
-      await loadUserAnalysisSettings();
+      await safeLoadUserAnalysisSettings();
       
       console.log('[Twitter Filter] Settings loaded:', {
         filterKeywords: filterKeywords.length,
@@ -2636,6 +2636,8 @@
         // Apply current filtering rules dynamically
         applyFilteringRules(tweet, analysisResults);
         
+        // USER BEHAVIOR ANALYSIS will be handled by enhanced processing wrapper below
+        
         return { tweet, analysisResults, content };
       } catch (error) {
         if (debugMode) {
@@ -3232,11 +3234,55 @@
   let profileStats = {};
   let keywordManyacThreshold = 3;
   let profileScanRatio = 0.3;
-  let minTweetsForAnalysis = 3;
+  let minTweetsForAnalysis = 10;
 
-  // Load user analysis settings
+  // Safe loading flag to prevent multiple simultaneous calls
+  let isLoadingUserAnalysisSettings = false;
+  let userAnalysisSettingsLoaded = false;
+
+  // Load user analysis settings with enhanced error handling
   async function loadUserAnalysisSettings() {
+    // Prevent multiple simultaneous loading attempts
+    if (isLoadingUserAnalysisSettings) {
+      console.log('[Twitter Filter] ⏳ User analysis settings already loading, skipping...');
+      return;
+    }
+
+    if (userAnalysisSettingsLoaded) {
+      console.log('[Twitter Filter] ✅ User analysis settings already loaded, skipping...');
+      return;
+    }
+
+    isLoadingUserAnalysisSettings = true;
+
     try {
+      // Check if chrome.storage is available
+      if (!chrome || !chrome.storage || !chrome.storage.local) {
+        throw new Error('Chrome storage API not available');
+      }
+
+      // Wait for DOM to be ready if not already
+      if (document.readyState === 'loading') {
+        await new Promise(resolve => {
+          const handleDOMReady = () => {
+            document.removeEventListener('DOMContentLoaded', handleDOMReady);
+            resolve();
+          };
+          document.addEventListener('DOMContentLoaded', handleDOMReady);
+          
+          // Fallback timeout in case DOMContentLoaded doesn't fire
+          setTimeout(() => {
+            document.removeEventListener('DOMContentLoaded', handleDOMReady);
+            resolve();
+          }, 5000);
+        });
+      }
+
+      // Small delay to ensure API stability
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      console.log('[Twitter Filter] 🔄 Loading user analysis settings...');
+
       const result = await chrome.storage.local.get([
         'userAnalysisEnabled',
         'userAnalysisKeywords',
@@ -3248,27 +3294,90 @@
         'minTweetsForAnalysis'
       ]);
 
+      // Apply settings with safe defaults
       userAnalysisEnabled = result.userAnalysisEnabled !== false;
-      userAnalysisKeywords = result.userAnalysisKeywords || [];
-      blockedUsers = result.blockedUsers || [];
-      userScores = result.userScores || {};
-      profileStats = result.profileStats || {};
-      keywordManyacThreshold = result.keywordManyacThreshold || 3;
-      profileScanRatio = result.profileScanRatio || 0.3;
-      minTweetsForAnalysis = result.minTweetsForAnalysis || 3;
+      userAnalysisKeywords = Array.isArray(result.userAnalysisKeywords) ? result.userAnalysisKeywords : [];
+      blockedUsers = Array.isArray(result.blockedUsers) ? result.blockedUsers : [];
+      userScores = (result.userScores && typeof result.userScores === 'object') ? result.userScores : {};
+      profileStats = (result.profileStats && typeof result.profileStats === 'object') ? result.profileStats : {};
+      keywordManyacThreshold = typeof result.keywordManyacThreshold === 'number' ? result.keywordManyacThreshold : 3;
+      profileScanRatio = typeof result.profileScanRatio === 'number' ? result.profileScanRatio : 0.3;
+              minTweetsForAnalysis = typeof result.minTweetsForAnalysis === 'number' ? result.minTweetsForAnalysis : 10;
+
+      userAnalysisSettingsLoaded = true;
 
       console.log('[Twitter Filter] 👤 Kullanıcı analizi ayarları yüklendi:', {
         userAnalysisEnabled,
         userAnalysisKeywordsCount: userAnalysisKeywords.length,
-        userAnalysisKeywords,
+        userAnalysisKeywords: userAnalysisKeywords.slice(0, 5), // Show only first 5 for brevity
         blockedUsersCount: blockedUsers.length,
         userScoresCount: Object.keys(userScores).length,
         keywordManyacThreshold,
         profileScanRatio,
         minTweetsForAnalysis
       });
+
     } catch (error) {
       console.error('[Twitter Filter] ❌ Kullanıcı analizi ayarları yüklenemedi:', error);
+      
+      // Set safe fallback values
+      userAnalysisEnabled = false;
+      userAnalysisKeywords = [];
+      blockedUsers = [];
+      userScores = {};
+      profileStats = {};
+      keywordManyacThreshold = 3;
+      profileScanRatio = 0.3;
+      minTweetsForAnalysis = 10;
+
+      console.log('[Twitter Filter] 🔧 Fallback values applied due to loading error');
+    } finally {
+      isLoadingUserAnalysisSettings = false;
+    }
+  }
+
+  // Safe wrapper for loading settings with retry logic
+  async function safeLoadUserAnalysisSettings(retryCount = 0) {
+    const maxRetries = 3;
+    
+    // Prevent multiple simultaneous loading attempts
+    if (isLoadingUserAnalysisSettings) {
+      console.log('[Twitter Filter] ⏳ User analysis settings already loading, waiting...');
+      // Wait for current loading to complete
+      while (isLoadingUserAnalysisSettings) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      return;
+    }
+
+    if (userAnalysisSettingsLoaded) {
+      console.log('[Twitter Filter] ✅ User analysis settings already loaded');
+      return;
+    }
+    
+    try {
+      await loadUserAnalysisSettings();
+    } catch (error) {
+      if (retryCount < maxRetries) {
+        console.log(`[Twitter Filter] ⚠️ Retry ${retryCount + 1}/${maxRetries} loading user analysis settings...`);
+        await new Promise(resolve => setTimeout(resolve, 1000 * (retryCount + 1))); // Exponential backoff
+        return safeLoadUserAnalysisSettings(retryCount + 1);
+      } else {
+        console.error('[Twitter Filter] ❌ Failed to load user analysis settings after all retries:', error);
+        
+        // Set safe fallback values on complete failure
+        userAnalysisEnabled = false;
+        userAnalysisKeywords = [];
+        blockedUsers = [];
+        userScores = {};
+        profileStats = {};
+        keywordManyacThreshold = 3;
+        profileScanRatio = 0.3;
+        minTweetsForAnalysis = 10;
+        userAnalysisSettingsLoaded = true; // Mark as loaded to prevent further attempts
+        
+        console.log('[Twitter Filter] 🔧 Final fallback values applied');
+      }
     }
   }
 
@@ -3365,6 +3474,9 @@
           keywords: matchedKeywords,
           tweetPreview: tweetContent.substring(0, 100)
         });
+
+        // Use real-time aggressive tracking instead of profile analysis
+        await triggerRealTimeUserTracking(handle, matchedKeywords);
       }
 
       if (shouldUpdateScore) {
@@ -3390,15 +3502,6 @@
           detectedKeywords: matchedKeywords, // Add detected keywords
           tweetContent: tweetContent.substring(0, 200) // For debugging
         });
-
-        // Check if user should be queued for profile analysis
-        if (newScore >= 2 && !profileStats[handle]) {
-          console.log('[Twitter Filter] 🔍 Kullanıcı profil analizi için kuyruğa alındı:', handle);
-          chrome.runtime.sendMessage({
-            action: 'queueUserForAnalysis',
-            handle: handle
-          });
-        }
       }
 
     } catch (error) {
@@ -3406,17 +3509,17 @@
     }
   }
 
-  // Enhanced tweet processing with user analysis
+  // Enhanced tweet processing with improved user analysis
   const originalProcessTweets = processTweets;
   processTweets = async function() {
-    // Load user analysis settings
-    await loadUserAnalysisSettings();
+    // Load user analysis settings safely
+    await safeLoadUserAnalysisSettings();
 
     // Run original tweet processing
     await originalProcessTweets.call(this);
 
     // Additional user behavior analysis
-    if (!userAnalysisEnabled) {
+    if (!userAnalysisEnabled || userAnalysisKeywords.length === 0) {
       return;
     }
 
@@ -3426,36 +3529,52 @@
       return;
     }
 
-    console.log('[Twitter Filter] 👥 Kullanıcı davranış analizi başlıyor:', tweets.length, 'tweet');
+    console.log('[Twitter Filter] 👥 Kullanıcı davranış analizi başlıyor:', tweets.length, 'tweet, keyword sayısı:', userAnalysisKeywords.length);
 
-    for (const tweet of tweets) {
-      try {
-        tweet.dataset.userAnalyzed = 'true';
+    // Process tweets in batches for better performance
+    const batchSize = 10;
+    for (let i = 0; i < tweets.length; i += batchSize) {
+      const batch = Array.from(tweets).slice(i, i + batchSize);
+      
+      await Promise.all(batch.map(async (tweet) => {
+        try {
+          tweet.dataset.userAnalyzed = 'true';
 
-        const handle = extractUserHandle(tweet);
-        if (!handle) {
-          continue; // Skip if can't extract handle
+          const handle = extractUserHandle(tweet);
+          if (!handle) {
+            return; // Skip if can't extract handle
+          }
+
+          // Check if user is already blocked
+          if (isUserBlocked(handle)) {
+            hideBlockedUserTweet(tweet, handle);
+            return;
+          }
+
+          // Extract tweet content for analysis
+          const tweetContent = tweet.textContent || '';
+          
+          // Analyze user behavior with real-time tracking
+          await analyzeUserBehavior(tweet, handle, tweetContent);
+          
+          // Also enhance tracking for all tweets from tracked users
+          enhanceUserTracking(handle, tweet);
+
+        } catch (error) {
+          console.error('[Twitter Filter] ❌ Tweet kullanıcı analizi hatası:', error);
         }
-
-        // Check if user is already blocked
-        if (isUserBlocked(handle)) {
-          hideBlockedUserTweet(tweet, handle);
-          continue;
-        }
-
-        // Extract tweet content for analysis
-        const tweetContent = tweet.textContent || '';
-        
-        // Analyze user behavior
-        await analyzeUserBehavior(tweet, handle, tweetContent);
-
-      } catch (error) {
-        console.error('[Twitter Filter] ❌ Tweet kullanıcı analizi hatası:', error);
+      }));
+      
+      // Small delay between batches to prevent blocking
+      if (i + batchSize < tweets.length) {
+        await new Promise(resolve => setTimeout(resolve, 50));
       }
     }
 
     console.log('[Twitter Filter] ✅ Kullanıcı davranış analizi tamamlandı');
   };
+  
+  // Note: analyzeUserBehaviorImmediate functionality is now integrated into analyzeUserBehavior
 
   // Listen for user block notifications from background script
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -3484,7 +3603,7 @@
   // Initialize user analysis system
   setTimeout(async () => {
     try {
-      await loadUserAnalysisSettings();
+      await safeLoadUserAnalysisSettings();
     } catch (error) {
       console.error('[Twitter Filter] ❌ User analysis system initialization failed:', error);
     }
@@ -4184,4 +4303,163 @@
     }
   }
 
-})();
+    // MANUAL PROFILE ANALYSIS FEATURES - DISABLED (Now using automatic background analysis)
+  // This code is kept for reference but disabled since we now use automatic analysis
+
+  // REAL-TIME USER TRACKING FEATURES
+  
+  // Cache for user tracking
+  const userTrackingCache = new Map();
+  const USER_TRACKING_DURATION = 7 * 24 * 60 * 60 * 1000; // 7 days
+  
+  // Real-time user behavior scores
+  const realtimeUserScores = new Map();
+  const realtimeUserKeywordHistory = new Map();
+  
+  // Trigger real-time user tracking when keyword detected
+  async function triggerRealTimeUserTracking(handle, detectedKeywords) {
+    try {
+      const cacheKey = handle.toLowerCase();
+      const now = Date.now();
+      
+      // Get or create user tracking data
+      let userTrackingData = userTrackingCache.get(cacheKey);
+      if (!userTrackingData) {
+        userTrackingData = {
+          handle: handle,
+          firstDetected: now,
+          lastActivity: now,
+          keywordDetections: 0,
+          detectedKeywords: new Set(),
+          tweetCount: 0,
+          isBeingTracked: true
+        };
+        userTrackingCache.set(cacheKey, userTrackingData);
+        console.log('[Twitter Filter] 👀 Yeni kullanıcı takibe alındı:', handle);
+      }
+
+      // Update tracking data
+      userTrackingData.lastActivity = now;
+      userTrackingData.keywordDetections++;
+      userTrackingData.tweetCount++;
+      
+      // Ensure detectedKeywords is a Set
+      if (!userTrackingData.detectedKeywords || !(userTrackingData.detectedKeywords instanceof Set)) {
+        userTrackingData.detectedKeywords = new Set();
+      }
+      
+      // Add detected keywords safely
+      if (Array.isArray(detectedKeywords)) {
+        detectedKeywords.forEach(keyword => userTrackingData.detectedKeywords.add(keyword));
+      } else if (detectedKeywords) {
+        userTrackingData.detectedKeywords.add(detectedKeywords);
+      }
+
+      // Calculate real-time ratio
+      const keywordRatio = userTrackingData.keywordDetections / userTrackingData.tweetCount;
+      const trackingDuration = now - userTrackingData.firstDetected;
+      const hoursSinceFirst = trackingDuration / (1000 * 60 * 60);
+
+      console.log('[Twitter Filter] 📊 Real-time kullanıcı takibi:', {
+        handle,
+        detections: userTrackingData.keywordDetections,
+        tweets: userTrackingData.tweetCount,
+        ratio: keywordRatio.toFixed(2),
+        hours: hoursSinceFirst.toFixed(1),
+        keywords: Array.from(userTrackingData.detectedKeywords)
+      });
+
+      // Aggressive blocking logic - faster than profile analysis
+      const settings = await chrome.storage.local.get(['keywordManyacThreshold', 'profileScanRatio', 'minTweetsForAnalysis']);
+      const threshold = Math.max(2, (settings.keywordManyacThreshold || 3) - 1); // More aggressive
+      const ratioThreshold = Math.max(0.2, (settings.profileScanRatio || 0.3) - 0.1); // Lower threshold
+      const minTweets = Math.max(5, (settings.minTweetsForAnalysis || 10) - 5); // Fewer tweets needed for real-time
+
+      // Check for immediate blocking
+      if (userTrackingData.keywordDetections >= threshold || 
+          (userTrackingData.tweetCount >= minTweets && keywordRatio >= ratioThreshold)) {
+        
+        console.log('[Twitter Filter] 🚫 Real-time blok tetiklendi:', {
+          handle,
+          reason: userTrackingData.keywordDetections >= threshold ? 'detection_threshold' : 'ratio_threshold',
+          detections: userTrackingData.keywordDetections,
+          threshold,
+          ratio: keywordRatio,
+          ratioThreshold
+        });
+
+        // Send blocking request to background
+        chrome.runtime.sendMessage({
+          action: 'profileAnalysisComplete',
+          handle: handle,
+          totalTweets: userTrackingData.tweetCount,
+          totalKeywordMatches: userTrackingData.keywordDetections,
+          analysisRatio: keywordRatio,
+          foundKeywords: Array.from(userTrackingData.detectedKeywords),
+          analysisType: 'realtime_tracking'
+        });
+
+        // Remove from tracking after blocking
+        userTrackingCache.delete(cacheKey);
+      }
+
+    } catch (error) {
+      console.error('[Twitter Filter] ❌ Real-time kullanıcı takibi hatası:', error);
+    }
+  }
+
+  // Enhanced tracking for users across multiple tweets
+  function enhanceUserTracking(handle, tweetElement) {
+    try {
+      const cacheKey = handle.toLowerCase();
+      let userTrackingData = userTrackingCache.get(cacheKey);
+      
+      if (!userTrackingData) {
+        // User not being tracked yet, skip enhancement
+        return;
+      }
+
+      // Ensure detectedKeywords is a Set (safety check)
+      if (!userTrackingData.detectedKeywords || !(userTrackingData.detectedKeywords instanceof Set)) {
+        userTrackingData.detectedKeywords = new Set();
+      }
+
+      // Track this tweet even if no keywords (for ratio calculation)
+      userTrackingData.tweetCount++;
+      userTrackingData.lastActivity = Date.now();
+
+      console.log('[Twitter Filter] 📈 User tracking enhanced:', {
+        handle,
+        totalTweets: userTrackingData.tweetCount,
+        keywordTweets: userTrackingData.keywordDetections,
+        ratio: (userTrackingData.keywordDetections / userTrackingData.tweetCount).toFixed(2)
+      });
+
+    } catch (error) {
+      console.warn('[Twitter Filter] ⚠️ User tracking enhancement error:', error);
+    }
+  }
+
+  // Clean old tracking entries
+  function cleanUserTrackingCache() {
+    const now = Date.now();
+    const expiredKeys = [];
+    
+    for (const [key, entry] of userTrackingCache.entries()) {
+      if (now - entry.lastActivity > USER_TRACKING_DURATION) {
+        expiredKeys.push(key);
+      }
+    }
+    
+    expiredKeys.forEach(key => userTrackingCache.delete(key));
+    
+    if (expiredKeys.length > 0) {
+      console.log('[Twitter Filter] 🧹 User tracking cache temizlendi:', expiredKeys.length, 'eski kayıt');
+    }
+  }
+
+  // Periodic tracking cleanup
+  setInterval(cleanUserTrackingCache, 60 * 60 * 1000); // Every hour
+
+  // END OF REAL-TIME USER TRACKING FEATURES
+  })();
