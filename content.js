@@ -1541,14 +1541,58 @@
   }
 
   // Hide tweet element with modern color-coded filter types
-  function hideTweet(tweetElement, reason = null, filterType = 'text', detectedKeywords = []) {
-    // Check if already hidden
-    if (tweetElement.dataset.twitterFilterHidden === 'true') {
+  function hideTweet(tweetElement, reason = null, filterType = 'text', detectedKeywords = [], forceReprocess = false) {
+    // Check if already hidden (unless force reprocessing)
+    if (tweetElement.dataset.twitterFilterHidden === 'true' && !forceReprocess) {
       return;
     }
     
-    // Mark as hidden
+    // If force reprocessing, remove any existing filter message and reset styles first
+    if (forceReprocess) {
+      const existingFilterMessage = tweetElement.previousElementSibling;
+      if (existingFilterMessage && existingFilterMessage.classList.contains('twitter-filter-hidden')) {
+        existingFilterMessage.remove();
+        console.log('[Twitter Filter] 🗑️ Removed existing filter message during reprocessing');
+      }
+      
+      // Reset all styles that might have been applied during complete hiding
+      tweetElement.style.display = '';
+      tweetElement.style.visibility = '';
+      tweetElement.style.height = '';
+      tweetElement.style.overflow = '';
+      tweetElement.style.margin = '';
+      tweetElement.style.padding = '';
+      
+      // Reset parent article styles
+      const parentArticle = tweetElement.closest('article');
+      if (parentArticle) {
+        parentArticle.style.display = '';
+        parentArticle.style.visibility = '';
+        parentArticle.style.height = '';
+        parentArticle.style.overflow = '';
+        parentArticle.style.margin = '';
+        parentArticle.style.padding = '';
+      }
+      
+      // Reset parent container styles
+      const parentContainer = tweetElement.closest('div[data-testid="cellInnerDiv"]');
+      if (parentContainer) {
+        parentContainer.style.display = '';
+        parentContainer.style.visibility = '';
+        parentContainer.style.height = '';
+        parentContainer.style.overflow = '';
+        parentContainer.style.margin = '';
+        parentContainer.style.padding = '';
+      }
+      
+      console.log('[Twitter Filter] 🔄 Reset tweet styles during force reprocessing');
+    }
+    
+    // Mark as hidden and save filter data
     tweetElement.dataset.twitterFilterHidden = 'true';
+    tweetElement.dataset.twitterFilterReason = reason || 'Filtered content';
+    tweetElement.dataset.twitterFilterType = filterType;
+    tweetElement.dataset.twitterFilterKeywords = JSON.stringify(detectedKeywords || []);
     
     // SPECIAL CASE: Always completely hide advertisements regardless of user settings
     const shouldCompletelyHide = hideFilteredCompletely || (filterType === 'ad');
@@ -2706,82 +2750,34 @@
          console.log(`[Twitter Filter] 🔄 Re-evaluating ${hiddenTweets.length} hidden tweets for visibility toggle`);
          
          hiddenTweets.forEach(tweet => {
-           const filterMessage = tweet.previousElementSibling;
-           const isFilterMessage = filterMessage && filterMessage.classList.contains('twitter-filter-hidden');
-           
            // Check if this is an advertisement - ads should always be completely hidden
            const filterTypes = tweet.dataset.twitterFilterTypes ? JSON.parse(tweet.dataset.twitterFilterTypes) : [];
            const isAdvertisement = filterTypes.includes('ad');
            
            if (hideFilteredCompletely || isAdvertisement) {
-            // Switch to complete hide mode
-            tweet.style.display = 'none';
-            tweet.style.visibility = 'hidden';
-            tweet.style.height = '0';
-            tweet.style.overflow = 'hidden';
-            tweet.style.margin = '0';
-            tweet.style.padding = '0';
+            console.log('[Twitter Filter] 🙈 Switching to complete hide mode for tweet');
             
-            // Hide parent containers
-            const parentArticle = tweet.closest('article');
-            if (parentArticle) {
-              parentArticle.style.display = 'none';
-              parentArticle.style.visibility = 'hidden';
-              parentArticle.style.height = '0';
-              parentArticle.style.overflow = 'hidden';
-              parentArticle.style.margin = '0';
-              parentArticle.style.padding = '0';
-            }
+            // Use the existing hideTweet function to ensure proper hiding
+            const reason = tweet.dataset.twitterFilterReason || 'Filtered content';
+            const filterType = tweet.dataset.twitterFilterType || 'text';
+            const detectedKeywords = tweet.dataset.twitterFilterKeywords ? 
+              JSON.parse(tweet.dataset.twitterFilterKeywords) : [];
             
-            const parentContainer = tweet.closest('div[data-testid="cellInnerDiv"]');
-            if (parentContainer) {
-              parentContainer.style.display = 'none';
-              parentContainer.style.visibility = 'hidden';
-              parentContainer.style.height = '0';
-              parentContainer.style.overflow = 'hidden';
-              parentContainer.style.margin = '0';
-              parentContainer.style.padding = '0';
-            }
-            
-            // Remove filter message if exists
-            if (isFilterMessage) {
-              filterMessage.style.display = 'none';
-            }
-                     } else {
+                         // Re-hide the tweet with complete hiding
+             hideTweet(tweet, reason, filterType, detectedKeywords, true);
+           } else {
              // Switch to filter overlay mode (but not for ads)
              if (!isAdvertisement) {
-               if (isFilterMessage) {
-                 // Show existing filter message
-                 filterMessage.style.display = '';
-               }
+               console.log('[Twitter Filter] 👁️ Switching to filter overlay mode for tweet');
                
-               // Reset tweet styles (keep it hidden, but reset dimensions)
-               tweet.style.display = 'none';
-               tweet.style.visibility = '';
-               tweet.style.height = '';
-               tweet.style.overflow = '';
-               tweet.style.margin = '';
-               tweet.style.padding = '';
+               // Use the existing hideTweet function to ensure proper overlay display
+               const reason = tweet.dataset.twitterFilterReason || 'Filtered content';
+               const filterType = tweet.dataset.twitterFilterType || 'text';
+               const detectedKeywords = tweet.dataset.twitterFilterKeywords ? 
+                 JSON.parse(tweet.dataset.twitterFilterKeywords) : [];
                
-               const parentArticle = tweet.closest('article');
-               if (parentArticle) {
-                 parentArticle.style.display = '';
-                 parentArticle.style.visibility = '';
-                 parentArticle.style.height = '';
-                 parentArticle.style.overflow = '';
-                 parentArticle.style.margin = '';
-                 parentArticle.style.padding = '';
-               }
-               
-               const parentContainer = tweet.closest('div[data-testid="cellInnerDiv"]');
-               if (parentContainer) {
-                 parentContainer.style.display = '';
-                 parentContainer.style.visibility = '';
-                 parentContainer.style.height = '';
-                 parentContainer.style.overflow = '';
-                 parentContainer.style.margin = '';
-                 parentContainer.style.padding = '';
-               }
+                               // Re-hide the tweet with overlay display
+                hideTweet(tweet, reason, filterType, detectedKeywords, true);
              } else {
                // Advertisements should always remain completely hidden
                console.log('[Twitter Filter] 🚫 Advertisement remains completely hidden regardless of toggle');
@@ -2799,6 +2795,17 @@
       loadSettings().then(() => {
         console.log('[Twitter Filter] ⚙️ Settings reloaded, starting re-evaluation...');
         
+        // Debug: Log current settings state after reload
+        console.log('[Twitter Filter] 🔧 Current settings after reload:', {
+          filteringEnabled,
+          textFiltering,
+          ocrEnabled,
+          communityFiltering,
+          blockAdvertisements,
+          keywordCount: filterKeywords.length,
+          communityCount: blockedCommunities.length
+        });
+        
         // IMMEDIATE FILTERING - Apply new keywords/communities instantly AND show unblocked ones
         const currentFilterKeywords = [...filterKeywords];
         const currentBlockedCommunities = [...blockedCommunities];
@@ -2814,49 +2821,79 @@
         let shownCount = 0;
         let hiddenCount = 0;
         
+        // Check if master filter is disabled - if so, show all tweets
+        if (!filteringEnabled) {
+          console.log('[Twitter Filter] 🔓 Master filter disabled, showing all tweets');
+          tweets.forEach(tweet => {
+            const isCurrentlyHidden = tweet.dataset.twitterFilterHidden === 'true';
+            if (isCurrentlyHidden) {
+              showTweet(tweet);
+              shownCount++;
+              console.log('[Twitter Filter] 👁️ Showing tweet due to master filter disabled');
+            }
+          });
+          
+          console.log('[Twitter Filter] ⚡ Master filter disabled - all tweets shown:', {
+            tweetsProcessed: tweets.length,
+            shownCount: shownCount
+          });
+          return;
+        }
+        
         tweets.forEach(tweet => {
           const tweetText = tweet.textContent || '';
           const tweetTextLower = tweetText.toLowerCase();
           
-          // Check if tweet contains any of the current keywords/communities
-          const matchedKeywords = currentFilterKeywords.filter(keyword => 
-            tweetTextLower.includes(keyword.toLowerCase())
-          );
+          // Check if individual filters are enabled before checking content
+          let shouldBeHidden = false;
+          let filterType = '';
+          let detectedKeywords = [];
+          let reason = '';
           
-          const matchedCommunities = currentBlockedCommunities.filter(community =>
-            tweetTextLower.includes(community.toLowerCase())
-          );
+          // Check text filtering
+          if (textFiltering !== false) {
+            const matchedKeywords = currentFilterKeywords.filter(keyword => 
+              tweetTextLower.includes(keyword.toLowerCase())
+            );
+            if (matchedKeywords.length > 0) {
+              shouldBeHidden = true;
+              filterType = 'text';
+              detectedKeywords = matchedKeywords;
+              reason = t('text_contains_blocked_keywords', 'Text contains blocked keywords');
+            }
+          }
           
-          // IMPORTANT: Also check for ads to prevent ads from showing when settings change
-          const adCheck = isAdvertisement(tweet);
-          const isAd = adCheck.isAd;
+          // Check community filtering
+          if (!shouldBeHidden && communityFiltering !== false) {
+            const matchedCommunities = currentBlockedCommunities.filter(community =>
+              tweetTextLower.includes(community.toLowerCase())
+            );
+            if (matchedCommunities.length > 0) {
+              shouldBeHidden = true;
+              filterType = 'community';
+              detectedKeywords = matchedCommunities;
+              reason = t('blocked_community_content', 'Blocked community content');
+            }
+          }
           
-          const shouldBeHidden = matchedKeywords.length > 0 || matchedCommunities.length > 0 || isAd;
+          // Check ad blocking
+          if (!shouldBeHidden && blockAdvertisements !== false) {
+            const adCheck = isAdvertisement(tweet);
+            if (adCheck.isAd) {
+              shouldBeHidden = true;
+              filterType = 'ad';
+              detectedKeywords = [adCheck.reason || 'Advertisement'];
+              reason = t('advertisement_detected', 'Advertisement detected');
+            }
+          }
+          
           const isCurrentlyHidden = tweet.dataset.twitterFilterHidden === 'true';
           
           if (shouldBeHidden && !isCurrentlyHidden) {
             // Tweet should be hidden but isn't - hide it
-            let filterType, detectedKeywords, reason;
-            
-            if (isAd) {
-              filterType = 'ad';
-              detectedKeywords = [adCheck.reason || 'Advertisement'];
-              reason = t('advertisement_detected', 'Advertisement detected');
-              console.log('[Twitter Filter] 🚫 Settings Change: Hiding ad tweet');
-            } else if (matchedKeywords.length > 0) {
-              filterType = 'text';
-              detectedKeywords = matchedKeywords;
-              reason = t('text_contains_blocked_keywords', 'Text contains blocked keywords');
-              console.log('[Twitter Filter] 🚫 Settings Change: Hiding tweet due to keywords:', detectedKeywords);
-            } else {
-              filterType = 'community';
-              detectedKeywords = matchedCommunities;
-              reason = t('blocked_community_content', 'Blocked community content');
-              console.log('[Twitter Filter] 🚫 Settings Change: Hiding tweet due to community:', detectedKeywords);
-            }
-            
             hideTweet(tweet, reason, filterType, detectedKeywords);
             hiddenCount++;
+            console.log('[Twitter Filter] 🚫 Settings Change: Hiding tweet due to', filterType, ':', detectedKeywords);
           } else if (!shouldBeHidden && isCurrentlyHidden) {
             // Tweet shouldn't be hidden but is - show it
             showTweet(tweet);

@@ -10,18 +10,33 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Initialize the popup
   async function init() {
+    console.log('[Popup] Initializing popup...');
+    
     // Dil sistemini başlat
     initializeLanguageSystem();
+    console.log('[Popup] Language system initialized');
+    
     await loadSettings();
+    console.log('[Popup] Settings loaded');
+    
     setupEventListeners();
+    console.log('[Popup] Event listeners set up');
+    
     renderKeywords();
     renderCommunities();
     renderUserKeywords();
     renderBlockedUsers();
+    console.log('[Popup] Lists rendered');
+    
     updateUI();
+    console.log('[Popup] UI updated');
+    
     updateStats();
     updateUserStats();
     updateItemCounts();
+    console.log('[Popup] Stats updated');
+    
+    console.log('[Popup] Initialization complete');
   }
 
   // Dil ve tema sistemini başlat
@@ -81,11 +96,24 @@ document.addEventListener('DOMContentLoaded', function() {
     const currentLang = getCurrentLanguage();
     
     if (languageIcon) {
-      languageIcon.textContent = currentLang === 'tr' ? '🇹🇷' : '🇬🇧';
+      languageIcon.textContent = currentLang === 'tr' ? '🇹🇷' : '🇺🇸';
     }
     
     if (languageLabel) {
-      languageLabel.textContent = t('current_language');
+      languageLabel.textContent = currentLang === 'tr' ? t('turkish') : t('english');
+    }
+
+    // Settings tab'deki dil butonunu da güncelle
+    const langIconSettings = document.querySelector('#language-toggle-settings .language-icon');
+    const langLabelSettings = document.querySelector('#language-toggle-settings .preference-label');
+    if (langIconSettings && langLabelSettings) {
+      if (currentLang === 'tr') {
+        langIconSettings.textContent = '🇹🇷';
+        langLabelSettings.textContent = t('turkish');
+      } else {
+        langIconSettings.textContent = '🇺🇸';
+        langLabelSettings.textContent = t('english');
+      }
     }
   }
 
@@ -118,6 +146,37 @@ document.addEventListener('DOMContentLoaded', function() {
     setTimeout(() => {
       updateEmptyStateMessages();
     }, 100);
+
+    // Layout'u yeniden hesapla (dil değişikliği sonrası)
+    setTimeout(() => {
+      forceLayoutRecalculation();
+    }, 150);
+  }
+
+  // Layout'u yeniden hesaplamaya zorla
+  function forceLayoutRecalculation() {
+    try {
+      // Tüm flexbox containerları yeniden hesapla
+      const flexContainers = document.querySelectorAll('.nav-tabs, .preferences-grid, .header-actions, .section-header, .filter-option');
+      flexContainers.forEach(container => {
+        const originalDisplay = container.style.display;
+        container.style.display = 'none';
+        container.offsetHeight; // Force reflow
+        container.style.display = originalDisplay || '';
+      });
+
+      // Popup boyutunu yeniden hesapla
+      const popup = document.body;
+      if (popup) {
+        popup.style.width = '';
+        popup.offsetWidth; // Force reflow
+        popup.style.width = '380px';
+      }
+
+      console.log('[Popup] 🔄 Layout recalculated after language change');
+    } catch (error) {
+      console.error('[Popup] ❌ Error during layout recalculation:', error);
+    }
   }
 
   // Empty state mesajlarını güncelle
@@ -210,13 +269,31 @@ document.addEventListener('DOMContentLoaded', function() {
       htmlElement.setAttribute('lang', newLang);
     }
     
+    // Settings tab'deki dil butonunu da güncelle
+    const langIconSettings = document.querySelector('#language-toggle-settings .language-icon');
+    const langLabelSettings = document.querySelector('#language-toggle-settings .preference-label');
+    if (langIconSettings && langLabelSettings) {
+      if (newLang === 'tr') {
+        langIconSettings.textContent = '🇹🇷';
+        langLabelSettings.textContent = t('turkish');
+      } else {
+        langIconSettings.textContent = '🇺🇸';
+        langLabelSettings.textContent = t('english');
+      }
+    }
+    
     // Sayfayı yeniden çevir
     translatePage();
     
-    // Buton title'ını güncelle
+    // Buton title'larını güncelle
     const languageButton = document.getElementById('language-toggle');
     if (languageButton) {
       languageButton.title = t('language_toggle');
+    }
+    
+    const languageButtonSettings = document.getElementById('language-toggle-settings');
+    if (languageButtonSettings) {
+      languageButtonSettings.title = t('language_toggle');
     }
     
     console.log('[Popup] 🌐 Language changed to:', newLang);
@@ -383,20 +460,50 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     // Keywords
-    document.getElementById('add-keyword-btn').addEventListener('click', showAddKeywordForm);
-    document.getElementById('save-keyword').addEventListener('click', saveKeyword);
-    document.getElementById('cancel-keyword').addEventListener('click', hideAddKeywordForm);
-    document.getElementById('new-keyword').addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') saveKeyword();
-    });
+    const addKeywordBtn = document.getElementById('add-keyword-btn');
+    if (addKeywordBtn) {
+      addKeywordBtn.addEventListener('click', showAddKeywordForm);
+    }
+    
+    const saveKeywordBtn = document.getElementById('save-keyword');
+    if (saveKeywordBtn) {
+      saveKeywordBtn.addEventListener('click', saveKeyword);
+    }
+    
+    const cancelKeywordBtn = document.getElementById('cancel-keyword');
+    if (cancelKeywordBtn) {
+      cancelKeywordBtn.addEventListener('click', hideAddKeywordForm);
+    }
+    
+    const newKeywordInput = document.getElementById('new-keyword');
+    if (newKeywordInput) {
+      newKeywordInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') saveKeyword();
+      });
+    }
 
     // Communities
-    document.getElementById('add-community-btn').addEventListener('click', showAddCommunityForm);
-    document.getElementById('save-community').addEventListener('click', saveCommunity);
-    document.getElementById('cancel-community').addEventListener('click', hideAddCommunityForm);
-    document.getElementById('new-community').addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') saveCommunity();
-    });
+    const addCommunityBtn = document.getElementById('add-community-btn');
+    if (addCommunityBtn) {
+      addCommunityBtn.addEventListener('click', showAddCommunityForm);
+    }
+    
+    const saveCommunityBtn = document.getElementById('save-community');
+    if (saveCommunityBtn) {
+      saveCommunityBtn.addEventListener('click', saveCommunity);
+    }
+    
+    const cancelCommunityBtn = document.getElementById('cancel-community');
+    if (cancelCommunityBtn) {
+      cancelCommunityBtn.addEventListener('click', hideAddCommunityForm);
+    }
+    
+    const newCommunityInput = document.getElementById('new-community');
+    if (newCommunityInput) {
+      newCommunityInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') saveCommunity();
+      });
+    }
 
     // Search functionality
     setupSearchListeners();
@@ -405,20 +512,30 @@ document.addEventListener('DOMContentLoaded', function() {
     setupBulkSelectionListeners();
 
     // Filter toggles with content script notification
-    document.getElementById('text-filtering').addEventListener('change', async (e) => {
-      console.log('[Popup] Text filtering changed to:', e.target.checked);
-      settings.textFiltering = e.target.checked;
-      await saveSettings();
-      await notifyContentScript();
-    });
+    const textFilteringElement = document.getElementById('text-filtering');
+    if (textFilteringElement) {
+      textFilteringElement.addEventListener('change', async (e) => {
+        console.log('[Popup] Text filtering changed to:', e.target.checked);
+        settings.textFiltering = e.target.checked;
+        await saveSettings();
+        await notifyContentScript();
+      });
+    } else {
+      console.error('[Popup] text-filtering element not found');
+    }
 
-    document.getElementById('ocr-filtering').addEventListener('change', async (e) => {
-      console.log('[Popup] OCR filtering changed to:', e.target.checked);
-      settings.ocrEnabled = e.target.checked;
-      settings.ocrFiltering = e.target.checked;
-      await saveSettings();
-      await notifyContentScript();
-    });
+    const ocrFilteringElement = document.getElementById('ocr-filtering');
+    if (ocrFilteringElement) {
+      ocrFilteringElement.addEventListener('change', async (e) => {
+        console.log('[Popup] OCR filtering changed to:', e.target.checked);
+        settings.ocrEnabled = e.target.checked;
+        settings.ocrFiltering = e.target.checked;
+        await saveSettings();
+        await notifyContentScript();
+      });
+    } else {
+      console.error('[Popup] ocr-filtering element not found');
+    }
 
     // Video filtering - disabled for now (coming soon)
     const videoFilteringElement = document.getElementById('video-filtering');
@@ -434,12 +551,17 @@ document.addEventListener('DOMContentLoaded', function() {
       console.log('[Popup] Video filtering is disabled (coming soon)');
     }
 
-    document.getElementById('community-filtering').addEventListener('change', async (e) => {
-      console.log('[Popup] Community filtering changed to:', e.target.checked);
-      settings.communityFiltering = e.target.checked;
-      await saveSettings();
-      await notifyContentScript();
-    });
+    const communityFilteringElement = document.getElementById('community-filtering');
+    if (communityFilteringElement) {
+      communityFilteringElement.addEventListener('change', async (e) => {
+        console.log('[Popup] Community filtering changed to:', e.target.checked);
+        settings.communityFiltering = e.target.checked;
+        await saveSettings();
+        await notifyContentScript();
+      });
+    } else {
+      console.error('[Popup] community-filtering element not found');
+    }
 
     // Tier selection
     document.getElementById('free-tier').addEventListener('click', () => selectTier('free'));
@@ -447,19 +569,24 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('save-api-key').addEventListener('click', saveApiKey);
 
     // User analysis settings
-    document.getElementById('user-analysis-enabled').addEventListener('change', async (e) => {
-      console.log('[Popup] User analysis changed to:', e.target.checked);
-      settings.userAnalysisEnabled = e.target.checked;
-      
-      // Show/hide user analysis section
-      const userAnalysisSection = document.getElementById('user-analysis-section');
-      if (userAnalysisSection) {
-        userAnalysisSection.style.display = e.target.checked ? 'block' : 'none';
-      }
-      
-      await saveSettings();
-      await notifyContentScript();
-    });
+    const userAnalysisEnabledElement = document.getElementById('user-analysis-enabled');
+    if (userAnalysisEnabledElement) {
+      userAnalysisEnabledElement.addEventListener('change', async (e) => {
+        console.log('[Popup] User analysis changed to:', e.target.checked);
+        settings.userAnalysisEnabled = e.target.checked;
+        
+        // Show/hide user analysis section
+        const userAnalysisSection = document.getElementById('user-analysis-section');
+        if (userAnalysisSection) {
+          userAnalysisSection.style.display = e.target.checked ? 'block' : 'none';
+        }
+        
+        await saveSettings();
+        await notifyContentScript();
+      });
+    } else {
+      console.error('[Popup] user-analysis-enabled element not found');
+    }
 
     document.getElementById('keyword-maniac-threshold').addEventListener('input', async (e) => {
       settings.keywordManyacThreshold = parseInt(e.target.value);
@@ -558,28 +685,43 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     // Settings tab event listeners
-    document.getElementById('hide-filtered-completely').addEventListener('change', async (e) => {
-      console.log('[Popup] Hide filtered completely changed to:', e.target.checked);
-      settings.hideFilteredCompletely = e.target.checked;
-      await saveSettings();
-      
-      // Send immediate toggle update to content script
-      await notifyContentScriptToggleChange('hideFilteredCompletely', e.target.checked);
-    });
+    const hideFilteredCompletelyElement = document.getElementById('hide-filtered-completely');
+    if (hideFilteredCompletelyElement) {
+      hideFilteredCompletelyElement.addEventListener('change', async (e) => {
+        console.log('[Popup] Hide filtered completely changed to:', e.target.checked);
+        settings.hideFilteredCompletely = e.target.checked;
+        await saveSettings();
+        
+        // Send immediate toggle update to content script
+        await notifyContentScriptToggleChange('hideFilteredCompletely', e.target.checked);
+      });
+    } else {
+      console.error('[Popup] hide-filtered-completely element not found');
+    }
     
-    document.getElementById('block-advertisements').addEventListener('change', async (e) => {
-      console.log('[Popup] Block advertisements changed to:', e.target.checked);
-      settings.blockAdvertisements = e.target.checked;
-      await saveSettings();
-      await notifyContentScript();
-    });
+    const blockAdvertisementsElement = document.getElementById('block-advertisements');
+    if (blockAdvertisementsElement) {
+      blockAdvertisementsElement.addEventListener('change', async (e) => {
+        console.log('[Popup] Block advertisements changed to:', e.target.checked);
+        settings.blockAdvertisements = e.target.checked;
+        await saveSettings();
+        await notifyContentScript();
+      });
+    } else {
+      console.error('[Popup] block-advertisements element not found');
+    }
     
-    document.getElementById('case-sensitive-filtering').addEventListener('change', async (e) => {
-      console.log('[Popup] Case sensitive filtering changed to:', e.target.checked);
-      settings.caseSensitiveFiltering = e.target.checked;
-      await saveSettings();
-      await notifyContentScript();
-    });
+    const caseSensitiveFilteringElement = document.getElementById('case-sensitive-filtering');
+    if (caseSensitiveFilteringElement) {
+      caseSensitiveFilteringElement.addEventListener('change', async (e) => {
+        console.log('[Popup] Case sensitive filtering changed to:', e.target.checked);
+        settings.caseSensitiveFiltering = e.target.checked;
+        await saveSettings();
+        await notifyContentScript();
+      });
+    } else {
+      console.error('[Popup] case-sensitive-filtering element not found');
+    }
     
     // Settings tab theme and language buttons
     const themeToggleSettings = document.getElementById('theme-toggle-settings');
@@ -1278,15 +1420,23 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Update UI elements
   function updateUI() {
+    console.log('[Popup] Updating UI with settings:', settings);
+    
     // Update master toggle
     const masterToggle = document.getElementById('master-toggle');
     const statusText = document.getElementById('status-text');
     
     if (masterToggle) {
       masterToggle.classList.toggle('active', settings.filteringEnabled);
+      console.log('[Popup] Master toggle updated:', settings.filteringEnabled);
+    } else {
+      console.error('[Popup] Master toggle element not found');
     }
+    
     if (statusText) {
       statusText.classList.toggle('active', settings.filteringEnabled);
+    } else {
+      console.error('[Popup] Status text element not found');
     }
     
     // Update status
@@ -1296,11 +1446,17 @@ document.addEventListener('DOMContentLoaded', function() {
     const textFilteringElement = document.getElementById('text-filtering');
     if (textFilteringElement) {
       textFilteringElement.checked = settings.textFiltering !== false;
+      console.log('[Popup] Text filtering toggle updated:', settings.textFiltering);
+    } else {
+      console.error('[Popup] Text filtering element not found in updateUI');
     }
     
     const ocrFilteringElement = document.getElementById('ocr-filtering');
     if (ocrFilteringElement) {
       ocrFilteringElement.checked = settings.ocrEnabled !== false;
+      console.log('[Popup] OCR filtering toggle updated:', settings.ocrEnabled);
+    } else {
+      console.error('[Popup] OCR filtering element not found in updateUI');
     }
     
     // Video filtering - always false when disabled (coming soon)
@@ -1316,6 +1472,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const communityFilteringElement = document.getElementById('community-filtering');
     if (communityFilteringElement) {
       communityFilteringElement.checked = settings.communityFiltering !== false;
+      console.log('[Popup] Community filtering toggle updated:', settings.communityFiltering);
+    } else {
+      console.error('[Popup] Community filtering element not found in updateUI');
     }
     
     // Update confidence slider
@@ -1340,16 +1499,25 @@ document.addEventListener('DOMContentLoaded', function() {
     const hideFilteredElement = document.getElementById('hide-filtered-completely');
     if (hideFilteredElement) {
       hideFilteredElement.checked = settings.hideFilteredCompletely || false;
+      console.log('[Popup] Hide filtered completely toggle updated:', settings.hideFilteredCompletely);
+    } else {
+      console.error('[Popup] Hide filtered completely element not found in updateUI');
     }
     
     const blockAdsElement = document.getElementById('block-advertisements');
     if (blockAdsElement) {
       blockAdsElement.checked = settings.blockAdvertisements !== false;
+      console.log('[Popup] Block advertisements toggle updated:', settings.blockAdvertisements);
+    } else {
+      console.error('[Popup] Block advertisements element not found in updateUI');
     }
     
     const caseSensitiveElement = document.getElementById('case-sensitive-filtering');
     if (caseSensitiveElement) {
       caseSensitiveElement.checked = settings.caseSensitiveFiltering || false;
+      console.log('[Popup] Case sensitive filtering toggle updated:', settings.caseSensitiveFiltering);
+    } else {
+      console.error('[Popup] Case sensitive filtering element not found in updateUI');
     }
     
     // Update Settings tab theme and language buttons
