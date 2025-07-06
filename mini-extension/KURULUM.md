@@ -29,13 +29,17 @@
 
 ## Nasıl Çalışır
 
-Extension şu şekilde profilleri analiz eder:
+**🎯 Mevcut Mod: Sadece Profil Fotoğrafı Analizi**
 
-1. **Kullanıcı adı kontrolü**: @username içinde kelime var mı?
-2. **Görünen isim kontrolü**: Display name'de kelime var mı?
-3. **Tweet içeriği**: Tweet'te kelime geçiyor mu?
-4. **Profil resmi URL'si**: Resim URL'sinde kelime var mı?
-5. **Görsel analiz**: Profil resminin renk analizi (spor takımları için)
+Extension şu anda yalnızca profil fotoğrafının görsel analizi ile çalışmaktadır:
+
+1. **Görsel analiz**: Profil fotoğrafının renk analizi (spor takımları için) ✅ **AKTİF**
+
+**⏸️ Kapatılmış Özellikler:**
+- ~~Kullanıcı adı kontrolü~~ 
+- ~~Görünen isim kontrolü~~ 
+- ~~Tweet içeriği kontrolü~~
+- ~~Profil resmi URL kontrolü~~
 
 ## Özellikler
 
@@ -45,6 +49,7 @@ Extension şu şekilde profilleri analiz eder:
 - ✅ Çoklu kelime desteği
 - ✅ İstatistik takibi
 - ✅ Türkçe arayüz
+- 🎯 **Sadece profil fotoğrafı analizi** (performans için optimize edilmiş)
 
 ## Sorun Giderme
 

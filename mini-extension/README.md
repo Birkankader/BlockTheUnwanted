@@ -40,11 +40,15 @@ Bu extension, Twitter/X'te profil fotoğraflarının içeriğine göre kullanıc
 
 ## Filtreleme Yöntemleri
 
-Extension aşağıdaki yöntemlerle profilleri analiz eder:
+**🎯 Mevcut Aktif Mod: Sadece Profil Fotoğrafı Analizi**
 
-1. **Metin Analizi**: Kullanıcı adı, görünen isim, tweet içeriği
-2. **URL Analizi**: Profil resmi URL'sindeki kelimeler
-3. **Görsel Analiz**: Profil resminin renk analizi (spor takımı renkleri için)
+Extension şu anda yalnızca profil fotoğrafının görsel analizi ile filtreleme yapmaktadır:
+
+1. **Görsel Analiz**: Profil fotoğrafının renk analizi (spor takımı renkleri için) ✅ **AKTİF**
+
+**📋 Kapatılmış Özellikler (İleride Açılabilir):**
+- ~~Metin Analizi: Kullanıcı adı, görünen isim, tweet içeriği~~ ⏸️ **KAPALI**
+- ~~URL Analizi: Profil resmi URL'sindeki kelimeler~~ ⏸️ **KAPALI**
 
 ## Örnek Kullanım Senaryoları
 

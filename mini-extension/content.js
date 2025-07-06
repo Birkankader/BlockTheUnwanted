@@ -9,6 +9,13 @@ class ProfilePhotoFilter {
         this.analyzeQueue = [];
         this.isProcessing = false;
         
+        // Analysis method flags - can be enabled/disabled
+        this.analysisConfig = {
+            textAnalysis: false,      // DISABLED: Username, display name, tweet text analysis
+            urlAnalysis: false,       // DISABLED: Profile image URL analysis  
+            visualAnalysis: true      // ENABLED: Profile photo visual analysis only
+        };
+        
         this.init();
     }
 
@@ -31,6 +38,11 @@ class ProfilePhotoFilter {
         });
         
         console.log('Profile Photo Filter: Initialized with', this.keywords.length, 'keywords');
+        console.log('Analysis Config:', {
+            textAnalysis: this.analysisConfig.textAnalysis ? 'ENABLED' : 'DISABLED',
+            urlAnalysis: this.analysisConfig.urlAnalysis ? 'ENABLED' : 'DISABLED', 
+            visualAnalysis: this.analysisConfig.visualAnalysis ? 'ENABLED' : 'DISABLED'
+        });
     }
 
     async loadSettings() {
@@ -188,36 +200,43 @@ class ProfilePhotoFilter {
         const analysis = {
             shouldBlock: false,
             matchedKeywords: [],
-            analysisMethod: 'context',
+            analysisMethod: 'visual', // Default to visual since it's the only active method
             confidence: 0
         };
 
-        // Analyze text context first (fastest)
-        const textAnalysis = this.analyzeTextContext(context);
-        if (textAnalysis.shouldBlock) {
-            analysis.shouldBlock = true;
-            analysis.matchedKeywords = textAnalysis.matchedKeywords;
-            analysis.confidence = textAnalysis.confidence;
-            return analysis;
+        // DISABLED: Text context analysis (username, display name, tweet text)
+        if (this.analysisConfig.textAnalysis) {
+            const textAnalysis = this.analyzeTextContext(context);
+            if (textAnalysis.shouldBlock) {
+                analysis.shouldBlock = true;
+                analysis.matchedKeywords = textAnalysis.matchedKeywords;
+                analysis.confidence = textAnalysis.confidence;
+                analysis.analysisMethod = 'context';
+                return analysis;
+            }
         }
 
-        // Analyze image filename/URL
-        const urlAnalysis = this.analyzeImageUrl(profileImg.src);
-        if (urlAnalysis.shouldBlock) {
-            analysis.shouldBlock = true;
-            analysis.matchedKeywords = urlAnalysis.matchedKeywords;
-            analysis.confidence = urlAnalysis.confidence;
-            analysis.analysisMethod = 'url';
-            return analysis;
+        // DISABLED: Image URL analysis
+        if (this.analysisConfig.urlAnalysis) {
+            const urlAnalysis = this.analyzeImageUrl(profileImg.src);
+            if (urlAnalysis.shouldBlock) {
+                analysis.shouldBlock = true;
+                analysis.matchedKeywords = urlAnalysis.matchedKeywords;
+                analysis.confidence = urlAnalysis.confidence;
+                analysis.analysisMethod = 'url';
+                return analysis;
+            }
         }
 
-        // Analyze image visually (basic)
-        const visualAnalysis = await this.analyzeImageVisually(profileImg);
-        if (visualAnalysis.shouldBlock) {
-            analysis.shouldBlock = true;
-            analysis.matchedKeywords = visualAnalysis.matchedKeywords;
-            analysis.confidence = visualAnalysis.confidence;
-            analysis.analysisMethod = 'visual';
+        // ENABLED: Visual analysis of profile photo only
+        if (this.analysisConfig.visualAnalysis) {
+            const visualAnalysis = await this.analyzeImageVisually(profileImg);
+            if (visualAnalysis.shouldBlock) {
+                analysis.shouldBlock = true;
+                analysis.matchedKeywords = visualAnalysis.matchedKeywords;
+                analysis.confidence = visualAnalysis.confidence;
+                analysis.analysisMethod = 'visual';
+            }
         }
 
         return analysis;
