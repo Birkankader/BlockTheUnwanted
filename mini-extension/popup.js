@@ -51,10 +51,20 @@ document.addEventListener('DOMContentLoaded', function() {
         
         // Notify content script
         chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
-            chrome.tabs.sendMessage(tabs[0].id, {
-                action: 'updateFilterState',
-                enabled: newState
-            });
+            if (chrome.runtime.lastError) {
+                console.error('Error querying tabs:', chrome.runtime.lastError);
+                return;
+            }
+            if (tabs && tabs[0]) {
+                chrome.tabs.sendMessage(tabs[0].id, {
+                    action: 'updateFilterState',
+                    enabled: newState
+                }, function(response) {
+                    if (chrome.runtime.lastError) {
+                        console.error('Error sending message:', chrome.runtime.lastError);
+                    }
+                });
+            }
         });
     }
 
@@ -75,10 +85,20 @@ document.addEventListener('DOMContentLoaded', function() {
                 
                 // Notify content script
                 chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
-                    chrome.tabs.sendMessage(tabs[0].id, {
-                        action: 'updateKeywords',
-                        keywords: keywords
-                    });
+                    if (chrome.runtime.lastError) {
+                        console.error('Error querying tabs:', chrome.runtime.lastError);
+                        return;
+                    }
+                    if (tabs && tabs[0]) {
+                        chrome.tabs.sendMessage(tabs[0].id, {
+                            action: 'updateKeywords',
+                            keywords: keywords
+                        }, function(response) {
+                            if (chrome.runtime.lastError) {
+                                console.error('Error sending message:', chrome.runtime.lastError);
+                            }
+                        });
+                    }
                 });
             }
             
@@ -101,10 +121,20 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // Notify content script
             chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
-                chrome.tabs.sendMessage(tabs[0].id, {
-                    action: 'updateKeywords',
-                    keywords: updatedKeywords
-                });
+                if (chrome.runtime.lastError) {
+                    console.error('Error querying tabs:', chrome.runtime.lastError);
+                    return;
+                }
+                if (tabs && tabs[0]) {
+                    chrome.tabs.sendMessage(tabs[0].id, {
+                        action: 'updateKeywords',
+                        keywords: updatedKeywords
+                    }, function(response) {
+                        if (chrome.runtime.lastError) {
+                            console.error('Error sending message:', chrome.runtime.lastError);
+                        }
+                    });
+                }
             });
         } catch (error) {
             console.error('Error removing keyword:', error);
@@ -137,20 +167,40 @@ document.addEventListener('DOMContentLoaded', function() {
         
         // Notify content script
         chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
-            chrome.tabs.sendMessage(tabs[0].id, {
-                action: 'clearStats'
-            });
+            if (chrome.runtime.lastError) {
+                console.error('Error querying tabs:', chrome.runtime.lastError);
+                return;
+            }
+            if (tabs && tabs[0]) {
+                chrome.tabs.sendMessage(tabs[0].id, {
+                    action: 'clearStats'
+                }, function(response) {
+                    if (chrome.runtime.lastError) {
+                        console.error('Error sending message:', chrome.runtime.lastError);
+                    }
+                });
+            }
         });
     }
 
     // Update stats when popup is opened
     chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
-        chrome.tabs.sendMessage(tabs[0].id, {
-            action: 'getStats'
-        }, function(response) {
-            if (response && response.blockedCount !== undefined) {
-                blockedCountSpan.textContent = response.blockedCount;
-            }
-        });
+        if (chrome.runtime.lastError) {
+            console.error('Error querying tabs:', chrome.runtime.lastError);
+            return;
+        }
+        if (tabs && tabs[0]) {
+            chrome.tabs.sendMessage(tabs[0].id, {
+                action: 'getStats'
+            }, function(response) {
+                if (chrome.runtime.lastError) {
+                    console.error('Error sending message:', chrome.runtime.lastError);
+                    return;
+                }
+                if (response && response.blockedCount !== undefined) {
+                    blockedCountSpan.textContent = response.blockedCount;
+                }
+            });
+        }
     });
 });

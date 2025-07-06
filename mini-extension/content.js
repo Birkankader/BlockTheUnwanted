@@ -27,6 +27,7 @@ class ProfilePhotoFilter {
         // Listen for messages from popup
         chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             this.handleMessage(request, sender, sendResponse);
+            return true; // Keep the message channel open for async response
         });
         
         console.log('Profile Photo Filter: Initialized with', this.keywords.length, 'keywords');
@@ -44,16 +45,22 @@ class ProfilePhotoFilter {
     }
 
     setupObserver() {
+        let processingTimeout;
+        
         this.observer = new MutationObserver((mutations) => {
-            mutations.forEach((mutation) => {
-                if (mutation.type === 'childList') {
-                    mutation.addedNodes.forEach((node) => {
-                        if (node.nodeType === Node.ELEMENT_NODE) {
-                            this.findAndProcessProfiles(node);
-                        }
-                    });
-                }
-            });
+            // Throttle processing to avoid performance issues
+            clearTimeout(processingTimeout);
+            processingTimeout = setTimeout(() => {
+                mutations.forEach((mutation) => {
+                    if (mutation.type === 'childList') {
+                        mutation.addedNodes.forEach((node) => {
+                            if (node.nodeType === Node.ELEMENT_NODE) {
+                                this.findAndProcessProfiles(node);
+                            }
+                        });
+                    }
+                });
+            }, 250); // Process every 250ms max
         });
 
         this.observer.observe(document.body, {
@@ -71,12 +78,17 @@ class ProfilePhotoFilter {
             [data-testid="UserCell"] img[src*="profile_images"],
             [data-testid="tweetAvatar"] img[src*="profile_images"],
             img[src*="profile_images"][alt*="profile"],
-            a[href*="/"] img[src*="profile_images"]
+            a[href*="/"] img[src*="profile_images"],
+            article img[src*="profile_images"],
+            div[role="button"] img[src*="profile_images"]
         `);
 
         profileImages.forEach(img => {
-            if (!this.processedProfiles.has(img.src)) {
-                this.processedProfiles.add(img.src);
+            if (!img.src || img.src === '') return; // Skip empty sources
+            
+            const profileKey = img.src + '|' + (img.alt || '');
+            if (!this.processedProfiles.has(profileKey)) {
+                this.processedProfiles.add(profileKey);
                 this.queueProfileAnalysis(img);
             }
         });
@@ -273,27 +285,33 @@ class ProfilePhotoFilter {
             
             // Load image
             const img = new Image();
-            img.crossOrigin = 'anonymous';
+            // Don't set crossOrigin to avoid CORS issues for Twitter images
             
             return new Promise((resolve) => {
                 img.onload = () => {
                     try {
-                        canvas.width = img.width;
-                        canvas.height = img.height;
-                        ctx.drawImage(img, 0, 0);
+                        canvas.width = img.naturalWidth || img.width;
+                        canvas.height = img.naturalHeight || img.height;
                         
-                        // Analyze dominant colors
-                        const colorAnalysis = this.analyzeImageColors(ctx, canvas.width, canvas.height);
-                        
-                        // Check for sports-related colors (e.g., football team colors)
-                        const sportsKeywords = this.keywords.filter(k => 
-                            ['futbol', 'football', 'soccer', 'takım', 'team', 'spor', 'sport'].includes(k.toLowerCase())
-                        );
-                        
-                        if (sportsKeywords.length > 0 && colorAnalysis.hasSportsColors) {
-                            analysis.shouldBlock = true;
-                            analysis.matchedKeywords = sportsKeywords;
-                            analysis.confidence = 0.6; // Medium confidence for visual analysis
+                        // Try to draw image, catch CORS errors
+                        try {
+                            ctx.drawImage(img, 0, 0);
+                            
+                            // Analyze dominant colors
+                            const colorAnalysis = this.analyzeImageColors(ctx, canvas.width, canvas.height);
+                            
+                            // Check for sports-related colors (e.g., football team colors)
+                            const sportsKeywords = this.keywords.filter(k => 
+                                ['futbol', 'football', 'soccer', 'takım', 'team', 'spor', 'sport'].includes(k.toLowerCase())
+                            );
+                            
+                            if (sportsKeywords.length > 0 && colorAnalysis.hasSportsColors) {
+                                analysis.shouldBlock = true;
+                                analysis.matchedKeywords = sportsKeywords;
+                                analysis.confidence = 0.6; // Medium confidence for visual analysis
+                            }
+                        } catch (corsError) {
+                            console.warn('CORS error during image analysis, skipping visual analysis:', corsError);
                         }
                         
                         resolve(analysis);
@@ -304,6 +322,7 @@ class ProfilePhotoFilter {
                 };
                 
                 img.onerror = () => {
+                    console.warn('Image load error, skipping visual analysis');
                     resolve(analysis);
                 };
                 
@@ -415,6 +434,10 @@ class ProfilePhotoFilter {
                         confidence: analysis.confidence,
                         timestamp: new Date().toISOString()
                     }
+                }, (response) => {
+                    if (chrome.runtime.lastError) {
+                        console.error('Error logging block:', chrome.runtime.lastError);
+                    }
                 });
                 
                 console.log('Profile blocked:', analysis.matchedKeywords);
@@ -428,6 +451,10 @@ class ProfilePhotoFilter {
         this.blockedCount++;
         chrome.runtime.sendMessage({
             action: 'updateBlockedCount'
+        }, (response) => {
+            if (chrome.runtime.lastError) {
+                console.error('Error updating blocked count:', chrome.runtime.lastError);
+            }
         });
     }
 
@@ -459,15 +486,32 @@ class ProfilePhotoFilter {
                 sendResponse({ success: false, error: 'Unknown action' });
         }
     }
+
+    cleanup() {
+        if (this.observer) {
+            this.observer.disconnect();
+            this.observer = null;
+        }
+        console.log('Profile Photo Filter: Cleaned up');
+    }
 }
 
 // Initialize the filter when the page loads
+let filterInstance;
+
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
-        new ProfilePhotoFilter();
+        filterInstance = new ProfilePhotoFilter();
     });
 } else {
-    new ProfilePhotoFilter();
+    filterInstance = new ProfilePhotoFilter();
 }
+
+// Cleanup when page is unloaded
+window.addEventListener('beforeunload', () => {
+    if (filterInstance) {
+        filterInstance.cleanup();
+    }
+});
 
 console.log('Profile Photo Filter content script loaded');
