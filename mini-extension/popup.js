@@ -7,6 +7,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const blockedCountSpan = document.getElementById('blockedCount');
     const keywordCountSpan = document.getElementById('keywordCount');
     const clearStatsBtn = document.getElementById('clearStats');
+    const modelStatusDiv = document.getElementById('modelStatus');
+    const modelStatusText = document.getElementById('modelStatusText');
 
     // Load settings from storage
     loadSettings();
@@ -201,6 +203,39 @@ document.addEventListener('DOMContentLoaded', function() {
                     blockedCountSpan.textContent = response.blockedCount;
                 }
             });
+            
+            // Update model status
+            updateModelStatus(tabs[0].id);
         }
     });
+
+    function updateModelStatus(tabId) {
+        chrome.tabs.sendMessage(tabId, {
+            action: 'getModelStatus'
+        }, function(response) {
+            if (chrome.runtime.lastError) {
+                console.error('Error getting model status:', chrome.runtime.lastError);
+                modelStatusText.textContent = 'Durum alınamadı';
+                modelStatusDiv.style.background = '#f8d7da';
+                modelStatusDiv.style.color = '#721c24';
+                return;
+            }
+            
+            if (response) {
+                if (response.modelReady) {
+                    modelStatusText.textContent = 'TensorFlow MobileNet Hazır ✓';
+                    modelStatusDiv.style.background = '#d4edda';
+                    modelStatusDiv.style.color = '#155724';
+                } else if (response.modelLoading) {
+                    modelStatusText.textContent = 'TensorFlow Model Yükleniyor...';
+                    modelStatusDiv.style.background = '#fff3cd';
+                    modelStatusDiv.style.color = '#856404';
+                } else {
+                    modelStatusText.textContent = 'Basit Analiz Modu';
+                    modelStatusDiv.style.background = '#f8d7da';
+                    modelStatusDiv.style.color = '#721c24';
+                }
+            }
+        });
+    }
 });

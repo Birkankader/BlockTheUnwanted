@@ -44,7 +44,11 @@ Bu extension, Twitter/X'te profil fotoğraflarının içeriğine göre kullanıc
 
 Extension şu anda yalnızca profil fotoğrafının görsel analizi ile filtreleme yapmaktadır:
 
-1. **Görsel Analiz**: Profil fotoğrafının renk analizi (spor takımı renkleri için) ✅ **AKTİF**
+1. **Görsel Analiz**: TensorFlow.js + MobileNet ile akıllı görüntü sınıflandırması ✅ **AKTİF**
+   - Spor objelerini tespit eder (futbol topu, forma, kask vs.)
+   - Siyasi sembolleri tanır (bayrak, mikrofon vs.) 
+   - Araçları sınıflandırır (araba, motor vs.)
+   - %30+ güven seviyesi ile filtreleme
 
 **📋 Kapatılmış Özellikler (İleride Açılabilir):**
 - ~~Metin Analizi: Kullanıcı adı, görünen isim, tweet içeriği~~ ⏸️ **KAPALI**
@@ -58,10 +62,21 @@ Extension şu anda yalnızca profil fotoğrafının görsel analizi ile filtrele
 
 ## Teknik Detaylar
 
-- Manifest V3 kullanır
+- **Manifest V3** kullanır
+- **TensorFlow.js 4.15.0** ile powered
+- **MobileNet v1** lightweight model (2.5MB)
+- **ImageNet** pre-trained sınıflandırma
 - Tamamen client-side çalışır
 - Herhangi bir veri toplamaz veya gönderilmez
 - Ayarlar yerel olarak Chrome storage'da saklanır
+
+### AI Model Detayları
+- **Model**: MobileNet v1 0.25 224x224
+- **Size**: ~2.5MB (lightweight)
+- **Classes**: 1000+ ImageNet kategorisi  
+- **Threshold**: %30 confidence
+- **Performance**: ~100ms inference time
+- **Fallback**: Basic analysis CORS durumunda
 
 ## Dosya Yapısı
 

@@ -33,7 +33,11 @@
 
 Extension şu anda yalnızca profil fotoğrafının görsel analizi ile çalışmaktadır:
 
-1. **Görsel analiz**: Profil fotoğrafının renk analizi (spor takımları için) ✅ **AKTİF**
+1. **AI Görsel Analiz**: TensorFlow.js + MobileNet ile akıllı sınıflandırma ✅ **AKTİF**
+   - Futbol topu, forma, kask gibi spor objelerini tespit eder
+   - Bayrak, mikrofon gibi siyasi sembolleri tanır
+   - Araba, motor gibi araçları sınıflandırır
+   - ~100ms hızında analiz
 
 **⏸️ Kapatılmış Özellikler:**
 - ~~Kullanıcı adı kontrolü~~ 

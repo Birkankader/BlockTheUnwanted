@@ -16,6 +16,11 @@ class ProfilePhotoFilter {
             visualAnalysis: true      // ENABLED: Profile photo visual analysis only
         };
         
+        // TensorFlow.js model state
+        this.tfModel = null;
+        this.modelLoading = false;
+        this.modelReady = false;
+        
         this.init();
     }
 
@@ -24,6 +29,9 @@ class ProfilePhotoFilter {
         
         // Load settings
         await this.loadSettings();
+        
+        // Initialize TensorFlow.js model
+        await this.initializeTensorFlowModel();
         
         // Set up mutation observer
         this.setupObserver();
@@ -43,6 +51,7 @@ class ProfilePhotoFilter {
             urlAnalysis: this.analysisConfig.urlAnalysis ? 'ENABLED' : 'DISABLED', 
             visualAnalysis: this.analysisConfig.visualAnalysis ? 'ENABLED' : 'DISABLED'
         });
+        console.log('TensorFlow Model:', this.modelReady ? 'READY' : 'NOT READY');
     }
 
     async loadSettings() {
@@ -54,6 +63,52 @@ class ProfilePhotoFilter {
         } catch (error) {
             console.error('Error loading settings:', error);
         }
+    }
+
+    async initializeTensorFlowModel() {
+        if (this.modelLoading || this.modelReady) return;
+        
+        try {
+            this.modelLoading = true;
+            console.log('[TensorFlow] Loading MobileNet model...');
+            
+            // Load TensorFlow.js and MobileNet dynamically
+            await this.loadTensorFlowLibrary();
+            
+            // Load MobileNet model
+            this.tfModel = await tf.loadLayersModel('https://storage.googleapis.com/tfjs-models/tfjs/mobilenet_v1_0.25_224/model.json');
+            
+            this.modelReady = true;
+            this.modelLoading = false;
+            
+            console.log('[TensorFlow] MobileNet model loaded successfully');
+            
+        } catch (error) {
+            console.error('[TensorFlow] Failed to load model:', error);
+            this.modelLoading = false;
+            this.modelReady = false;
+        }
+    }
+
+    async loadTensorFlowLibrary() {
+        // Check if TensorFlow.js is already loaded
+        if (window.tf) {
+            return;
+        }
+        
+        return new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.15.0/dist/tf.min.js';
+            script.onload = () => {
+                console.log('[TensorFlow] Library loaded');
+                resolve();
+            };
+            script.onerror = () => {
+                console.error('[TensorFlow] Failed to load library');
+                reject(new Error('Failed to load TensorFlow.js'));
+            };
+            document.head.appendChild(script);
+        });
     }
 
     setupObserver() {
@@ -298,59 +353,272 @@ class ProfilePhotoFilter {
         };
 
         try {
-            // Create canvas to analyze image
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            
-            // Load image
-            const img = new Image();
-            // Don't set crossOrigin to avoid CORS issues for Twitter images
-            
-            return new Promise((resolve) => {
-                img.onload = () => {
-                    try {
-                        canvas.width = img.naturalWidth || img.width;
-                        canvas.height = img.naturalHeight || img.height;
-                        
-                        // Try to draw image, catch CORS errors
-                        try {
-                            ctx.drawImage(img, 0, 0);
-                            
-                            // Analyze dominant colors
-                            const colorAnalysis = this.analyzeImageColors(ctx, canvas.width, canvas.height);
-                            
-                            // Check for sports-related colors (e.g., football team colors)
-                            const sportsKeywords = this.keywords.filter(k => 
-                                ['futbol', 'football', 'soccer', 'takım', 'team', 'spor', 'sport'].includes(k.toLowerCase())
-                            );
-                            
-                            if (sportsKeywords.length > 0 && colorAnalysis.hasSportsColors) {
-                                analysis.shouldBlock = true;
-                                analysis.matchedKeywords = sportsKeywords;
-                                analysis.confidence = 0.6; // Medium confidence for visual analysis
-                            }
-                        } catch (corsError) {
-                            console.warn('CORS error during image analysis, skipping visual analysis:', corsError);
-                        }
-                        
-                        resolve(analysis);
-                    } catch (error) {
-                        console.error('Visual analysis error:', error);
-                        resolve(analysis);
-                    }
-                };
-                
-                img.onerror = () => {
-                    console.warn('Image load error, skipping visual analysis');
-                    resolve(analysis);
-                };
-                
-                img.src = profileImg.src;
-            });
+            // Use TensorFlow.js model if available, otherwise fallback to basic analysis
+            if (this.modelReady && window.tf) {
+                return await this.analyzeImageWithTensorFlow(profileImg);
+            } else {
+                console.warn('[TensorFlow] Model not ready, using fallback analysis');
+                return await this.analyzeImageBasic(profileImg);
+            }
         } catch (error) {
             console.error('Visual analysis setup failed:', error);
             return analysis;
         }
+    }
+
+    async analyzeImageWithTensorFlow(profileImg) {
+        const analysis = {
+            shouldBlock: false,
+            matchedKeywords: [],
+            confidence: 0
+        };
+
+        try {
+            console.log('[TensorFlow] Analyzing profile image...');
+            
+            // Create and prepare image for TensorFlow
+            const tensorImg = await this.prepareImageForTensorFlow(profileImg);
+            if (!tensorImg) {
+                console.warn('[TensorFlow] Failed to prepare image');
+                return analysis;
+            }
+
+            // Run prediction
+            const predictions = this.tfModel.predict(tensorImg);
+            const scores = await predictions.data();
+            
+            // Clean up tensors
+            tensorImg.dispose();
+            predictions.dispose();
+
+            // Analyze predictions for relevant content
+            const relevantDetections = this.analyzeModelPredictions(scores);
+            
+            console.log('[TensorFlow] Predictions:', relevantDetections);
+
+            if (relevantDetections.detected) {
+                analysis.shouldBlock = true;
+                analysis.matchedKeywords = relevantDetections.categories;
+                analysis.confidence = relevantDetections.confidence;
+            }
+
+            return analysis;
+
+        } catch (error) {
+            console.error('[TensorFlow] Analysis failed:', error);
+            return analysis;
+        }
+    }
+
+    async prepareImageForTensorFlow(profileImg) {
+        try {
+            // Create a new image element to avoid CORS issues
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            
+            return new Promise((resolve) => {
+                img.onload = () => {
+                    try {
+                        // Create tensor from image (224x224 for MobileNet)
+                        const tensor = tf.browser.fromPixels(img)
+                            .resizeNearestNeighbor([224, 224])
+                            .toFloat()
+                            .div(127.5)
+                            .sub(1)
+                            .expandDims();
+                        
+                        resolve(tensor);
+                    } catch (error) {
+                        console.error('[TensorFlow] Error creating tensor:', error);
+                        resolve(null);
+                    }
+                };
+                
+                img.onerror = () => {
+                    console.warn('[TensorFlow] Image load failed');
+                    resolve(null);
+                };
+                
+                // Try to load the image
+                img.src = profileImg.src;
+            });
+        } catch (error) {
+            console.error('[TensorFlow] Image preparation failed:', error);
+            return null;
+        }
+    }
+
+    analyzeModelPredictions(scores) {
+        // ImageNet class indices for relevant categories
+        const relevantClasses = {
+            // Sports related
+            soccer: [822], // soccer ball
+            tennis: [852], // tennis ball
+            basketball: [430], // basketball
+            baseball: [429], // baseball
+            football: [560, 561], // American football, rugby
+            
+            // Political/Flag related  
+            flagpole: [659], // flagpole
+            shield: [787], // shield
+            microphone: [509], // microphone
+            
+            // Team/Sports equipment
+            jersey: [610], // jersey
+            helmet: [507, 518], // crash helmet, football helmet
+            uniform: [849], // uniform
+            
+            // Vehicles (for car enthusiasts)
+            car: [407, 436, 511, 627, 656, 751, 817], // various car types
+            motorcycle: [665], // motorcycle
+            bicycle: [444], // bicycle
+        };
+
+        const detections = {
+            detected: false,
+            categories: [],
+            confidence: 0,
+            scores: []
+        };
+
+        // Check each relevant category
+        for (const [category, indices] of Object.entries(relevantClasses)) {
+            for (const index of indices) {
+                const score = scores[index];
+                if (score > 0.3) { // 30% confidence threshold
+                    detections.detected = true;
+                    detections.categories.push(category);
+                    detections.scores.push({category, score, index});
+                    detections.confidence = Math.max(detections.confidence, score);
+                }
+            }
+        }
+
+        // Match detected categories with user keywords
+        const matchedKeywords = [];
+        const userKeywords = this.keywords.map(k => k.toLowerCase());
+        
+        for (const category of detections.categories) {
+            // Check if any user keyword relates to detected category
+            const relatedKeywords = userKeywords.filter(keyword => {
+                return this.isKeywordRelatedToCategory(keyword, category);
+            });
+            matchedKeywords.push(...relatedKeywords);
+        }
+
+        if (matchedKeywords.length > 0) {
+            detections.detected = true;
+            detections.categories = [...new Set(matchedKeywords)]; // Remove duplicates
+        } else {
+            detections.detected = false;
+        }
+
+        return detections;
+    }
+
+    isKeywordRelatedToCategory(keyword, category) {
+        const relationships = {
+            soccer: ['futbol', 'football', 'soccer', 'takım', 'team', 'spor', 'sport'],
+            tennis: ['tenis', 'tennis', 'spor', 'sport'],
+            basketball: ['basketbol', 'basketball', 'spor', 'sport'],
+            baseball: ['beyzbol', 'baseball', 'spor', 'sport'],
+            football: ['amerikan futbolu', 'american football', 'rugby', 'spor', 'sport'],
+            jersey: ['forma', 'jersey', 'takım', 'team', 'spor', 'sport'],
+            helmet: ['kask', 'helmet', 'spor', 'sport'],
+            uniform: ['üniforma', 'uniform', 'takım', 'team'],
+            car: ['araba', 'car', 'otomobil', 'vehicle', 'araç'],
+            motorcycle: ['motosiklet', 'motorcycle', 'motor', 'bike'],
+            bicycle: ['bisiklet', 'bicycle', 'bike'],
+            flagpole: ['bayrak', 'flag', 'siyaset', 'politics', 'politik'],
+            microphone: ['mikrofon', 'microphone', 'siyaset', 'politics', 'konuşma']
+        };
+
+        const related = relationships[category] || [];
+        return related.some(term => 
+            keyword.includes(term) || term.includes(keyword) ||
+            this.calculateSimilarity(keyword, term) > 0.7
+        );
+    }
+
+    calculateSimilarity(str1, str2) {
+        // Simple Levenshtein distance based similarity
+        const longer = str1.length > str2.length ? str1 : str2;
+        const shorter = str1.length > str2.length ? str2 : str1;
+        
+        if (longer.length === 0) return 1;
+        
+        const distance = this.levenshteinDistance(longer, shorter);
+        return (longer.length - distance) / longer.length;
+    }
+
+    levenshteinDistance(str1, str2) {
+        const matrix = [];
+        for (let i = 0; i <= str2.length; i++) {
+            matrix[i] = [i];
+        }
+        for (let j = 0; j <= str1.length; j++) {
+            matrix[0][j] = j;
+        }
+        
+        for (let i = 1; i <= str2.length; i++) {
+            for (let j = 1; j <= str1.length; j++) {
+                if (str2.charAt(i - 1) === str1.charAt(j - 1)) {
+                    matrix[i][j] = matrix[i - 1][j - 1];
+                } else {
+                    matrix[i][j] = Math.min(
+                        matrix[i - 1][j - 1] + 1,
+                        matrix[i][j - 1] + 1,
+                        matrix[i - 1][j] + 1
+                    );
+                }
+            }
+        }
+        
+        return matrix[str2.length][str1.length];
+    }
+
+    async analyzeImageBasic(profileImg) {
+        // Fallback to basic analysis when TensorFlow is not available
+        const analysis = {
+            shouldBlock: false,
+            matchedKeywords: [],
+            confidence: 0
+        };
+
+        console.warn('[Analysis] Using basic fallback analysis');
+        
+        // Basic heuristics for common profile photo patterns
+        const img = profileImg;
+        const alt = img.alt || '';
+        const src = img.src || '';
+        
+        // Check alt text and src for obvious indicators
+        const indicators = {
+            sports: ['sport', 'football', 'soccer', 'basketball', 'team', 'jersey', 'uniform'],
+            politics: ['politics', 'flag', 'government', 'minister', 'president', 'politician'],
+            vehicles: ['car', 'auto', 'motorcycle', 'bike', 'vehicle']
+        };
+
+        const text = (alt + ' ' + src).toLowerCase();
+        
+        for (const [category, terms] of Object.entries(indicators)) {
+            for (const term of terms) {
+                if (text.includes(term)) {
+                    const relatedKeywords = this.keywords.filter(keyword =>
+                        this.isKeywordRelatedToCategory(keyword.toLowerCase(), category)
+                    );
+                    
+                    if (relatedKeywords.length > 0) {
+                        analysis.shouldBlock = true;
+                        analysis.matchedKeywords = relatedKeywords;
+                        analysis.confidence = 0.4; // Lower confidence for basic analysis
+                        break;
+                    }
+                }
+            }
+        }
+
+        return analysis;
     }
 
     analyzeImageColors(ctx, width, height) {
@@ -501,6 +769,14 @@ class ProfilePhotoFilter {
                 sendResponse({ blockedCount: this.blockedCount });
                 break;
                 
+            case 'getModelStatus':
+                sendResponse({ 
+                    modelReady: this.modelReady,
+                    modelLoading: this.modelLoading,
+                    hasTensorFlow: !!window.tf
+                });
+                break;
+                
             default:
                 sendResponse({ success: false, error: 'Unknown action' });
         }
@@ -511,6 +787,21 @@ class ProfilePhotoFilter {
             this.observer.disconnect();
             this.observer = null;
         }
+        
+        // Clean up TensorFlow model
+        if (this.tfModel && window.tf) {
+            try {
+                this.tfModel.dispose();
+                this.tfModel = null;
+                console.log('[TensorFlow] Model disposed');
+            } catch (error) {
+                console.error('[TensorFlow] Error disposing model:', error);
+            }
+        }
+        
+        this.modelReady = false;
+        this.modelLoading = false;
+        
         console.log('Profile Photo Filter: Cleaned up');
     }
 }
