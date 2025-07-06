@@ -1,0 +1,27 @@
+// Background script for Profile Photo Filter
+chrome.runtime.onInstalled.addListener(function() {
+    console.log('Profile Photo Filter installed');
+    
+    // Set default settings
+    chrome.storage.sync.set({
+        filterEnabled: true,
+        keywords: [],
+        blockedCount: 0
+    });
+});
+
+// Handle messages from content script
+chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
+    if (request.action === 'updateBlockedCount') {
+        chrome.storage.sync.get(['blockedCount'], function(data) {
+            const newCount = (data.blockedCount || 0) + 1;
+            chrome.storage.sync.set({ blockedCount: newCount });
+            sendResponse({ success: true, newCount: newCount });
+        });
+        return true; // Keep the message channel open for async response
+    }
+    
+    if (request.action === 'logBlock') {
+        console.log('Profile blocked:', request.details);
+    }
+});

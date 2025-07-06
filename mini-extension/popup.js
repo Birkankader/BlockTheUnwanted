@@ -1,0 +1,156 @@
+// Popup functionality for Profile Photo Filter
+document.addEventListener('DOMContentLoaded', function() {
+    const enableFilterToggle = document.getElementById('enableFilter');
+    const keywordInput = document.getElementById('keywordInput');
+    const addKeywordBtn = document.getElementById('addKeyword');
+    const keywordList = document.getElementById('keywordList');
+    const blockedCountSpan = document.getElementById('blockedCount');
+    const keywordCountSpan = document.getElementById('keywordCount');
+    const clearStatsBtn = document.getElementById('clearStats');
+
+    // Load settings from storage
+    loadSettings();
+
+    // Event listeners
+    enableFilterToggle.addEventListener('click', toggleFilter);
+    addKeywordBtn.addEventListener('click', addKeyword);
+    keywordInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            addKeyword();
+        }
+    });
+    clearStatsBtn.addEventListener('click', clearStats);
+
+    async function loadSettings() {
+        try {
+            const data = await chrome.storage.sync.get(['filterEnabled', 'keywords', 'blockedCount']);
+            
+            // Set filter toggle
+            const filterEnabled = data.filterEnabled !== false; // Default to true
+            enableFilterToggle.classList.toggle('active', filterEnabled);
+            
+            // Load keywords
+            const keywords = data.keywords || [];
+            displayKeywords(keywords);
+            keywordCountSpan.textContent = keywords.length;
+            
+            // Load blocked count
+            blockedCountSpan.textContent = data.blockedCount || 0;
+        } catch (error) {
+            console.error('Error loading settings:', error);
+        }
+    }
+
+    async function toggleFilter() {
+        const isActive = enableFilterToggle.classList.contains('active');
+        const newState = !isActive;
+        
+        enableFilterToggle.classList.toggle('active', newState);
+        
+        await chrome.storage.sync.set({ filterEnabled: newState });
+        
+        // Notify content script
+        chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
+            chrome.tabs.sendMessage(tabs[0].id, {
+                action: 'updateFilterState',
+                enabled: newState
+            });
+        });
+    }
+
+    async function addKeyword() {
+        const keyword = keywordInput.value.trim().toLowerCase();
+        if (!keyword) return;
+        
+        try {
+            const data = await chrome.storage.sync.get(['keywords']);
+            const keywords = data.keywords || [];
+            
+            if (!keywords.includes(keyword)) {
+                keywords.push(keyword);
+                await chrome.storage.sync.set({ keywords: keywords });
+                
+                displayKeywords(keywords);
+                keywordCountSpan.textContent = keywords.length;
+                
+                // Notify content script
+                chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
+                    chrome.tabs.sendMessage(tabs[0].id, {
+                        action: 'updateKeywords',
+                        keywords: keywords
+                    });
+                });
+            }
+            
+            keywordInput.value = '';
+        } catch (error) {
+            console.error('Error adding keyword:', error);
+        }
+    }
+
+    async function removeKeyword(keyword) {
+        try {
+            const data = await chrome.storage.sync.get(['keywords']);
+            const keywords = data.keywords || [];
+            
+            const updatedKeywords = keywords.filter(k => k !== keyword);
+            await chrome.storage.sync.set({ keywords: updatedKeywords });
+            
+            displayKeywords(updatedKeywords);
+            keywordCountSpan.textContent = updatedKeywords.length;
+            
+            // Notify content script
+            chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
+                chrome.tabs.sendMessage(tabs[0].id, {
+                    action: 'updateKeywords',
+                    keywords: updatedKeywords
+                });
+            });
+        } catch (error) {
+            console.error('Error removing keyword:', error);
+        }
+    }
+
+    function displayKeywords(keywords) {
+        keywordList.innerHTML = '';
+        
+        keywords.forEach(keyword => {
+            const keywordItem = document.createElement('div');
+            keywordItem.className = 'keyword-item';
+            
+            keywordItem.innerHTML = `
+                <span class="keyword-text">${keyword}</span>
+                <button class="remove-btn" data-keyword="${keyword}">Sil</button>
+            `;
+            
+            keywordItem.querySelector('.remove-btn').addEventListener('click', function() {
+                removeKeyword(keyword);
+            });
+            
+            keywordList.appendChild(keywordItem);
+        });
+    }
+
+    async function clearStats() {
+        await chrome.storage.sync.set({ blockedCount: 0 });
+        blockedCountSpan.textContent = '0';
+        
+        // Notify content script
+        chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
+            chrome.tabs.sendMessage(tabs[0].id, {
+                action: 'clearStats'
+            });
+        });
+    }
+
+    // Update stats when popup is opened
+    chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
+        chrome.tabs.sendMessage(tabs[0].id, {
+            action: 'getStats'
+        }, function(response) {
+            if (response && response.blockedCount !== undefined) {
+                blockedCountSpan.textContent = response.blockedCount;
+            }
+        });
+    });
+});
