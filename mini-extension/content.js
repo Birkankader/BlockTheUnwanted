@@ -20,6 +20,11 @@ class ProfilePhotoFilter {
         this.tfModel = null;
         this.modelLoading = false;
         this.modelReady = false;
+        this.modelLoadingProgress = {
+            stage: 'idle',
+            progress: 0,
+            message: 'Model hazır değil'
+        };
         
         this.init();
     }
@@ -70,23 +75,61 @@ class ProfilePhotoFilter {
         
         try {
             this.modelLoading = true;
-            console.log('[TensorFlow] Loading MobileNet model...');
+            this.updateModelProgress('library', 10, 'TensorFlow.js kütüphanesi yükleniyor...');
+            console.log('[TensorFlow] Starting model initialization...');
             
             // Load TensorFlow.js and MobileNet dynamically
             await this.loadTensorFlowLibrary();
+            this.updateModelProgress('library-loaded', 30, 'TensorFlow.js yüklendi, model indiriliyor...');
             
-            // Load MobileNet model
-            this.tfModel = await tf.loadLayersModel('https://storage.googleapis.com/tfjs-models/tfjs/mobilenet_v1_0.25_224/model.json');
+            // Load MobileNet model with multiple fallback URLs
+            const modelUrls = [
+                'https://storage.googleapis.com/tfjs-models/tfjs/mobilenet_v1_0.25_224/model.json',
+                'https://tfhub.dev/google/tfjs-model/imagenet/mobilenet_v1_025_224/classification/3/default/1/model.json?tfjs-format=file'
+            ];
+            
+            let modelLoaded = false;
+            let lastError = null;
+            
+            for (const [index, modelUrl] of modelUrls.entries()) {
+                try {
+                    this.updateModelProgress('downloading', 40 + (index * 20), `Model indiriliyor... (${index + 1}/${modelUrls.length})`);
+                    console.log(`[TensorFlow] Attempting to load model from: ${modelUrl}`);
+                    
+                    this.tfModel = await tf.loadLayersModel(modelUrl);
+                    modelLoaded = true;
+                    console.log(`[TensorFlow] Model loaded successfully from URL ${index + 1}`);
+                    break;
+                } catch (error) {
+                    console.warn(`[TensorFlow] Failed to load from URL ${index + 1}:`, error);
+                    lastError = error;
+                    continue;
+                }
+            }
+            
+            if (!modelLoaded) {
+                throw new Error(`Failed to load model from all URLs. Last error: ${lastError?.message}`);
+            }
+            
+            this.updateModelProgress('warming', 90, 'Model ısınıyor...');
+            
+            // Warm up the model with a dummy prediction
+            await this.warmUpModel();
             
             this.modelReady = true;
             this.modelLoading = false;
+            this.updateModelProgress('ready', 100, 'Model hazır! ✓');
             
-            console.log('[TensorFlow] MobileNet model loaded successfully');
+            console.log('[TensorFlow] MobileNet model fully initialized and ready');
             
         } catch (error) {
             console.error('[TensorFlow] Failed to load model:', error);
             this.modelLoading = false;
             this.modelReady = false;
+            this.updateModelProgress('error', 0, `Hata: ${error.message}`);
+            
+            // Notify user about the error
+            this.notifyModelError(error);
         }
     }
 
@@ -109,6 +152,84 @@ class ProfilePhotoFilter {
             };
             document.head.appendChild(script);
         });
+    }
+
+    updateModelProgress(stage, progress, message) {
+        this.modelLoadingProgress = {
+            stage,
+            progress,
+            message
+        };
+        
+        console.log(`[TensorFlow Progress] ${stage}: ${progress}% - ${message}`);
+        
+        // Notify popup if it's open
+        this.notifyPopupModelProgress();
+    }
+
+    notifyPopupModelProgress() {
+        // Try to send progress update to popup
+        try {
+            chrome.runtime.sendMessage({
+                action: 'modelProgressUpdate',
+                progress: this.modelLoadingProgress
+            }, (response) => {
+                // Ignore response, this is just a notification
+                if (chrome.runtime.lastError) {
+                    // Popup might not be open, that's okay
+                }
+            });
+        } catch (error) {
+            // Popup not available, that's okay
+        }
+    }
+
+    async warmUpModel() {
+        if (!this.tfModel || !window.tf) return;
+        
+        try {
+            console.log('[TensorFlow] Warming up model...');
+            
+            // Create a dummy 224x224 image tensor
+            const dummyInput = tf.randomNormal([1, 224, 224, 3]);
+            
+            // Run a prediction to warm up the model
+            const prediction = this.tfModel.predict(dummyInput);
+            
+            // Get the result to ensure computation completes
+            await prediction.data();
+            
+            // Clean up
+            dummyInput.dispose();
+            prediction.dispose();
+            
+            console.log('[TensorFlow] Model warm-up completed');
+        } catch (error) {
+            console.warn('[TensorFlow] Model warm-up failed:', error);
+            // Don't throw here, warm-up failure shouldn't prevent model usage
+        }
+    }
+
+    notifyModelError(error) {
+        console.error('[TensorFlow] Model error notification:', error);
+        
+        // Try to notify background script
+        try {
+            chrome.runtime.sendMessage({
+                action: 'modelError',
+                error: {
+                    message: error.message,
+                    stack: error.stack,
+                    timestamp: new Date().toISOString()
+                }
+            }, (response) => {
+                if (chrome.runtime.lastError) {
+                    console.warn('[TensorFlow] Could not notify background script of error');
+                }
+            });
+        } catch (sendError) {
+            console.warn('[TensorFlow] Failed to send error notification:', sendError);
+        }
     }
 
     setupObserver() {
@@ -412,21 +533,28 @@ class ProfilePhotoFilter {
 
     async prepareImageForTensorFlow(profileImg) {
         try {
-            // Create a new image element to avoid CORS issues
+            // Create a new image element 
             const img = new Image();
-            img.crossOrigin = 'anonymous';
             
             return new Promise((resolve) => {
                 img.onload = () => {
                     try {
+                        // Check if image loaded properly
+                        if (img.naturalWidth === 0 || img.naturalHeight === 0) {
+                            console.warn('[TensorFlow] Image has invalid dimensions');
+                            resolve(null);
+                            return;
+                        }
+                        
                         // Create tensor from image (224x224 for MobileNet)
+                        // MobileNet expects input normalized to [0, 1]
                         const tensor = tf.browser.fromPixels(img)
                             .resizeNearestNeighbor([224, 224])
                             .toFloat()
-                            .div(127.5)
-                            .sub(1)
+                            .div(255.0)  // Normalize to [0, 1] for MobileNet
                             .expandDims();
                         
+                        console.log('[TensorFlow] Image tensor created successfully');
                         resolve(tensor);
                     } catch (error) {
                         console.error('[TensorFlow] Error creating tensor:', error);
@@ -434,13 +562,35 @@ class ProfilePhotoFilter {
                     }
                 };
                 
-                img.onerror = () => {
-                    console.warn('[TensorFlow] Image load failed');
+                const originalOnload = img.onload;
+                const originalOnerror = img.onerror;
+                
+                // Set a timeout for image loading
+                const loadTimeout = setTimeout(() => {
+                    console.warn('[TensorFlow] Image load timeout');
+                    resolve(null);
+                }, 10000); // 10 second timeout
+                
+                img.onload = () => {
+                    clearTimeout(loadTimeout);
+                    originalOnload();
+                };
+                
+                img.onerror = (error) => {
+                    clearTimeout(loadTimeout);
+                    console.warn('[TensorFlow] Image load failed:', error);
                     resolve(null);
                 };
                 
-                // Try to load the image
-                img.src = profileImg.src;
+                // Try to load the image with CORS first, fallback without
+                try {
+                    img.crossOrigin = 'anonymous';
+                    img.src = profileImg.src;
+                } catch (corsError) {
+                    console.warn('[TensorFlow] CORS failed, trying without crossOrigin');
+                    img.crossOrigin = null;
+                    img.src = profileImg.src;
+                }
             });
         } catch (error) {
             console.error('[TensorFlow] Image preparation failed:', error);
@@ -773,7 +923,16 @@ class ProfilePhotoFilter {
                 sendResponse({ 
                     modelReady: this.modelReady,
                     modelLoading: this.modelLoading,
-                    hasTensorFlow: !!window.tf
+                    hasTensorFlow: !!window.tf,
+                    progress: this.modelLoadingProgress
+                });
+                break;
+                
+            case 'getModelProgress':
+                sendResponse({
+                    progress: this.modelLoadingProgress,
+                    modelReady: this.modelReady,
+                    modelLoading: this.modelLoading
                 });
                 break;
                 

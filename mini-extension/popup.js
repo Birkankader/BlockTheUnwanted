@@ -9,6 +9,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const clearStatsBtn = document.getElementById('clearStats');
     const modelStatusDiv = document.getElementById('modelStatus');
     const modelStatusText = document.getElementById('modelStatusText');
+    const modelProgressContainer = document.getElementById('modelProgressContainer');
+    const modelProgressBar = document.getElementById('modelProgressBar');
+    const modelProgressText = document.getElementById('modelProgressText');
 
     // Load settings from storage
     loadSettings();
@@ -204,8 +207,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             });
             
-            // Update model status
-            updateModelStatus(tabs[0].id);
+            // Start model status polling
+            startModelStatusPolling(tabs[0].id);
         }
     });
 
@@ -215,27 +218,94 @@ document.addEventListener('DOMContentLoaded', function() {
         }, function(response) {
             if (chrome.runtime.lastError) {
                 console.error('Error getting model status:', chrome.runtime.lastError);
-                modelStatusText.textContent = 'Durum alınamadı';
-                modelStatusDiv.style.background = '#f8d7da';
-                modelStatusDiv.style.color = '#721c24';
+                showModelError('Durum alınamadı');
                 return;
             }
             
             if (response) {
-                if (response.modelReady) {
-                    modelStatusText.textContent = 'TensorFlow MobileNet Hazır ✓';
-                    modelStatusDiv.style.background = '#d4edda';
-                    modelStatusDiv.style.color = '#155724';
-                } else if (response.modelLoading) {
-                    modelStatusText.textContent = 'TensorFlow Model Yükleniyor...';
-                    modelStatusDiv.style.background = '#fff3cd';
-                    modelStatusDiv.style.color = '#856404';
-                } else {
-                    modelStatusText.textContent = 'Basit Analiz Modu';
-                    modelStatusDiv.style.background = '#f8d7da';
-                    modelStatusDiv.style.color = '#721c24';
-                }
+                updateModelUI(response);
             }
         });
     }
+
+    function updateModelUI(response) {
+        const { modelReady, modelLoading, progress } = response;
+        
+        if (modelReady) {
+            showModelReady();
+        } else if (modelLoading) {
+            showModelLoading(progress);
+        } else {
+            showModelFallback();
+        }
+    }
+
+    function showModelReady() {
+        modelStatusText.textContent = 'TensorFlow MobileNet Hazır ✓';
+        modelStatusDiv.style.background = '#d4edda';
+        modelStatusDiv.style.color = '#155724';
+        modelProgressContainer.style.display = 'none';
+    }
+
+    function showModelLoading(progress) {
+        if (progress) {
+            modelStatusText.textContent = `AI Model Yükleniyor... (${progress.progress}%)`;
+            modelProgressContainer.style.display = 'block';
+            modelProgressBar.style.width = `${progress.progress}%`;
+            modelProgressText.textContent = progress.message;
+            
+            // Color-code progress bar
+            if (progress.progress < 30) {
+                modelProgressBar.style.background = '#ffc107'; // yellow
+            } else if (progress.progress < 80) {
+                modelProgressBar.style.background = '#17a2b8'; // blue
+            } else {
+                modelProgressBar.style.background = '#28a745'; // green
+            }
+        } else {
+            modelStatusText.textContent = 'TensorFlow Model Yükleniyor...';
+            modelProgressContainer.style.display = 'none';
+        }
+        
+        modelStatusDiv.style.background = '#fff3cd';
+        modelStatusDiv.style.color = '#856404';
+    }
+
+    function showModelFallback() {
+        modelStatusText.textContent = 'Basit Analiz Modu';
+        modelStatusDiv.style.background = '#f8d7da';
+        modelStatusDiv.style.color = '#721c24';
+        modelProgressContainer.style.display = 'none';
+    }
+
+    function showModelError(message) {
+        modelStatusText.textContent = message;
+        modelStatusDiv.style.background = '#f8d7da';
+        modelStatusDiv.style.color = '#721c24';
+        modelProgressContainer.style.display = 'none';
+    }
+
+    // Poll for model status updates every 2 seconds
+    let modelStatusInterval;
+    function startModelStatusPolling(tabId) {
+        // Clear any existing interval
+        if (modelStatusInterval) {
+            clearInterval(modelStatusInterval);
+        }
+        
+        // Initial update
+        updateModelStatus(tabId);
+        
+        // Set up polling
+        modelStatusInterval = setInterval(() => {
+            updateModelStatus(tabId);
+        }, 2000);
+    }
+
+    // Stop polling when popup closes
+    window.addEventListener('beforeunload', () => {
+        if (modelStatusInterval) {
+            clearInterval(modelStatusInterval);
+        }
+    });
 });

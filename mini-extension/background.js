@@ -23,5 +23,18 @@ chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
     
     if (request.action === 'logBlock') {
         console.log('Profile blocked:', request.details);
+        return true;
+    }
+    
+    if (request.action === 'modelError') {
+        console.error('TensorFlow Model Error:', request.error);
+        // Could implement user notification here if needed
+        return true;
+    }
+    
+    if (request.action === 'modelProgressUpdate') {
+        console.log('Model Progress:', request.progress);
+        // Progress updates don't need response
+        return true;
     }
 });
