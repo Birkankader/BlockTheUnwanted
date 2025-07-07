@@ -38,15 +38,26 @@ chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
         return true;
     }
     
-    if (request.action === 'modelError') {
-        console.error('TensorFlow Model Error:', request.error);
+    if (request.action === 'engineError') {
+        console.error('Local Engine Error:', request.error);
         // Could implement user notification here if needed
         return true;
     }
     
-    if (request.action === 'modelProgressUpdate') {
-        console.log('Model Progress:', request.progress);
+    if (request.action === 'engineProgressUpdate') {
+        console.log('Engine Progress:', request.progress);
         // Progress updates don't need response
+        return true;
+    }
+    
+    // Legacy support for old action names
+    if (request.action === 'modelError') {
+        console.error('Model Error (Legacy):', request.error);
+        return true;
+    }
+    
+    if (request.action === 'modelProgressUpdate') {
+        console.log('Model Progress (Legacy):', request.progress);
         return true;
     }
 });

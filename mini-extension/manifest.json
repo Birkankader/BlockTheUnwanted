@@ -1,15 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Profile Photo Filter",
-  "version": "1.3.1",
-  "description": "Block unwanted profile photos based on content analysis - works completely locally",
+  "version": "1.4.0",
+  "description": "Block unwanted profile photos with local AI analysis - fully offline, no external dependencies",
   
   "permissions": ["activeTab", "storage"],
   "host_permissions": [
     "https://twitter.com/*",
-    "https://x.com/*",
-    "https://cdn.jsdelivr.net/*",
-    "https://storage.googleapis.com/*"
+    "https://x.com/*"
   ],
 
   "background": {

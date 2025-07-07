@@ -16,14 +16,14 @@ class ProfilePhotoFilter {
             visualAnalysis: true      // ENABLED: Profile photo visual analysis only
         };
         
-        // TensorFlow.js model state
-        this.tfModel = null;
-        this.modelLoading = false;
-        this.modelReady = false;
-        this.modelLoadingProgress = {
+        // Local AI analysis state
+        this.analysisEngine = null;
+        this.engineLoading = false;
+        this.engineReady = false;
+        this.engineProgress = {
             stage: 'idle',
             progress: 0,
-            message: 'Model hazır değil'
+            message: 'Yerel analiz motoru hazır'
         };
         
         this.init();
@@ -36,7 +36,7 @@ class ProfilePhotoFilter {
         await this.loadSettings();
         
         // Initialize TensorFlow.js model
-        await this.initializeTensorFlowModel();
+        await this.initializeLocalEngine();
         
         // Set up mutation observer
         this.setupObserver();
@@ -70,133 +70,119 @@ class ProfilePhotoFilter {
         }
     }
 
-    async initializeTensorFlowModel() {
-        if (this.modelLoading || this.modelReady) return;
+    async initializeLocalEngine() {
+        if (this.engineLoading || this.engineReady) return;
         
         try {
-            this.modelLoading = true;
-            this.updateModelProgress('library', 10, 'TensorFlow.js kütüphanesi yükleniyor...');
-            console.log('[TensorFlow] Starting model initialization...');
+            this.engineLoading = true;
+            this.updateEngineProgress('initializing', 10, 'Yerel analiz motoru başlatılıyor...');
+            console.log('[LocalEngine] Starting local analysis engine...');
             
-            // Load TensorFlow.js and MobileNet dynamically
-            await this.loadTensorFlowLibrary();
-            this.updateModelProgress('library-loaded', 30, 'TensorFlow.js yüklendi, model indiriliyor...');
+            // Initialize pattern detection databases
+            this.updateEngineProgress('patterns', 30, 'Pattern veritabanı yükleniyor...');
+            this.initializePatternDatabase();
             
-            // Load MobileNet model with multiple fallback URLs
-            const modelUrls = [
-                'https://storage.googleapis.com/tfjs-models/tfjs/mobilenet_v1_0.25_224/model.json',
-                'https://tfhub.dev/google/tfjs-model/imagenet/mobilenet_v1_025_224/classification/3/default/1/model.json?tfjs-format=file'
-            ];
+            // Initialize color analysis engine
+            this.updateEngineProgress('colors', 50, 'Renk analizi motoru hazırlanıyor...');
+            this.initializeColorAnalysis();
             
-            let modelLoaded = false;
-            let lastError = null;
+            // Initialize text analysis
+            this.updateEngineProgress('text', 70, 'Metin analizi hazırlanıyor...');
+            this.initializeTextAnalysis();
             
-            for (const [index, modelUrl] of modelUrls.entries()) {
-                try {
-                    this.updateModelProgress('downloading', 40 + (index * 20), `Model indiriliyor... (${index + 1}/${modelUrls.length})`);
-                    console.log(`[TensorFlow] Attempting to load model from: ${modelUrl}`);
-                    
-                    this.tfModel = await tf.loadLayersModel(modelUrl);
-                    modelLoaded = true;
-                    console.log(`[TensorFlow] Model loaded successfully from URL ${index + 1}`);
-                    break;
-                } catch (error) {
-                    console.warn(`[TensorFlow] Failed to load from URL ${index + 1}:`, error);
-                    lastError = error;
-                    continue;
-                }
-            }
+            // Warm up the engine
+            this.updateEngineProgress('warming', 90, 'Motor ısınıyor...');
+            await this.warmUpEngine();
             
-            if (!modelLoaded) {
-                throw new Error(`Failed to load model from all URLs. Last error: ${lastError?.message}`);
-            }
+            this.engineReady = true;
+            this.engineLoading = false;
+            this.updateEngineProgress('ready', 100, 'Yerel analiz motoru hazır! ✓');
             
-            this.updateModelProgress('warming', 90, 'Model ısınıyor...');
-            
-            // Warm up the model with a dummy prediction
-            await this.warmUpModel();
-            
-            this.modelReady = true;
-            this.modelLoading = false;
-            this.updateModelProgress('ready', 100, 'Model hazır! ✓');
-            
-            console.log('[TensorFlow] MobileNet model fully initialized and ready');
+            console.log('[LocalEngine] Local analysis engine fully initialized and ready');
             
         } catch (error) {
-            console.error('[TensorFlow] Failed to load model:', error);
-            this.modelLoading = false;
-            this.modelReady = false;
-            this.updateModelProgress('error', 0, `Hata: ${error.message}`);
+            console.error('[LocalEngine] Failed to initialize engine:', error);
+            this.engineLoading = false;
+            this.engineReady = false;
+            this.updateEngineProgress('error', 0, `Hata: ${error.message}`);
             
             // Notify user about the error
-            this.notifyModelError(error);
+            this.notifyEngineError(error);
         }
     }
 
-    async loadTensorFlowLibrary() {
-        // Check if TensorFlow.js is already loaded and ready
-        if (window.tf && typeof window.tf.loadLayersModel === 'function') {
-            console.log('[TensorFlow] Library already available');
-            return;
-        }
+    initializePatternDatabase() {
+        // Local pattern recognition database
+        this.patternDatabase = {
+            sports: {
+                shapes: ['circle', 'oval', 'hexagon'], // Ball shapes
+                colors: ['green', 'white', 'black', 'orange'], // Common sports colors
+                patterns: ['stripes', 'panels', 'lines'], // Ball patterns
+                keywords: ['ball', 'sport', 'game', 'team', 'jersey', 'uniform', 'stadium']
+            },
+            politics: {
+                shapes: ['rectangle', 'star', 'triangle'], // Flag shapes
+                colors: ['red', 'blue', 'yellow', 'white'], // Flag colors
+                patterns: ['stripes', 'stars', 'crosses'], // Flag patterns
+                keywords: ['flag', 'politics', 'government', 'election', 'party', 'minister']
+            },
+            vehicles: {
+                shapes: ['rectangle', 'circle', 'square'], // Car shapes
+                colors: ['black', 'white', 'silver', 'red', 'blue'], // Car colors
+                patterns: ['lines', 'curves', 'edges'], // Car features
+                keywords: ['car', 'auto', 'vehicle', 'motor', 'drive', 'wheel']
+            }
+        };
         
-        return new Promise((resolve, reject) => {
-            const script = document.createElement('script');
-            script.src = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.15.0/dist/tf.min.js';
-            
-            // Set a timeout for library loading
-            const loadTimeout = setTimeout(() => {
-                console.error('[TensorFlow] Library load timeout');
-                reject(new Error('TensorFlow.js load timeout'));
-            }, 30000); // 30 second timeout
-            
-            script.onload = () => {
-                clearTimeout(loadTimeout);
-                
-                // Wait a bit for TensorFlow to fully initialize
-                const checkTensorFlow = () => {
-                    if (window.tf && typeof window.tf.loadLayersModel === 'function') {
-                        console.log('[TensorFlow] Library loaded and ready');
-                        resolve();
-                    } else {
-                        // Check again after a short delay
-                        setTimeout(checkTensorFlow, 100);
-                    }
-                };
-                
-                // Give TensorFlow a moment to initialize
-                setTimeout(checkTensorFlow, 100);
-            };
-            
-            script.onerror = () => {
-                clearTimeout(loadTimeout);
-                console.error('[TensorFlow] Failed to load library');
-                reject(new Error('Failed to load TensorFlow.js'));
-            };
-            
-            document.head.appendChild(script);
-        });
+        console.log('[LocalEngine] Pattern database initialized');
     }
 
-    updateModelProgress(stage, progress, message) {
-        this.modelLoadingProgress = {
+    initializeColorAnalysis() {
+        // Color analysis configuration
+        this.colorAnalysis = {
+            dominantColorThreshold: 0.3,
+            similarityThreshold: 0.7,
+            sampleRate: 10, // Every 10th pixel
+            colorGroups: {
+                sports: ['#00FF00', '#FFFFFF', '#000000', '#FFA500'], // Green, white, black, orange
+                politics: ['#FF0000', '#0000FF', '#FFFF00', '#FFFFFF'], // Red, blue, yellow, white
+                vehicles: ['#000000', '#FFFFFF', '#C0C0C0', '#FF0000']  // Black, white, silver, red
+            }
+        };
+        
+        console.log('[LocalEngine] Color analysis initialized');
+    }
+
+    initializeTextAnalysis() {
+        // Enhanced text analysis patterns
+        this.textPatterns = {
+            sports: /\b(futbol|football|soccer|basketball|tenis|tennis|spor|sport|takım|team|forma|jersey|maç|match|oyun|game|lig|league|cup|kupa)\b/gi,
+            politics: /\b(siyaset|politics|politik|government|hükümet|parti|party|seçim|election|minister|bakan|başkan|president|devlet|state)\b/gi,
+            vehicles: /\b(araba|car|otomobil|auto|vehicle|araç|motor|motorcycle|bisiklet|bike|bicycle|drive|sürücü|driver)\b/gi
+        };
+        
+        console.log('[LocalEngine] Text analysis initialized');
+    }
+
+    updateEngineProgress(stage, progress, message) {
+        this.engineProgress = {
             stage,
             progress,
             message
         };
         
-        console.log(`[TensorFlow Progress] ${stage}: ${progress}% - ${message}`);
+        console.log(`[LocalEngine Progress] ${stage}: ${progress}% - ${message}`);
         
         // Notify popup if it's open
-        this.notifyPopupModelProgress();
+        this.notifyPopupEngineProgress();
     }
 
-    notifyPopupModelProgress() {
+    notifyPopupEngineProgress() {
         // Try to send progress update to popup
         try {
             chrome.runtime.sendMessage({
-                action: 'modelProgressUpdate',
-                progress: this.modelLoadingProgress
+                action: 'engineProgressUpdate',
+                progress: this.engineProgress
             }, (response) => {
                 // Ignore response, this is just a notification
                 if (chrome.runtime.lastError) {
@@ -208,39 +194,45 @@ class ProfilePhotoFilter {
         }
     }
 
-    async warmUpModel() {
-        if (!this.tfModel || !window.tf) return;
-        
+    async warmUpEngine() {
         try {
-            console.log('[TensorFlow] Warming up model...');
+            console.log('[LocalEngine] Warming up analysis engine...');
             
-            // Create a dummy 224x224 image tensor
-            const dummyInput = tf.randomNormal([1, 224, 224, 3]);
+            // Test color analysis with dummy data
+            const dummyImageData = {
+                data: new Uint8ClampedArray(4 * 100 * 100), // 100x100 image
+                width: 100,
+                height: 100
+            };
             
-            // Run a prediction to warm up the model
-            const prediction = this.tfModel.predict(dummyInput);
+            // Fill with test colors
+            for (let i = 0; i < dummyImageData.data.length; i += 4) {
+                dummyImageData.data[i] = 255;     // R
+                dummyImageData.data[i + 1] = 0;   // G
+                dummyImageData.data[i + 2] = 0;   // B
+                dummyImageData.data[i + 3] = 255; // A
+            }
             
-            // Get the result to ensure computation completes
-            await prediction.data();
+            // Test color analysis
+            this.analyzeColorsLocal(dummyImageData);
             
-            // Clean up
-            dummyInput.dispose();
-            prediction.dispose();
+            // Test pattern matching
+            this.matchPatterns('test sports football');
             
-            console.log('[TensorFlow] Model warm-up completed');
+            console.log('[LocalEngine] Engine warm-up completed');
         } catch (error) {
-            console.warn('[TensorFlow] Model warm-up failed:', error);
-            // Don't throw here, warm-up failure shouldn't prevent model usage
+            console.warn('[LocalEngine] Engine warm-up failed:', error);
+            // Don't throw here, warm-up failure shouldn't prevent engine usage
         }
     }
 
-    notifyModelError(error) {
-        console.error('[TensorFlow] Model error notification:', error);
+    notifyEngineError(error) {
+        console.error('[LocalEngine] Engine error notification:', error);
         
         // Try to notify background script
         try {
             chrome.runtime.sendMessage({
-                action: 'modelError',
+                action: 'engineError',
                 error: {
                     message: error.message,
                     stack: error.stack,
@@ -248,11 +240,11 @@ class ProfilePhotoFilter {
                 }
             }, (response) => {
                 if (chrome.runtime.lastError) {
-                    console.warn('[TensorFlow] Could not notify background script of error');
+                    console.warn('[LocalEngine] Could not notify background script of error');
                 }
             });
         } catch (sendError) {
-            console.warn('[TensorFlow] Failed to send error notification:', sendError);
+            console.warn('[LocalEngine] Failed to send error notification:', sendError);
         }
     }
 
@@ -508,11 +500,11 @@ class ProfilePhotoFilter {
         };
 
         try {
-            // Use TensorFlow.js model if available, otherwise fallback to basic analysis
-            if (this.modelReady && window.tf) {
-                return await this.analyzeImageWithTensorFlow(profileImg);
+            // Use local engine if available
+            if (this.engineReady) {
+                return await this.analyzeImageWithLocalEngine(profileImg);
             } else {
-                console.warn('[TensorFlow] Model not ready, using fallback analysis');
+                console.warn('[LocalEngine] Engine not ready, using basic analysis');
                 return await this.analyzeImageBasic(profileImg);
             }
         } catch (error) {
@@ -521,7 +513,7 @@ class ProfilePhotoFilter {
         }
     }
 
-    async analyzeImageWithTensorFlow(profileImg) {
+    async analyzeImageWithLocalEngine(profileImg) {
         const analysis = {
             shouldBlock: false,
             matchedKeywords: [],
@@ -529,194 +521,351 @@ class ProfilePhotoFilter {
         };
 
         try {
-            // Double-check that TensorFlow and model are ready
-            if (!window.tf || !this.tfModel) {
-                console.warn('[TensorFlow] TensorFlow or model not ready');
-                return analysis;
-            }
-
-            console.log('[TensorFlow] Analyzing profile image...');
+            console.log('[LocalEngine] Analyzing profile image...');
             
-            // Create and prepare image for TensorFlow
-            const tensorImg = await this.prepareImageForTensorFlow(profileImg);
-            if (!tensorImg) {
-                console.warn('[TensorFlow] Failed to prepare image');
+            // Extract image data for analysis
+            const imageData = await this.extractImageData(profileImg);
+            if (!imageData) {
+                console.warn('[LocalEngine] Failed to extract image data');
                 return analysis;
             }
 
-            // Verify tensor is valid before prediction
-            if (!tensorImg.shape || tensorImg.shape.length !== 4) {
-                console.warn('[TensorFlow] Invalid tensor shape');
-                tensorImg.dispose();
-                return analysis;
-            }
-
-            // Run prediction with additional safety checks
-            const predictions = this.tfModel.predict(tensorImg);
-            if (!predictions) {
-                console.warn('[TensorFlow] Prediction failed');
-                tensorImg.dispose();
-                return analysis;
-            }
-
-            const scores = await predictions.data();
+            // Perform color analysis
+            const colorAnalysis = this.analyzeColorsLocal(imageData);
             
-            // Clean up tensors
-            tensorImg.dispose();
-            predictions.dispose();
-
-            // Validate scores before analysis
-            if (!scores || scores.length === 0) {
-                console.warn('[TensorFlow] Invalid prediction scores');
-                return analysis;
-            }
-
-            // Analyze predictions for relevant content
-            const relevantDetections = this.analyzeModelPredictions(scores);
+            // Perform pattern analysis  
+            const patternAnalysis = this.analyzePatterns(profileImg);
             
-            console.log('[TensorFlow] Predictions:', relevantDetections);
+            // Combine analyses
+            const combinedScore = this.combineAnalysisResults(colorAnalysis, patternAnalysis);
+            
+            console.log('[LocalEngine] Analysis results:', combinedScore);
 
-            if (relevantDetections.detected) {
+            if (combinedScore.shouldBlock) {
                 analysis.shouldBlock = true;
-                analysis.matchedKeywords = relevantDetections.categories;
-                analysis.confidence = relevantDetections.confidence;
+                analysis.matchedKeywords = combinedScore.matchedKeywords;
+                analysis.confidence = combinedScore.confidence;
             }
 
             return analysis;
 
         } catch (error) {
-            console.error('[TensorFlow] Analysis failed:', error);
+            console.error('[LocalEngine] Analysis failed:', error);
             // Fallback to basic analysis on error
             return await this.analyzeImageBasic(profileImg);
         }
     }
 
-    async prepareImageForTensorFlow(profileImg) {
+    async extractImageData(profileImg) {
         try {
-            // Create a new image element 
-            const img = new Image();
+            console.log('[LocalEngine] Extracting image data...');
             
             return new Promise((resolve) => {
-                // Set a timeout for image loading
-                const loadTimeout = setTimeout(() => {
-                    console.warn('[TensorFlow] Image load timeout');
+                // Set a timeout for image processing
+                const processTimeout = setTimeout(() => {
+                    console.warn('[LocalEngine] Image processing timeout');
                     resolve(null);
-                }, 10000); // 10 second timeout
+                }, 5000); // 5 second timeout
                 
-                img.onload = () => {
-                    clearTimeout(loadTimeout);
-                    try {
-                        // Check if image loaded properly
-                        if (img.naturalWidth === 0 || img.naturalHeight === 0) {
-                            console.warn('[TensorFlow] Image has invalid dimensions');
-                            resolve(null);
-                            return;
-                        }
-                        
-                        // Create tensor from image (224x224 for MobileNet)
-                        // MobileNet expects input normalized to [0, 1]
-                        const tensor = tf.browser.fromPixels(img)
-                            .resizeNearestNeighbor([224, 224])
-                            .toFloat()
-                            .div(255.0)  // Normalize to [0, 1] for MobileNet
-                            .expandDims();
-                        
-                        console.log('[TensorFlow] Image tensor created successfully');
-                        resolve(tensor);
-                    } catch (error) {
-                        console.error('[TensorFlow] Error creating tensor:', error);
-                        resolve(null);
-                    }
-                };
-                
-                img.onerror = (error) => {
-                    clearTimeout(loadTimeout);
-                    console.warn('[TensorFlow] Image load failed:', error);
-                    resolve(null);
-                };
-                
-                // Try to load the image with CORS first, fallback without
                 try {
-                    img.crossOrigin = 'anonymous';
+                    // Create canvas to extract image data
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    
+                    // Create a new image element to avoid CORS issues
+                    const img = new Image();
+                    
+                    img.onload = () => {
+                        clearTimeout(processTimeout);
+                        try {
+                            // Check if image loaded properly
+                            if (img.naturalWidth === 0 || img.naturalHeight === 0) {
+                                console.warn('[LocalEngine] Image has invalid dimensions');
+                                resolve(null);
+                                return;
+                            }
+                            
+                            // Set canvas size (smaller for performance)
+                            const maxSize = 100; // 100x100 for performance
+                            const scale = Math.min(maxSize / img.naturalWidth, maxSize / img.naturalHeight);
+                            canvas.width = img.naturalWidth * scale;
+                            canvas.height = img.naturalHeight * scale;
+                            
+                            // Draw image to canvas
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                            
+                            // Extract image data
+                            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                            
+                            console.log('[LocalEngine] Image data extracted successfully');
+                            resolve(imageData);
+                            
+                        } catch (error) {
+                            console.error('[LocalEngine] Error extracting image data:', error);
+                            resolve(null);
+                        }
+                    };
+                    
+                    img.onerror = (error) => {
+                        clearTimeout(processTimeout);
+                        console.warn('[LocalEngine] Image load failed:', error);
+                        resolve(null);
+                    };
+                    
+                    // Try to load the image
                     img.src = profileImg.src;
-                } catch (corsError) {
-                    console.warn('[TensorFlow] CORS failed, trying without crossOrigin');
-                    img.crossOrigin = null;
-                    img.src = profileImg.src;
+                    
+                } catch (canvasError) {
+                    clearTimeout(processTimeout);
+                    console.error('[LocalEngine] Canvas creation failed:', canvasError);
+                    resolve(null);
                 }
             });
         } catch (error) {
-            console.error('[TensorFlow] Image preparation failed:', error);
+            console.error('[LocalEngine] Image data extraction failed:', error);
             return null;
         }
     }
 
-    analyzeModelPredictions(scores) {
-        // ImageNet class indices for relevant categories
-        const relevantClasses = {
-            // Sports related
-            soccer: [822], // soccer ball
-            tennis: [852], // tennis ball
-            basketball: [430], // basketball
-            baseball: [429], // baseball
-            football: [560, 561], // American football, rugby
-            
-            // Political/Flag related  
-            flagpole: [659], // flagpole
-            shield: [787], // shield
-            microphone: [509], // microphone
-            
-            // Team/Sports equipment
-            jersey: [610], // jersey
-            helmet: [507, 518], // crash helmet, football helmet
-            uniform: [849], // uniform
-            
-            // Vehicles (for car enthusiasts)
-            car: [407, 436, 511, 627, 656, 751, 817], // various car types
-            motorcycle: [665], // motorcycle
-            bicycle: [444], // bicycle
+    analyzeColorsLocal(imageData) {
+        const analysis = {
+            dominantColors: [],
+            colorScore: 0,
+            matchedCategories: []
         };
 
-        const detections = {
-            detected: false,
-            categories: [],
-            confidence: 0,
-            scores: []
-        };
+        try {
+            const data = imageData.data;
+            const colorCounts = {};
+            const totalPixels = imageData.width * imageData.height;
 
-        // Check each relevant category
-        for (const [category, indices] of Object.entries(relevantClasses)) {
-            for (const index of indices) {
-                const score = scores[index];
-                if (score > 0.3) { // 30% confidence threshold
-                    detections.detected = true;
-                    detections.categories.push(category);
-                    detections.scores.push({category, score, index});
-                    detections.confidence = Math.max(detections.confidence, score);
+            // Sample pixels (every 10th pixel for performance)
+            for (let i = 0; i < data.length; i += 40) { // 4 * 10 = 40
+                const r = data[i];
+                const g = data[i + 1];
+                const b = data[i + 2];
+                const a = data[i + 3];
+
+                if (a < 128) continue; // Skip transparent pixels
+
+                // Group colors into broader categories
+                const colorKey = this.categorizeColor(r, g, b);
+                colorCounts[colorKey] = (colorCounts[colorKey] || 0) + 1;
+            }
+
+            // Find dominant colors
+            const sortedColors = Object.entries(colorCounts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 5);
+
+            analysis.dominantColors = sortedColors.map(([color, count]) => ({
+                color,
+                percentage: (count / (totalPixels / 10)) * 100
+            }));
+
+            // Match against known color patterns
+            for (const [category, colors] of Object.entries(this.colorAnalysis.colorGroups)) {
+                const matches = analysis.dominantColors.filter(dominant =>
+                    colors.some(categoryColor => this.isColorSimilar(dominant.color, categoryColor))
+                );
+
+                if (matches.length >= 2) { // Need at least 2 matching colors
+                    analysis.matchedCategories.push(category);
+                    analysis.colorScore += matches.reduce((sum, match) => sum + match.percentage, 0);
                 }
+            }
+
+        } catch (error) {
+            console.error('[LocalEngine] Color analysis failed:', error);
+        }
+
+        return analysis;
+    }
+
+    analyzePatterns(profileImg) {
+        const analysis = {
+            detectedPatterns: [],
+            patternScore: 0,
+            matchedCategories: []
+        };
+
+        try {
+            // Analyze image properties
+            const context = this.extractProfileContext(profileImg);
+            
+            // Text-based pattern matching
+            const textContent = [
+                context.altText,
+                context.username,
+                context.displayName,
+                profileImg.getAttribute('title') || '',
+                profileImg.getAttribute('alt') || ''
+            ].join(' ').toLowerCase();
+
+            for (const [category, pattern] of Object.entries(this.textPatterns)) {
+                const matches = textContent.match(pattern);
+                if (matches && matches.length > 0) {
+                    analysis.detectedPatterns.push({
+                        category,
+                        matches: matches.length,
+                        confidence: Math.min(matches.length * 0.3, 1.0)
+                    });
+                    analysis.matchedCategories.push(category);
+                    analysis.patternScore += matches.length * 0.3;
+                }
+            }
+
+            // URL pattern analysis
+            const src = profileImg.src.toLowerCase();
+            for (const [category, keywords] of Object.entries(this.patternDatabase)) {
+                const urlMatches = keywords.keywords.filter(keyword => 
+                    src.includes(keyword.toLowerCase())
+                );
+                
+                if (urlMatches.length > 0) {
+                    analysis.detectedPatterns.push({
+                        category,
+                        matches: urlMatches.length,
+                        confidence: urlMatches.length * 0.2
+                    });
+                    if (!analysis.matchedCategories.includes(category)) {
+                        analysis.matchedCategories.push(category);
+                    }
+                    analysis.patternScore += urlMatches.length * 0.2;
+                }
+            }
+
+        } catch (error) {
+            console.error('[LocalEngine] Pattern analysis failed:', error);
+        }
+
+        return analysis;
+    }
+
+    combineAnalysisResults(colorAnalysis, patternAnalysis) {
+        const combined = {
+            shouldBlock: false,
+            matchedKeywords: [],
+            confidence: 0,
+            breakdown: {
+                color: colorAnalysis,
+                pattern: patternAnalysis
+            }
+        };
+
+        try {
+            // Combine matched categories
+            const allCategories = [...new Set([
+                ...colorAnalysis.matchedCategories,
+                ...patternAnalysis.matchedCategories
+            ])];
+
+            // Calculate combined confidence
+            const colorWeight = 0.4;
+            const patternWeight = 0.6;
+            
+            combined.confidence = Math.min(
+                (colorAnalysis.colorScore * colorWeight + patternAnalysis.patternScore * patternWeight) / 100,
+                1.0
+            );
+
+            // Check if any category matches user keywords
+            for (const category of allCategories) {
+                const relatedKeywords = this.keywords.filter(keyword =>
+                    this.isKeywordRelatedToCategory(keyword.toLowerCase(), category)
+                );
+                
+                if (relatedKeywords.length > 0) {
+                    combined.matchedKeywords.push(...relatedKeywords);
+                    combined.shouldBlock = true;
+                }
+            }
+
+            // Minimum confidence threshold
+            if (combined.confidence < 0.3) {
+                combined.shouldBlock = false;
+            }
+
+            // Remove duplicates
+            combined.matchedKeywords = [...new Set(combined.matchedKeywords)];
+
+        } catch (error) {
+            console.error('[LocalEngine] Result combination failed:', error);
+        }
+
+        return combined;
+    }
+
+    categorizeColor(r, g, b) {
+        // Simple color categorization
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const diff = max - min;
+
+        // Grayscale check
+        if (diff < 30) {
+            if (max < 80) return 'black';
+            if (max > 200) return 'white';
+            return 'gray';
+        }
+
+        // Color detection
+        if (r > g && r > b) {
+            if (r > 200 && g < 100 && b < 100) return 'red';
+            if (r > 150 && g > 100 && b < 100) return 'orange';
+        }
+        
+        if (g > r && g > b) {
+            if (g > 150 && r < 100 && b < 100) return 'green';
+            if (g > 200 && r > 150 && b < 100) return 'yellow';
+        }
+        
+        if (b > r && b > g) {
+            if (b > 150 && r < 100 && g < 100) return 'blue';
+        }
+
+        return 'mixed';
+    }
+
+    isColorSimilar(color1, color2) {
+        // Simple color similarity check
+        const similarColors = {
+            'red': ['#FF0000', '#DC143C', '#B22222'],
+            'blue': ['#0000FF', '#4169E1', '#1E90FF'],
+            'green': ['#00FF00', '#32CD32', '#228B22'],
+            'yellow': ['#FFFF00', '#FFD700', '#FFA500'],
+            'white': ['#FFFFFF', '#F5F5F5', '#DCDCDC'],
+            'black': ['#000000', '#2F2F2F', '#404040']
+        };
+
+        for (const [colorName, hexValues] of Object.entries(similarColors)) {
+            if (color1 === colorName) {
+                return hexValues.includes(color2.toUpperCase());
             }
         }
 
-        // Match detected categories with user keywords
-        const matchedKeywords = [];
-        const userKeywords = this.keywords.map(k => k.toLowerCase());
-        
-        for (const category of detections.categories) {
-            // Check if any user keyword relates to detected category
-            const relatedKeywords = userKeywords.filter(keyword => {
-                return this.isKeywordRelatedToCategory(keyword, category);
-            });
-            matchedKeywords.push(...relatedKeywords);
+        return color1 === color2;
+    }
+
+    matchPatterns(text) {
+        const results = {
+            matches: [],
+            score: 0
+        };
+
+        for (const [category, pattern] of Object.entries(this.textPatterns)) {
+            const matches = text.match(pattern);
+            if (matches) {
+                results.matches.push({
+                    category,
+                    matchCount: matches.length,
+                    matchedTerms: matches
+                });
+                results.score += matches.length * 0.2;
+            }
         }
 
-        if (matchedKeywords.length > 0) {
-            detections.detected = true;
-            detections.categories = [...new Set(matchedKeywords)]; // Remove duplicates
-        } else {
-            detections.detected = false;
-        }
-
-        return detections;
+        return results;
     }
 
     isKeywordRelatedToCategory(keyword, category) {
@@ -974,18 +1123,18 @@ class ProfilePhotoFilter {
                 
             case 'getModelStatus':
                 sendResponse({ 
-                    modelReady: this.modelReady,
-                    modelLoading: this.modelLoading,
-                    hasTensorFlow: !!window.tf,
-                    progress: this.modelLoadingProgress
+                    modelReady: this.engineReady,
+                    modelLoading: this.engineLoading,
+                    hasEngine: true, // Always true for local engine
+                    progress: this.engineProgress
                 });
                 break;
                 
             case 'getModelProgress':
                 sendResponse({
-                    progress: this.modelLoadingProgress,
-                    modelReady: this.modelReady,
-                    modelLoading: this.modelLoading
+                    progress: this.engineProgress,
+                    modelReady: this.engineReady,
+                    modelLoading: this.engineLoading
                 });
                 break;
                 

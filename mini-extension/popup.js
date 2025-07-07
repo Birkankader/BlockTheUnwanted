@@ -259,7 +259,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function showModelReady() {
-        modelStatusText.textContent = 'TensorFlow MobileNet Hazır ✓';
+        modelStatusText.textContent = 'Yerel AI Motoru Hazır ✓';
         modelStatusDiv.style.background = '#d4edda';
         modelStatusDiv.style.color = '#155724';
         modelProgressContainer.style.display = 'none';
@@ -267,7 +267,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function showModelLoading(progress) {
         if (progress) {
-            modelStatusText.textContent = `AI Model Yükleniyor... (${progress.progress}%)`;
+            modelStatusText.textContent = `Yerel AI Motoru Başlatılıyor... (${progress.progress}%)`;
             modelProgressContainer.style.display = 'block';
             modelProgressBar.style.width = `${progress.progress}%`;
             modelProgressText.textContent = progress.message;
@@ -281,7 +281,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 modelProgressBar.style.background = '#28a745'; // green
             }
         } else {
-            modelStatusText.textContent = 'TensorFlow Model Yükleniyor...';
+            modelStatusText.textContent = 'Yerel AI Motoru Başlatılıyor...';
             modelProgressContainer.style.display = 'none';
         }
         
@@ -290,9 +290,9 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function showModelFallback() {
-        modelStatusText.textContent = 'Basit Analiz Modu';
-        modelStatusDiv.style.background = '#f8d7da';
-        modelStatusDiv.style.color = '#721c24';
+        modelStatusText.textContent = 'Basit Analiz Modu (Yerel)';
+        modelStatusDiv.style.background = '#d1ecf1';
+        modelStatusDiv.style.color = '#0c5460';
         modelProgressContainer.style.display = 'none';
     }
 
