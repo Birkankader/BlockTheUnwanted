@@ -14,9 +14,21 @@ chrome.runtime.onInstalled.addListener(function() {
 chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
     if (request.action === 'updateBlockedCount') {
         chrome.storage.sync.get(['blockedCount'], function(data) {
+            if (chrome.runtime.lastError) {
+                console.error('Error getting blocked count:', chrome.runtime.lastError);
+                sendResponse({ success: false, error: chrome.runtime.lastError.message });
+                return;
+            }
+            
             const newCount = (data.blockedCount || 0) + 1;
-            chrome.storage.sync.set({ blockedCount: newCount });
-            sendResponse({ success: true, newCount: newCount });
+            chrome.storage.sync.set({ blockedCount: newCount }, function() {
+                if (chrome.runtime.lastError) {
+                    console.error('Error setting blocked count:', chrome.runtime.lastError);
+                    sendResponse({ success: false, error: chrome.runtime.lastError.message });
+                } else {
+                    sendResponse({ success: true, newCount: newCount });
+                }
+            });
         });
         return true; // Keep the message channel open for async response
     }

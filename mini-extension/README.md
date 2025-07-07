@@ -114,7 +114,19 @@ Extension'ın detaylı analizi ve tüm düzeltmelerin listesi için:
 
 ## 📋 Sürüm Notları
 
-### v1.3.0 (Latest)
+### v1.3.1 (Latest) 🐛 BUG FIXES
+- ✅ Fixed 9 critical bugs (see [BUG_REPORT_AND_FIXES.md](./BUG_REPORT_AND_FIXES.md))
+- ✅ Event handler circular reference bug fixed
+- ✅ Storage error handling implemented  
+- ✅ Content script availability check
+- ✅ Memory leak in polling system fixed
+- ✅ DOM element race condition resolved
+- ✅ TensorFlow loading race condition fixed
+- ✅ Missing null checks added
+- ✅ Ping handler implemented
+- ✅ Manifest icon bug fixed
+
+### v1.3.0
 - ✅ Real-time model progress tracking
 - ✅ Multiple model URL fallback
 - ✅ Comprehensive error handling

@@ -134,22 +134,46 @@ class ProfilePhotoFilter {
     }
 
     async loadTensorFlowLibrary() {
-        // Check if TensorFlow.js is already loaded
-        if (window.tf) {
+        // Check if TensorFlow.js is already loaded and ready
+        if (window.tf && typeof window.tf.loadLayersModel === 'function') {
+            console.log('[TensorFlow] Library already available');
             return;
         }
         
         return new Promise((resolve, reject) => {
             const script = document.createElement('script');
             script.src = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.15.0/dist/tf.min.js';
+            
+            // Set a timeout for library loading
+            const loadTimeout = setTimeout(() => {
+                console.error('[TensorFlow] Library load timeout');
+                reject(new Error('TensorFlow.js load timeout'));
+            }, 30000); // 30 second timeout
+            
             script.onload = () => {
-                console.log('[TensorFlow] Library loaded');
-                resolve();
+                clearTimeout(loadTimeout);
+                
+                // Wait a bit for TensorFlow to fully initialize
+                const checkTensorFlow = () => {
+                    if (window.tf && typeof window.tf.loadLayersModel === 'function') {
+                        console.log('[TensorFlow] Library loaded and ready');
+                        resolve();
+                    } else {
+                        // Check again after a short delay
+                        setTimeout(checkTensorFlow, 100);
+                    }
+                };
+                
+                // Give TensorFlow a moment to initialize
+                setTimeout(checkTensorFlow, 100);
             };
+            
             script.onerror = () => {
+                clearTimeout(loadTimeout);
                 console.error('[TensorFlow] Failed to load library');
                 reject(new Error('Failed to load TensorFlow.js'));
             };
+            
             document.head.appendChild(script);
         });
     }
@@ -301,6 +325,16 @@ class ProfilePhotoFilter {
 
         this.isProcessing = true;
         const profileImg = this.analyzeQueue.shift();
+        
+        // Validate the image element is still in DOM before processing
+        if (!profileImg || !profileImg.parentNode || !document.contains(profileImg)) {
+            console.warn('Profile image no longer in DOM, skipping analysis');
+            // Continue with next item
+            setTimeout(() => {
+                this.processAnalyzeQueue();
+            }, 10);
+            return;
+        }
         
         try {
             await this.analyzeProfile(profileImg);
@@ -495,6 +529,12 @@ class ProfilePhotoFilter {
         };
 
         try {
+            // Double-check that TensorFlow and model are ready
+            if (!window.tf || !this.tfModel) {
+                console.warn('[TensorFlow] TensorFlow or model not ready');
+                return analysis;
+            }
+
             console.log('[TensorFlow] Analyzing profile image...');
             
             // Create and prepare image for TensorFlow
@@ -504,13 +544,32 @@ class ProfilePhotoFilter {
                 return analysis;
             }
 
-            // Run prediction
+            // Verify tensor is valid before prediction
+            if (!tensorImg.shape || tensorImg.shape.length !== 4) {
+                console.warn('[TensorFlow] Invalid tensor shape');
+                tensorImg.dispose();
+                return analysis;
+            }
+
+            // Run prediction with additional safety checks
             const predictions = this.tfModel.predict(tensorImg);
+            if (!predictions) {
+                console.warn('[TensorFlow] Prediction failed');
+                tensorImg.dispose();
+                return analysis;
+            }
+
             const scores = await predictions.data();
             
             // Clean up tensors
             tensorImg.dispose();
             predictions.dispose();
+
+            // Validate scores before analysis
+            if (!scores || scores.length === 0) {
+                console.warn('[TensorFlow] Invalid prediction scores');
+                return analysis;
+            }
 
             // Analyze predictions for relevant content
             const relevantDetections = this.analyzeModelPredictions(scores);
@@ -527,7 +586,8 @@ class ProfilePhotoFilter {
 
         } catch (error) {
             console.error('[TensorFlow] Analysis failed:', error);
-            return analysis;
+            // Fallback to basic analysis on error
+            return await this.analyzeImageBasic(profileImg);
         }
     }
 
@@ -537,7 +597,14 @@ class ProfilePhotoFilter {
             const img = new Image();
             
             return new Promise((resolve) => {
+                // Set a timeout for image loading
+                const loadTimeout = setTimeout(() => {
+                    console.warn('[TensorFlow] Image load timeout');
+                    resolve(null);
+                }, 10000); // 10 second timeout
+                
                 img.onload = () => {
+                    clearTimeout(loadTimeout);
                     try {
                         // Check if image loaded properly
                         if (img.naturalWidth === 0 || img.naturalHeight === 0) {
@@ -560,20 +627,6 @@ class ProfilePhotoFilter {
                         console.error('[TensorFlow] Error creating tensor:', error);
                         resolve(null);
                     }
-                };
-                
-                const originalOnload = img.onload;
-                const originalOnerror = img.onerror;
-                
-                // Set a timeout for image loading
-                const loadTimeout = setTimeout(() => {
-                    console.warn('[TensorFlow] Image load timeout');
-                    resolve(null);
-                }, 10000); // 10 second timeout
-                
-                img.onload = () => {
-                    clearTimeout(loadTimeout);
-                    originalOnload();
                 };
                 
                 img.onerror = (error) => {
@@ -934,6 +987,10 @@ class ProfilePhotoFilter {
                     modelReady: this.modelReady,
                     modelLoading: this.modelLoading
                 });
+                break;
+                
+            case 'ping':
+                sendResponse({ success: true, available: true });
                 break;
                 
             default:

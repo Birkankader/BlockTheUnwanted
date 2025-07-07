@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Profile Photo Filter",
-  "version": "1.0.0",
+  "version": "1.3.1",
   "description": "Block unwanted profile photos based on content analysis - works completely locally",
   
   "permissions": ["activeTab", "storage"],
@@ -27,11 +27,5 @@
   "action": {
     "default_popup": "popup.html",
     "default_title": "Profile Photo Filter"
-  },
-
-  "icons": {
-    "16": "icons/icon16.png",
-    "48": "icons/icon48.png",
-    "128": "icons/icon128.png"
   }
 }
