@@ -151,6 +151,18 @@ const LANGUAGES = {
     'no_blocked_users_desc': 'Aşırı anahtar kelime kullanımı nedeniyle otomatik engellenen kullanıcılar burada görünecek',
     'clear_all': 'Tümünü Temizle',
     
+    // User Notes
+    'section_user_notes': 'Kullanıcı Notları',
+    'manage_notes': 'Yönet',
+    'no_user_notes': 'Henüz kullanıcı notu yok',
+    'no_user_notes_desc': 'Twitter\'da kullanıcı adının yanındaki not simgesine tıklayarak kullanıcılara not ekleyin',
+    'note_for_user': 'Kullanıcı Notu:',
+    'add_note_placeholder': 'Bu kullanıcı hakkında not ekleyin...',
+    'delete': 'Sil',
+    'confirm_delete_note': 'Bu notu silmek istediğinize emin misiniz?',
+    'edit_note_for': 'Kullanıcı notunu düzenle',
+    'delete_note_for': 'Kullanıcı notunu sil',
+    
     // User Filter Messages
     'blocked_by_user_analysis': 'Kullanıcı Analizi Tarafından Engellendi',
     'user_detected_as_keyword_abuser': 'Kullanıcı aşırı anahtar kelime kullanıcısı olarak tespit edildi',
@@ -392,6 +404,18 @@ const LANGUAGES = {
     'no_blocked_users': 'No blocked users yet',
     'no_blocked_users_desc': 'Users will appear here when they\'re automatically blocked for excessive keyword usage',
     'clear_all': 'Clear All',
+    
+    // User Notes
+    'section_user_notes': 'User Notes',
+    'manage_notes': 'Manage',
+    'no_user_notes': 'No user notes yet',
+    'no_user_notes_desc': 'Add notes to users by clicking the note icon next to their username on Twitter',
+    'note_for_user': 'Note for',
+    'add_note_placeholder': 'Add a note about this user...',
+    'delete': 'Delete',
+    'confirm_delete_note': 'Are you sure you want to delete this note?',
+    'edit_note_for': 'Edit note for',
+    'delete_note_for': 'Delete note for',
     
     // User Filter Messages
     'blocked_by_user_analysis': 'Blocked by User Analysis',

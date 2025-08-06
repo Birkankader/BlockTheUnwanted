@@ -29,6 +29,7 @@ chrome.runtime.onInstalled.addListener(async function(details) {
       userScores: {}, // { "@handle": score }
       blockedUsers: [], // ["@handle1", "@handle2"]
       profileStats: {}, // { "@handle": { keyword_count, total_tweets, ratio } }
+      userNotes: {}, // { "@handle": { note: "text", createdAt: timestamp, updatedAt: timestamp } }
       performanceStats: {
         processingTime: '0ms',
         cpuUsage: '< 1%',

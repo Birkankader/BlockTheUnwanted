@@ -301,6 +301,7 @@
   let debugMode = true;
   let filteredCount = 0;
   let observer = null;
+  let currentUsername = null; // Store current user's username to prevent self-blocking
   // Cache management with size limits and automatic cleanup
   const MAX_CACHE_SIZE = 100;
   let ocrAnalysisCache = new Map();
@@ -576,6 +577,55 @@
 
   
   // Check if text contains any blocked keywords
+  // Detect current user's username to prevent self-blocking
+  function detectCurrentUser() {
+    try {
+      // Method 1: Check if we're on a profile page
+      const pathname = window.location.pathname;
+      const profileMatch = pathname.match(/^\/([a-zA-Z0-9_]+)$/);
+      if (profileMatch) {
+        // Verify this is actually a profile page by checking for profile elements
+        const profileElements = document.querySelector('[data-testid="UserName"]') || 
+                              document.querySelector('[data-testid="UserProfileHeader_Items"]');
+        if (profileElements) {
+          currentUsername = '@' + profileMatch[1];
+          console.log('[Twitter Filter] Current user detected from profile URL:', currentUsername);
+          return;
+        }
+      }
+
+      // Method 2: Check navigation bar for profile link
+      const navLinks = document.querySelectorAll('nav a[href^="/"][role="link"]');
+      for (const link of navLinks) {
+        const href = link.getAttribute('href');
+        // Look for profile link pattern without /home, /explore, etc.
+        if (href && href.match(/^\/[a-zA-Z0-9_]+$/) && !href.includes('/home') && 
+            !href.includes('/explore') && !href.includes('/notifications') && 
+            !href.includes('/messages') && !href.includes('/bookmarks')) {
+          const linkText = link.querySelector('span')?.textContent;
+          if (linkText === 'Profile' || linkText === 'Profil') {
+            currentUsername = '@' + href.substring(1);
+            console.log('[Twitter Filter] Current user detected from nav:', currentUsername);
+            return;
+          }
+        }
+      }
+
+      // Method 3: Check account switcher or menu
+      const accountSwitcher = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
+      if (accountSwitcher) {
+        const usernameElement = accountSwitcher.querySelector('div[dir="ltr"] > span');
+        if (usernameElement && usernameElement.textContent.startsWith('@')) {
+          currentUsername = usernameElement.textContent;
+          console.log('[Twitter Filter] Current user detected from account switcher:', currentUsername);
+          return;
+        }
+      }
+    } catch (error) {
+      console.error('[Twitter Filter] Error detecting current user:', error);
+    }
+  }
+
   function containsBlockedKeyword(text) {
     if (!text || filterKeywords.length === 0) return false;
     
@@ -1078,7 +1128,7 @@
                     communityName: communityName,
                     processingTime: `${processingTime.toFixed(2)}ms`
                   });
-                  console.log('[Twitter Filter] 🚫 BLOCKING MEMBER TWEET');
+                  console.log('[Twitter Filter] 🚷 BLOCKING MEMBER TWEET');
                 }
                 return { blocked: true, reason: `${t('member_following_prefix', 'Member following')} ${t('community_id_prefix', 'Community ID:')} ${communityName}`, type: 'member-after-community' };
               }
@@ -1097,7 +1147,7 @@
                      communityName: communityName,
                      processingTime: `${processingTime.toFixed(2)}ms`
                    });
-                   console.log('[Twitter Filter] 🚫 BLOCKING MEMBER TWEET');
+                   console.log('[Twitter Filter] 🚷 BLOCKING MEMBER TWEET');
                  }
                  
                  return { blocked: true, reason: `${t('member_following_prefix', 'Member following')} ${communityName}`, type: 'member-after-community' };
@@ -1115,7 +1165,7 @@
               const endTime = performance.now();
               const processingTime = endTime - startTime;
               
-              console.log('[Twitter Filter] 🚫 BLOCKING MEMBER TWEET - Previous tweet was filtered', {
+              console.log('[Twitter Filter] 🚷 BLOCKING MEMBER TWEET - Previous tweet was filtered', {
                 processingTime: `${processingTime.toFixed(2)}ms`
               });
             }
@@ -2515,6 +2565,15 @@
       tweet.dataset.twitterFilterProcessed = 'true';
       
       try {
+        // Check if this tweet is from the current user
+        const tweetAuthor = extractUserHandle(tweet);
+        if (currentUsername && tweetAuthor === currentUsername) {
+          if (debugMode) {
+            console.log('[Twitter Filter] ⏭️ Skipping current user\'s tweet:', currentUsername);
+          }
+          return null; // Skip all filtering for current user's tweets
+        }
+        
         const content = await extractTweetContent(tweet);
         const analysisResults = [];
         
@@ -3090,6 +3149,22 @@
     await waitForTranslations();
     console.log('[Twitter Filter] Translation system loaded:', typeof window.t === 'function');
     
+    // Detect current user to prevent self-blocking
+    detectCurrentUser();
+    
+    // Set up observer to detect current user when navigation changes
+    const navObserver = new MutationObserver(() => {
+      if (!currentUsername) {
+        detectCurrentUser();
+      }
+    });
+    
+    // Observe navigation area for changes
+    const navArea = document.querySelector('nav');
+    if (navArea) {
+      navObserver.observe(navArea, { childList: true, subtree: true });
+    }
+    
     // Test çevirileri
     if (typeof window.t === 'function') {
       console.log('[Twitter Filter] 🌐 Translation system active!');
@@ -3374,6 +3449,7 @@
   let blockedUsers = [];
   let userScores = {};
   let profileStats = {};
+  let userNotes = {}; // { "@handle": { note: "text", createdAt: timestamp, updatedAt: timestamp } }
   let keywordManyacThreshold = 3;
   let profileScanRatio = 0.3;
   let minTweetsForAnalysis = 10;
@@ -3431,6 +3507,7 @@
         'blockedUsers',
         'userScores',
         'profileStats',
+        'userNotes',
         'keywordManyacThreshold',
         'profileScanRatio',
         'minTweetsForAnalysis'
@@ -3442,6 +3519,7 @@
       blockedUsers = Array.isArray(result.blockedUsers) ? result.blockedUsers : [];
       userScores = (result.userScores && typeof result.userScores === 'object') ? result.userScores : {};
       profileStats = (result.profileStats && typeof result.profileStats === 'object') ? result.profileStats : {};
+      userNotes = (result.userNotes && typeof result.userNotes === 'object') ? result.userNotes : {};
       keywordManyacThreshold = typeof result.keywordManyacThreshold === 'number' ? result.keywordManyacThreshold : 3;
       profileScanRatio = typeof result.profileScanRatio === 'number' ? result.profileScanRatio : 0.3;
               minTweetsForAnalysis = typeof result.minTweetsForAnalysis === 'number' ? result.minTweetsForAnalysis : 10;
@@ -3600,6 +3678,11 @@
     if (!userAnalysisEnabled || !handle || isUserBlocked(handle)) {
       return;
     }
+    
+    // Skip current user
+    if (currentUsername && handle === currentUsername) {
+      return;
+    }
 
     try {
       // Check if tweet contains user analysis keywords
@@ -3686,6 +3769,14 @@
           if (!handle) {
             return; // Skip if can't extract handle
           }
+          
+          // Skip current user's tweets from analysis
+          if (currentUsername && handle === currentUsername) {
+            if (debugMode) {
+              console.log('[Twitter Filter] ⏭️ Skipping user analysis for current user:', currentUsername);
+            }
+            return;
+          }
 
           // Check if user is already blocked
           if (isUserBlocked(handle)) {
@@ -3721,7 +3812,14 @@
   // Listen for user block notifications from background script
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'userBlocked') {
-      console.log('[Twitter Filter] 🚫 Kullanıcı bloke edildi:', message.handle);
+      console.log('[Twitter Filter] 🚷 Kullanıcı bloke edildi:', message.handle);
+      
+      // Prevent blocking current user
+      if (currentUsername && message.handle === currentUsername) {
+        console.log('[Twitter Filter] ⚠️ Prevented current user blocking attempt:', currentUsername);
+        sendResponse({ success: false, error: 'Cannot block current user' });
+        return true;
+      }
       
       // Add to blocked users list
       if (!blockedUsers.includes(message.handle)) {
@@ -3775,7 +3873,7 @@
         box-shadow: 0 4px 12px rgba(0,0,0,0.15);
         transition: all 0.2s ease;
       ">
-        <span style="font-size: 16px;">📝🚫</span>
+        <span style="font-size: 16px;">🚷</span>
         <span>${t('quick_block', 'Block')}</span>
       </div>
     `;
@@ -3823,7 +3921,10 @@
         // 1. Add USER QUICK BLOCK BUTTON (Yeşil işaret - username yanında)
         addUserQuickBlockButton(tweet);
         
-        // 2. Add GROUP QUICK BLOCK BUTTON (Kırmızı işaret - group name yanında)  
+        // 2. Add USER NOTE BUTTON (Note icon - username yanında)
+        addUserNoteButton(tweet);
+        
+        // 3. Add GROUP QUICK BLOCK BUTTON (Kırmızı işaret - group name yanında)  
         addGroupQuickBlockButton(tweet);
         
       } catch (error) {
@@ -3882,7 +3983,7 @@
         // Create small, inline button
         const button = document.createElement('span');
         button.className = 'twitter-filter-user-quick-block';
-        button.innerHTML = '👤🚫'; // Person + block icon for user blocking
+        button.innerHTML = '🚷'; // Person + block icon for user blocking
         button.style.cssText = `
           margin-left: 6px;
           cursor: pointer;
@@ -3914,6 +4015,24 @@
         button.addEventListener('click', async (e) => {
           e.stopPropagation();
           e.preventDefault();
+          
+          // Check if this is the current user
+          if (currentUsername && username === currentUsername) {
+            console.log('[Twitter Filter] ⚠️ Prevented self-blocking attempt:', username);
+            
+            // Visual feedback for self-blocking prevention
+            button.innerHTML = '⚠️';
+            button.style.color = '#f59e0b';
+            button.title = 'Kendi hesabınızı engelleyemezsiniz / You cannot block your own account';
+            
+            setTimeout(() => {
+              button.innerHTML = '🚷';
+              button.style.color = '';
+              button.title = `Bu kullanıcıyı engelle: ${username}`;
+            }, 2000);
+            
+            return;
+          }
           
           if (!filterKeywords.includes(username)) {
             filterKeywords.push(username);
@@ -3955,6 +4074,412 @@
     }
   }
 
+  // Add user note button next to username
+  function addUserNoteButton(tweet) {
+    try {
+      // Find username element using the same logic as addUserQuickBlockButton
+      let usernameElement = null;
+      let username = null;
+      
+      // 1. First search for @username pattern
+      const usernameWithAtElements = tweet.querySelectorAll('span');
+      for (const element of usernameWithAtElements) {
+        const text = element.textContent?.trim();
+        if (text && text.startsWith('@') && text.length > 2 && text.length < 25) {
+          usernameElement = element;
+          username = text;
+          break;
+        }
+      }
+      
+      // 2. If @username not found, search in profile links
+      if (!usernameElement) {
+        const profileLinks = tweet.querySelectorAll('a[href^="/"]');
+        for (const link of profileLinks) {
+          const href = link.getAttribute('href');
+          if (href && href.length > 1 && href.length < 25 && 
+              !href.includes('/status/') && !href.includes('/photo/') && 
+              !href.includes('/video/') && !href.includes('?') &&
+              href.match(/^\/[a-zA-Z0-9_çğışöüÇĞIŞÖÜ]+$/)) {
+            
+            const spanElement = link.querySelector('span');
+            if (spanElement && spanElement.textContent?.trim()) {
+              usernameElement = spanElement;
+              username = '@' + href.substring(1);
+              break;
+            }
+          }
+        }
+      }
+      
+      if (usernameElement && username) {
+        // Check if note button already exists
+        const existingNoteButton = tweet.querySelector('.twitter-filter-user-note-button');
+        if (existingNoteButton) return;
+        
+        // Create note button
+        const noteButton = document.createElement('span');
+        noteButton.className = 'twitter-filter-user-note-button';
+        
+        // Check if user has a note
+        const hasNote = userNotes[username] && userNotes[username].note;
+        noteButton.innerHTML = hasNote ? '📝' : '📋';
+        noteButton.style.cssText = `
+          margin-left: 6px;
+          cursor: pointer;
+          opacity: ${hasNote ? '1' : '0.5'};
+          font-size: 18px;
+          transition: all 0.2s ease;
+          user-select: none;
+          display: inline-block;
+          vertical-align: middle;
+          pointer-events: auto;
+          position: relative;
+          z-index: 10;
+        `;
+        
+        noteButton.title = hasNote ? `Note: ${userNotes[username].note.substring(0, 50)}...` : `Add note for ${username}`;
+        
+        // Create tooltip for showing note on hover
+        if (hasNote) {
+          const tooltip = document.createElement('div');
+          tooltip.className = 'twitter-filter-note-tooltip';
+          tooltip.textContent = userNotes[username].note;
+          tooltip.style.cssText = `
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%) translateY(-8px);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            line-height: 1.4;
+            white-space: pre-wrap;
+            max-width: 300px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+            z-index: 1000;
+          `;
+          noteButton.appendChild(tooltip);
+          
+          // Show tooltip on hover
+          noteButton.addEventListener('mouseenter', () => {
+            tooltip.style.opacity = '1';
+          });
+          
+          noteButton.addEventListener('mouseleave', () => {
+            tooltip.style.opacity = '0';
+          });
+        }
+        
+        // Hover effect
+        noteButton.addEventListener('mouseenter', () => {
+          noteButton.style.opacity = '1';
+          noteButton.style.transform = 'scale(1.1)';
+        });
+        
+        noteButton.addEventListener('mouseleave', () => {
+          noteButton.style.opacity = hasNote ? '0.9' : '0.5';
+          noteButton.style.transform = 'scale(1)';
+        });
+        
+        // Click handler - Show note modal
+        noteButton.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          
+          showNoteModal(username);
+        });
+        
+        // Insert button after the block button or username
+        const blockButton = tweet.querySelector('.twitter-filter-user-quick-block');
+        if (blockButton && blockButton.parentElement) {
+          blockButton.parentElement.insertBefore(noteButton, blockButton.nextSibling);
+        } else if (usernameElement.parentElement) {
+          usernameElement.parentElement.appendChild(noteButton);
+        } else {
+          usernameElement.appendChild(noteButton);
+        }
+      }
+      
+    } catch (error) {
+      console.warn('[Twitter Filter] Note button error:', error);
+    }
+  }
+
+  // Show note modal for adding/editing notes
+  function showNoteModal(username) {
+    // Remove any existing modal
+    const existingModal = document.querySelector('.twitter-filter-note-modal');
+    if (existingModal) existingModal.remove();
+    
+    // Detect theme colors
+    const isDarkTheme = document.documentElement.getAttribute('data-theme') === 'dark' || 
+                       document.body.getAttribute('data-theme') === 'dark' ||
+                       document.querySelector('[data-theme="dark"]') ||
+                       window.matchMedia('(prefers-color-scheme: dark)').matches;
+    
+    const themeColors = {
+      modalBg: isDarkTheme ? '#15202b' : '#ffffff',
+      textPrimary: isDarkTheme ? '#ffffff' : '#0f1419',
+      textSecondary: isDarkTheme ? '#8b98a5' : '#536471',
+      border: isDarkTheme ? '#38444d' : '#e1e8ed',
+      inputBg: isDarkTheme ? '#192734' : '#ffffff',
+      buttonSecondaryBg: isDarkTheme ? '#273340' : '#eff3f4',
+      buttonSecondaryColor: isDarkTheme ? '#ffffff' : '#0f1419'
+    };
+    
+    // Create modal container
+    const modal = document.createElement('div');
+    modal.className = 'twitter-filter-note-modal';
+    modal.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      backdrop-filter: blur(4px);
+    `;
+    
+    // Create modal content
+    const modalContent = document.createElement('div');
+    modalContent.style.cssText = `
+      background: ${themeColors.modalBg};
+      color: ${themeColors.textPrimary};
+      border-radius: 16px;
+      padding: 24px;
+      width: 90%;
+      max-width: 500px;
+      box-shadow: ${isDarkTheme ? '0 10px 25px rgba(0, 0, 0, 0.6)' : '0 10px 25px rgba(0, 0, 0, 0.2)'};
+      border: 1px solid ${themeColors.border};
+    `;
+    
+    // Get existing note
+    const existingNote = userNotes[username]?.note || '';
+    
+    modalContent.innerHTML = `
+      <h2 style="margin: 0 0 16px 0; font-size: 20px; font-weight: 600; color: ${themeColors.textPrimary};">
+        ${t('note_for_user', 'Note for')} ${username}
+      </h2>
+      <textarea 
+        id="twitter-filter-note-input"
+        placeholder="${t('add_note_placeholder', 'Add a note about this user...')}"
+        style="
+          width: calc(100% - 24px);
+          min-height: 120px;
+          padding: 12px;
+          border: 1px solid ${themeColors.border};
+          border-radius: 8px;
+          font-size: 14px;
+          resize: vertical;
+          font-family: inherit;
+          background: ${themeColors.inputBg};
+          color: ${themeColors.textPrimary};
+          outline: none;
+        ">${existingNote}</textarea>
+      <div style="margin-top: 16px; display: flex; gap: 8px; justify-content: flex-end;">
+        ${existingNote ? `
+          <button id="twitter-filter-note-delete" style="
+            padding: 8px 16px;
+            background: #ef4444;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            margin-right: auto;
+            transition: background 0.2s ease;
+          ">${t('delete', 'Delete')}</button>
+        ` : ''}
+        <button id="twitter-filter-note-cancel" style="
+          padding: 8px 16px;
+          background: ${themeColors.buttonSecondaryBg};
+          color: ${themeColors.buttonSecondaryColor};
+          border: none;
+          border-radius: 8px;
+          font-size: 14px;
+          cursor: pointer;
+          transition: background 0.2s ease;
+        ">${t('cancel_button', 'Cancel')}</button>
+        <button id="twitter-filter-note-save" style="
+          padding: 8px 16px;
+          background: #1d9bf0;
+          color: white;
+          border: none;
+          border-radius: 8px;
+          font-size: 14px;
+          cursor: pointer;
+          transition: background 0.2s ease;
+        ">${t('save_button', 'Save')}</button>
+      </div>
+    `;
+    
+    modal.appendChild(modalContent);
+    document.body.appendChild(modal);
+    
+    // Focus textarea
+    const textarea = document.getElementById('twitter-filter-note-input');
+    textarea.focus();
+    
+    // Add hover effects for buttons
+    const addButtonHoverEffects = () => {
+      const cancelBtn = document.getElementById('twitter-filter-note-cancel');
+      const saveBtn = document.getElementById('twitter-filter-note-save');
+      const deleteBtn = document.getElementById('twitter-filter-note-delete');
+      
+      if (cancelBtn) {
+        cancelBtn.addEventListener('mouseenter', () => {
+          cancelBtn.style.background = isDarkTheme ? '#3a4a5a' : '#d4d4d8';
+        });
+        cancelBtn.addEventListener('mouseleave', () => {
+          cancelBtn.style.background = themeColors.buttonSecondaryBg;
+        });
+      }
+      
+      if (saveBtn) {
+        saveBtn.addEventListener('mouseenter', () => {
+          saveBtn.style.background = '#1a8cd8';
+        });
+        saveBtn.addEventListener('mouseleave', () => {
+          saveBtn.style.background = '#1d9bf0';
+        });
+      }
+      
+      if (deleteBtn) {
+        deleteBtn.addEventListener('mouseenter', () => {
+          deleteBtn.style.background = '#dc2626';
+        });
+        deleteBtn.addEventListener('mouseleave', () => {
+          deleteBtn.style.background = '#ef4444';
+        });
+      }
+    };
+    
+    addButtonHoverEffects();
+    
+    // Event handlers
+    document.getElementById('twitter-filter-note-cancel').addEventListener('click', () => {
+      modal.remove();
+    });
+    
+    document.getElementById('twitter-filter-note-save').addEventListener('click', async () => {
+      const noteText = textarea.value.trim();
+      
+      if (noteText) {
+        // Save note
+        userNotes[username] = {
+          note: noteText,
+          createdAt: existingNote ? userNotes[username].createdAt : Date.now(),
+          updatedAt: Date.now()
+        };
+      } else {
+        // Remove note if empty
+        delete userNotes[username];
+      }
+      
+      // Save to storage
+      await chrome.storage.local.set({ userNotes });
+      
+      // Update all note buttons for this user
+      updateNoteButtons(username);
+      
+      // Close modal
+      modal.remove();
+    });
+    
+    // Delete button handler
+    const deleteButton = document.getElementById('twitter-filter-note-delete');
+    if (deleteButton) {
+      deleteButton.addEventListener('click', async () => {
+        const confirmDelete = confirm(t('confirm_delete_note', 'Are you sure you want to delete this note?'));
+        if (confirmDelete) {
+          delete userNotes[username];
+          await chrome.storage.local.set({ userNotes });
+          updateNoteButtons(username);
+          modal.remove();
+        }
+      });
+    }
+    
+    // Close on backdrop click
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        modal.remove();
+      }
+    });
+    
+    // Close on Escape key
+    document.addEventListener('keydown', function escHandler(e) {
+      if (e.key === 'Escape') {
+        modal.remove();
+        document.removeEventListener('keydown', escHandler);
+      }
+    });
+  }
+  
+  // Update all note buttons for a specific user
+  function updateNoteButtons(username) {
+    const allNoteButtons = document.querySelectorAll('.twitter-filter-user-note-button');
+    
+    allNoteButtons.forEach(button => {
+      // Find the associated username
+      const tweet = button.closest('[data-testid="tweet"]') || button.closest('article');
+      if (tweet) {
+        // Check if this button is for the updated user
+        const usernameElements = tweet.querySelectorAll('span');
+        for (const element of usernameElements) {
+          const text = element.textContent?.trim();
+          if (text === username) {
+            // Update button appearance
+            const hasNote = userNotes[username] && userNotes[username].note;
+            button.innerHTML = hasNote ? '📝' : '📋';
+            button.style.opacity = hasNote ? '1' : '0.5';
+            button.title = hasNote ? `Note: ${userNotes[username].note.substring(0, 50)}...` : `Add note for ${username}`;
+            
+            // Update or remove tooltip
+            const existingTooltip = button.querySelector('.twitter-filter-note-tooltip');
+            if (existingTooltip) existingTooltip.remove();
+            
+            if (hasNote) {
+              const tooltip = document.createElement('div');
+              tooltip.className = 'twitter-filter-note-tooltip';
+              tooltip.textContent = userNotes[username].note;
+              tooltip.style.cssText = `
+                position: absolute;
+                bottom: 100%;
+                left: 50%;
+                transform: translateX(-50%) translateY(-8px);
+                background: rgba(0, 0, 0, 0.9);
+                color: white;
+                padding: 8px 12px;
+                border-radius: 8px;
+                font-size: 14px;
+                line-height: 1.4;
+                white-space: pre-wrap;
+                max-width: 300px;
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.2s ease;
+                z-index: 1000;
+              `;
+              button.appendChild(tooltip);
+            }
+            
+            break;
+          }
+        }
+      }
+    });
+  }
+
       // Add group quick block button next to group name
   function addGroupQuickBlockButton(tweet) {
     try {
@@ -3987,7 +4512,7 @@
         // Create small, inline button
         const button = document.createElement('span');
         button.className = 'twitter-filter-group-quick-block';
-        button.innerHTML = '🏢🚫'; // Building + block icon for communities/groups
+        button.innerHTML = '🚫'; // Building + block icon for communities/groups
         button.style.cssText = `
           margin-left: 6px;
           cursor: pointer;

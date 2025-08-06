@@ -329,6 +329,30 @@
       </div>
 
       <div class="section">
+        <div class="section-header">
+          <h2>📝 <span data-i18n="section_user_notes">User Notes</span></h2>
+          <div class="header-actions">
+            <span class="item-count" id="user-notes-count">0</span>
+            <button class="clear-btn" id="manage-user-notes" data-i18n="manage_notes">Manage</button>
+          </div>
+        </div>
+        <div class="user-notes-container">
+          <div class="scrollable-list" id="user-notes-list-container">
+            <div class="user-notes-list" id="user-notes-list">
+              <!-- User notes will be populated here -->
+            </div>
+          </div>
+          <div class="user-notes-empty" id="user-notes-empty">
+            <div class="empty-state">
+              <div class="empty-state-icon">📋</div>
+              <span data-i18n="no_user_notes">No user notes yet</span><br>
+              <small data-i18n="no_user_notes_desc">Add notes to users by clicking the note icon next to their username on Twitter</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
         <h2>⚡ <span data-i18n="section_performance">Performance</span></h2>
         <div class="performance-metrics">
           <div class="metric">
@@ -502,7 +526,7 @@
       <div class="section">
         <h2>ℹ️ <span data-i18n="section_about">About</span></h2>
         <div class="about-info">
-          <p><strong data-i18n="version">Version</strong>: 1.1.1</p>
+          <p><strong data-i18n="version">Version</strong>: 1.2.0</p>
           <p><strong data-i18n="developer">Developer</strong>: Birkan Kader</p>
           <div class="action-buttons" style="margin-top: 16px;">
             <button class="action-btn" id="visit-website" data-i18n="visit_website">Visit Website</button>

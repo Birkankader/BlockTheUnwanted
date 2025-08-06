@@ -26,6 +26,7 @@ document.addEventListener('DOMContentLoaded', function() {
     renderCommunities();
     renderUserKeywords();
     renderBlockedUsers();
+    renderUserNotes();
     console.log('[Popup] Lists rendered');
     
     updateUI();
@@ -389,6 +390,7 @@ document.addEventListener('DOMContentLoaded', function() {
         'blockedUsers',
         'userScores',
         'profileStats',
+        'userNotes',
         'keywordManyacThreshold',
         'profileScanRatio',
         'minTweetsForAnalysis',
@@ -421,6 +423,7 @@ document.addEventListener('DOMContentLoaded', function() {
         blockedUsers: result.blockedUsers || [],
         userScores: result.userScores || {},
         profileStats: result.profileStats || {},
+        userNotes: result.userNotes || {},
         keywordManyacThreshold: result.keywordManyacThreshold || 3,
         profileScanRatio: result.profileScanRatio || 0.3,
         minTweetsForAnalysis: result.minTweetsForAnalysis || 10,
@@ -604,6 +607,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     document.getElementById('clear-blocked-users').addEventListener('click', clearBlockedUsers);
+    document.getElementById('manage-user-notes').addEventListener('click', manageUserNotes);
 
     // User analysis keywords
     document.getElementById('add-user-keyword-btn').addEventListener('click', showAddUserKeywordForm);
@@ -2256,6 +2260,117 @@ document.addEventListener('DOMContentLoaded', function() {
         btn.textContent = originalText;
         btn.style.background = '';
       }, 2000);
+    }
+  }
+
+  // Render user notes list
+  function renderUserNotes() {
+    const container = document.getElementById('user-notes-list');
+    const emptyState = document.getElementById('user-notes-empty');
+    const notesCount = document.getElementById('user-notes-count');
+    
+    const userNotesArray = Object.entries(settings.userNotes || {});
+    
+    if (notesCount) {
+      notesCount.textContent = userNotesArray.length;
+    }
+    
+    if (!userNotesArray || userNotesArray.length === 0) {
+      if (container) container.style.display = 'none';
+      if (emptyState) emptyState.style.display = 'block';
+      return;
+    }
+    
+    if (container) {
+      container.style.display = 'block';
+      container.innerHTML = '';
+      
+      // Sort by updated date (newest first)
+      userNotesArray.sort((a, b) => {
+        const dateA = b[1].updatedAt || b[1].createdAt || 0;
+        const dateB = a[1].updatedAt || a[1].createdAt || 0;
+        return dateA - dateB;
+      });
+      
+      userNotesArray.forEach(([username, noteData]) => {
+        const noteDiv = document.createElement('div');
+        noteDiv.className = 'user-note-item';
+        
+        const noteDate = new Date(noteData.updatedAt || noteData.createdAt);
+        const formattedDate = noteDate.toLocaleDateString();
+        
+        noteDiv.innerHTML = `
+          <div class="note-header">
+            <span class="note-username">${username}</span>
+            <span class="note-date">${formattedDate}</span>
+          </div>
+          <div class="note-content">${noteData.note}</div>
+          <div class="note-actions">
+            <button class="note-edit-btn" data-username="${username}">Edit</button>
+            <button class="note-delete-btn" data-username="${username}">Delete</button>
+          </div>
+        `;
+        
+        container.appendChild(noteDiv);
+      });
+      
+      // Add event listeners to edit/delete buttons
+      container.querySelectorAll('.note-edit-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const username = e.target.dataset.username;
+          editUserNote(username);
+        });
+      });
+      
+      container.querySelectorAll('.note-delete-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const username = e.target.dataset.username;
+          deleteUserNote(username);
+        });
+      });
+    }
+    
+    if (emptyState) emptyState.style.display = 'none';
+  }
+  
+  // Manage user notes (show all notes)
+  function manageUserNotes() {
+    // Simply ensure the notes are rendered when the button is clicked
+    renderUserNotes();
+    
+    // Optionally scroll to the notes section
+    const notesSection = document.querySelector('#user-notes-list-container');
+    if (notesSection) {
+      notesSection.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+  
+  // Edit user note
+  function editUserNote(username) {
+    const noteData = settings.userNotes[username];
+    if (!noteData) return;
+    
+    const newNote = prompt(`${getTranslation('edit_note_for')} ${username}:`, noteData.note);
+    if (newNote !== null && newNote.trim() !== '') {
+      settings.userNotes[username] = {
+        ...noteData,
+        note: newNote.trim(),
+        updatedAt: Date.now()
+      };
+      saveSettings();
+      renderUserNotes();
+      notifyContentScript();
+    }
+  }
+  
+  // Delete user note
+  async function deleteUserNote(username) {
+    const confirmDelete = confirm(`${getTranslation('delete_note_for')} ${username}?`);
+    if (confirmDelete) {
+      delete settings.userNotes[username];
+      await saveSettings();
+      renderUserNotes();
+      await notifyContentScript();
     }
   }
 
