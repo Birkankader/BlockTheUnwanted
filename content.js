@@ -284,6 +284,53 @@
     return analyzerInitializationPromise;
   }
 
+  // URL change detection for profile page navigation
+  let currentUrl = window.location.href;
+  
+  function detectUrlChange() {
+    if (currentUrl !== window.location.href) {
+      const oldUrl = currentUrl;
+      currentUrl = window.location.href;
+      
+      if (debugMode) {
+        console.log('[Twitter Filter] 🔄 URL değişikliği algılandı:', {
+          from: oldUrl,
+          to: currentUrl
+        });
+      }
+      
+      // Small delay to let the page load
+      setTimeout(() => {
+        reEvaluateAllTweetsForPageChange();
+      }, 500);
+    }
+  }
+
+  // Monitor URL changes using multiple methods
+  function setupUrlChangeDetection() {
+    // Method 1: popstate event (browser back/forward)
+    window.addEventListener('popstate', detectUrlChange);
+    
+    // Method 2: pushstate/replacestate override (programmatic navigation)
+    const originalPushState = history.pushState;
+    const originalReplaceState = history.replaceState;
+    
+    history.pushState = function() {
+      originalPushState.apply(history, arguments);
+      detectUrlChange();
+    };
+    
+    history.replaceState = function() {
+      originalReplaceState.apply(history, arguments);
+      detectUrlChange();
+    };
+    
+    // Method 3: Periodic check as fallback
+    setInterval(detectUrlChange, 1000);
+    
+    console.log('[Twitter Filter] 🔗 URL değişiklik takibi başlatıldı');
+  }
+
   // Initialize after analyzers are ready
   waitForAnalyzers().then((success) => {
     if (success) {
@@ -293,6 +340,9 @@
       console.error('[Twitter Filter] Failed to load analyzers, starting with text-only mode');
       initializeFilter();
     }
+    
+    // Setup URL change detection after initialization
+    setupUrlChangeDetection();
   });
 
   let filterKeywords = []; // Start with empty keywords list
@@ -577,21 +627,34 @@
 
   
   // Check if text contains any blocked keywords
+  // Check if we're currently on a profile page
+  function isOnProfilePage() {
+    const pathname = window.location.pathname;
+    const profileMatch = pathname.match(/^\/([a-zA-Z0-9_]+)$/);
+    if (profileMatch) {
+      // Verify this is actually a profile page by checking for profile elements
+      const profileElements = document.querySelector('[data-testid="UserName"]') || 
+                            document.querySelector('[data-testid="UserProfileHeader_Items"]');
+      if (profileElements) {
+        return {
+          isProfile: true,
+          username: profileMatch[1],
+          handle: '@' + profileMatch[1]
+        };
+      }
+    }
+    return { isProfile: false };
+  }
+
   // Detect current user's username to prevent self-blocking
   function detectCurrentUser() {
     try {
       // Method 1: Check if we're on a profile page
-      const pathname = window.location.pathname;
-      const profileMatch = pathname.match(/^\/([a-zA-Z0-9_]+)$/);
-      if (profileMatch) {
-        // Verify this is actually a profile page by checking for profile elements
-        const profileElements = document.querySelector('[data-testid="UserName"]') || 
-                              document.querySelector('[data-testid="UserProfileHeader_Items"]');
-        if (profileElements) {
-          currentUsername = '@' + profileMatch[1];
-          console.log('[Twitter Filter] Current user detected from profile URL:', currentUsername);
-          return;
-        }
+      const profilePageInfo = isOnProfilePage();
+      if (profilePageInfo.isProfile) {
+        currentUsername = profilePageInfo.handle;
+        console.log('[Twitter Filter] Current user detected from profile URL:', currentUsername);
+        return;
       }
 
       // Method 2: Check navigation bar for profile link
@@ -1999,6 +2062,23 @@
       return;
     }
 
+    // Check if we're on a profile page - if so, show all tweets regardless of blocking
+    const profilePageInfo = isOnProfilePage();
+    if (profilePageInfo.isProfile) {
+      if (debugMode) {
+        console.log('[Twitter Filter] 📍 Profil sayfasında - tüm tweetler gösteriliyor:', profilePageInfo.handle);
+      }
+      
+      // Always show tweets when on profile page
+      if (tweet.dataset.twitterFilterHidden === 'true') {
+        showTweet(tweet);
+        if (debugMode) {
+          console.log('[Twitter Filter] 👁️ Profil sayfasında engellenmiş tweet gösteriliyor');
+        }
+      }
+      return;
+    }
+
     // Filter analysis results based on current toggle states
     const activeResults = analysisResults.filter(result => {
       switch (result.type) {
@@ -2237,6 +2317,43 @@
       unchanged,
       currentKeywords: filterKeywords
     });
+  }
+
+  // Re-evaluate all tweets when page changes (including profile page navigation)
+  function reEvaluateAllTweetsForPageChange() {
+    console.log('[Twitter Filter] 🔄 RE-EVALUATING ALL TWEETS due to page change');
+    
+    const profilePageInfo = isOnProfilePage();
+    if (profilePageInfo.isProfile) {
+      console.log('[Twitter Filter] 📍 Profil sayfasına geçiş algılandı:', profilePageInfo.handle);
+      
+      // Show all previously hidden tweets on profile pages
+      const hiddenTweets = document.querySelectorAll('[data-twitter-filter-hidden="true"]');
+      hiddenTweets.forEach(tweet => {
+        showTweet(tweet);
+        if (debugMode) {
+          console.log('[Twitter Filter] 👁️ Profil sayfasında tweet gösteriliyor');
+        }
+      });
+      
+      console.log(`[Twitter Filter] ✅ Profil sayfasında ${hiddenTweets.length} tweet gösterildi`);
+    } else {
+      // When leaving profile page, re-apply normal filtering
+      const tweets = document.querySelectorAll('[data-testid="tweet"]');
+      tweets.forEach(tweet => {
+        const analysisData = tweet.dataset.twitterFilterAnalysis;
+        if (analysisData) {
+          try {
+            const analysisResults = JSON.parse(analysisData);
+            applyFilteringRules(tweet, analysisResults);
+          } catch (error) {
+            console.warn('[Twitter Filter] Failed to re-apply filtering rules:', error);
+          }
+        }
+      });
+      
+      console.log(`[Twitter Filter] ✅ Normal filtreleme kuralları ${tweets.length} tweet için yeniden uygulandı`);
+    }
   }
 
   // Re-evaluate all tweets when settings change
@@ -3322,6 +3439,55 @@
       }
     }
     
+    // Track current URL to detect navigation
+    let currentUrl = window.location.href;
+    
+    // Function to re-evaluate blocked user tweets when navigating
+    function reEvaluateBlockedUserTweets() {
+      const tweets = document.querySelectorAll('[data-testid="tweet"], article[role="article"]');
+      tweets.forEach(tweet => {
+        // Check if this is a blocked user's tweet
+        if (tweet.dataset.blockedUser === 'true') {
+          const handle = tweet.dataset.userHandle;
+          if (handle) {
+            // Re-evaluate if we should show or hide based on current profile
+            if (shouldShowBlockedUserTweets(handle)) {
+              // We're on the blocked user's profile - show their tweets
+              showTweet(tweet);
+              console.log('[Twitter Filter] 👁️ Showing blocked user tweets on their profile:', handle);
+            } else {
+              // We're not on their profile - ensure tweets are hidden
+              if (tweet.dataset.twitterFilterHidden !== 'true') {
+                hideBlockedUserTweet(tweet, handle);
+              }
+            }
+          }
+        }
+      });
+    }
+    
+    // Check for URL changes (Twitter uses client-side navigation)
+    setInterval(() => {
+      if (window.location.href !== currentUrl) {
+        currentUrl = window.location.href;
+        console.log('[Twitter Filter] 🔄 URL changed, re-evaluating blocked users...');
+        
+        // Small delay to let the page render
+        setTimeout(() => {
+          reEvaluateBlockedUserTweets();
+        }, 500);
+      }
+    }, 1000);
+    
+    // Check if we're starting on a profile page
+    const initialProfilePageInfo = isOnProfilePage();
+    if (initialProfilePageInfo.isProfile) {
+      console.log('[Twitter Filter] 📍 Başlangıçta profil sayfasında:', initialProfilePageInfo.handle);
+      setTimeout(() => {
+        reEvaluateAllTweetsForPageChange();
+      }, 1000);
+    }
+    
     // Process existing tweets
     processTweets();
     
@@ -3631,8 +3797,49 @@
     return blockedUsers.includes(handle);
   }
 
+  // Check if we're currently viewing a specific user's profile
+  function getCurrentProfileUsername() {
+    try {
+      const pathname = window.location.pathname;
+      // Check if we're on a profile page (format: /username)
+      const profileMatch = pathname.match(/^\/([a-zA-Z0-9_]+)\/?$/);
+      
+      if (profileMatch) {
+        // Verify this is actually a profile page by checking for profile elements
+        const profileElements = document.querySelector('[data-testid="UserName"]') || 
+                              document.querySelector('[data-testid="UserProfileHeader_Items"]');
+        if (profileElements) {
+          return profileMatch[1]; // Return WITHOUT @ prefix for consistent comparison
+        }
+      }
+      
+      return null;
+    } catch (error) {
+      console.error('[Twitter Filter] Error detecting current profile:', error);
+      return null;
+    }
+  }
+
+  // Check if we should show tweets from a blocked user (when on their profile)
+  function shouldShowBlockedUserTweets(handle) {
+    const currentProfile = getCurrentProfileUsername();
+    // Normalize handles for comparison (remove @ if present)
+    const normalizedHandle = handle?.startsWith('@') ? handle.substring(1) : handle;
+    const normalizedProfile = currentProfile?.startsWith('@') ? currentProfile.substring(1) : currentProfile;
+    // Show tweets if we're on the blocked user's own profile
+    return normalizedProfile && normalizedProfile === normalizedHandle;
+  }
+
   // Hide tweet from blocked user
   function hideBlockedUserTweet(tweetElement, handle, reason = 'excessive_keyword_usage') {
+    // Check if we're on the blocked user's profile - if so, don't hide their tweets
+    if (shouldShowBlockedUserTweets(handle)) {
+      if (debugMode) {
+        console.log('[Twitter Filter] 👁️ Showing tweets from blocked user on their profile:', handle);
+      }
+      return; // Don't hide tweets when viewing the blocked user's profile
+    }
+    
     if (tweetElement.dataset.twitterFilterHidden === 'true') {
       return; // Already hidden
     }
@@ -3780,7 +3987,10 @@
 
           // Check if user is already blocked
           if (isUserBlocked(handle)) {
-            hideBlockedUserTweet(tweet, handle);
+            // Only hide if we're not on the blocked user's profile
+            if (!shouldShowBlockedUserTweets(handle)) {
+              hideBlockedUserTweet(tweet, handle);
+            }
             return;
           }
 
@@ -3826,14 +4036,18 @@
         blockedUsers.push(message.handle);
       }
 
-      // Hide all tweets from this user
-      const tweets = document.querySelectorAll('[data-testid="tweet"], article[role="article"]');
-      tweets.forEach(tweet => {
-        const handle = extractUserHandle(tweet);
-        if (handle === message.handle) {
-                     hideBlockedUserTweet(tweet, handle, message.reason || 'excessive_keyword_usage');
-        }
-      });
+      // Hide all tweets from this user (unless we're on their profile)
+      if (!shouldShowBlockedUserTweets(message.handle)) {
+        const tweets = document.querySelectorAll('[data-testid="tweet"], article[role="article"]');
+        tweets.forEach(tweet => {
+          const handle = extractUserHandle(tweet);
+          if (handle === message.handle) {
+            hideBlockedUserTweet(tweet, handle, message.reason || 'excessive_keyword_usage');
+          }
+        });
+      } else {
+        console.log('[Twitter Filter] 👁️ Not hiding tweets - viewing blocked user profile:', message.handle);
+      }
 
       sendResponse({ success: true });
       return true;
