@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OCR and Settings Test - Block The Unwanted Firefox</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        .section {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .full-width {
+            grid-column: 1 / -1;
+        }
+        h1, h2 {
+            color: #333;
+            margin-top: 0;
+        }
+        .test-image {
+            max-width: 100%;
+            height: auto;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .result {
+            background-color: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .success {
+            background-color: #d4edda;
+            border-color: #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+            color: #721c24;
+        }
+        .keyword-input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin: 5px 0;
+        }
+        .keyword-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 10px 0;
+        }
+        .keyword-tag {
+            background-color: #e3f2fd;
+            color: #1976d2;
+            padding: 4px 12px;
+            border-radius: 16px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .keyword-tag button {
+            background: none;
+            border: none;
+            color: #1976d2;
+            cursor: pointer;
+            padding: 0;
+            margin: 0;
+            font-size: 16px;
+            line-height: 1;
+        }
+        #status {
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            text-align: center;
+            font-weight: bold;
+        }
+        .status-enabled {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .status-disabled {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        .mock-tweet {
+            border: 1px solid #e1e8ed;
+            border-radius: 8px;
+            padding: 16px;
+            margin: 10px 0;
+            background: white;
+        }
+        .mock-tweet img {
+            max-width: 100%;
+            margin: 10px 0;
+        }
+        .blocked-message {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            border: 1px solid #f59e0b;
+            border-radius: 8px;
+            padding: 12px;
+            margin: 10px 0;
+            color: #92400e;
+            font-weight: 500;
+        }
+        .log-entry {
+            font-family: monospace;
+            font-size: 11px;
+            padding: 2px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .log-entry.ocr {
+            color: #1976d2;
+        }
+        .log-entry.settings {
+            color: #388e3c;
+        }
+        .log-entry.error {
+            color: #d32f2f;
+        }
+    </style>
+</head>
+<body>
+    <h1>🦊 Firefox OCR and Settings Test</h1>
+    
+    <div class="section full-width">
+        <h2>Extension Status</h2>
+        <div id="status">Checking extension status...</div>
+        <button onclick="checkExtensionStatus()">Refresh Status</button>
+        <button onclick="openPopup()">Open Extension Popup</button>
+    </div>
+
+    <div class="container">
+        <div class="section">
+            <h2>🖼️ OCR Test Images</h2>
+            
+            <h3>Test Image 1: Text with Keywords</h3>
+            <canvas id="testCanvas1" class="test-image" width="400" height="200"></canvas>
+            <button onclick="testOCR('testCanvas1', 1)">Test OCR on Image 1</button>
+            <div id="ocrResult1" class="result"></div>
+
+            <h3>Test Image 2: Multi-line Text</h3>
+            <canvas id="testCanvas2" class="test-image" width="400" height="250"></canvas>
+            <button onclick="testOCR('testCanvas2', 2)">Test OCR on Image 2</button>
+            <div id="ocrResult2" class="result"></div>
+
+            <h3>Test Image 3: No Keywords</h3>
+            <canvas id="testCanvas3" class="test-image" width="400" height="150"></canvas>
+            <button onclick="testOCR('testCanvas3', 3)">Test OCR on Image 3</button>
+            <div id="ocrResult3" class="result"></div>
+        </div>
+
+        <div class="section">
+            <h2>⚙️ Settings Test</h2>
+            
+            <h3>Current Keywords</h3>
+            <div id="currentKeywords" class="keyword-list"></div>
+            
+            <h3>Add/Remove Keywords</h3>
+            <input type="text" id="keywordInput" class="keyword-input" placeholder="Enter keyword and press Enter">
+            <button onclick="addKeyword()">Add Keyword</button>
+            <button onclick="clearAllKeywords()">Clear All</button>
+            
+            <h3>Quick Test Keywords</h3>
+            <button onclick="setTestKeywords(['Mustafa', 'Kadir', 'Enes', 'Batur'])">Set Test Keywords</button>
+            <button onclick="setTestKeywords(['test', 'example', 'demo'])">Set Demo Keywords</button>
+            
+            <h3>Filter Settings</h3>
+            <label>
+                <input type="checkbox" id="ocrEnabled" onchange="updateSetting('ocrEnabled', this.checked)">
+                OCR Filtering Enabled
+            </label>
+            <br>
+            <label>
+                <input type="checkbox" id="textFiltering" onchange="updateSetting('textFiltering', this.checked)">
+                Text Filtering Enabled
+            </label>
+            <br>
+            <label>
+                <input type="checkbox" id="masterToggle" onchange="updateSetting('filteringEnabled', this.checked)">
+                Master Filter Toggle
+            </label>
+        </div>
+    </div>
+
+    <div class="section full-width">
+        <h2>🧪 Live Testing</h2>
+        <p>This section simulates tweets with images to test filtering in real-time.</p>
+        
+        <div id="mockTweets"></div>
+        
+        <button onclick="createMockTweet()">Create Mock Tweet with Image</button>
+        <button onclick="clearMockTweets()">Clear All Mock Tweets</button>
+    </div>
+
+    <div class="section full-width">
+        <h2>📊 Activity Log</h2>
+        <div id="activityLog" class="result" style="max-height: 300px;"></div>
+        <button onclick="clearLog()">Clear Log</button>
+    </div>
+
+    <script>
+        let currentKeywords = [];
+        let logEntries = [];
+
+        // Initialize test images
+        function initializeTestImages() {
+            // Test Image 1: Clear text with keywords
+            const ctx1 = document.getElementById('testCanvas1').getContext('2d');
+            ctx1.fillStyle = 'white';
+            ctx1.fillRect(0, 0, 400, 200);
+            ctx1.fillStyle = 'black';
+            ctx1.font = 'bold 24px Arial';
+            ctx1.fillText('Project by Mustafa Kadir', 50, 80);
+            ctx1.font = '18px Arial';
+            ctx1.fillText('Special thanks to the team!', 50, 120);
+
+            // Test Image 2: Multi-line text
+            const ctx2 = document.getElementById('testCanvas2').getContext('2d');
+            ctx2.fillStyle = 'white';
+            ctx2.fillRect(0, 0, 400, 250);
+            ctx2.fillStyle = 'black';
+            ctx2.font = '20px Arial';
+            ctx2.fillText('Welcome to our event!', 50, 60);
+            ctx2.fillText('Guest speaker: Enes Batur', 50, 100);
+            ctx2.fillText('Topic: Web Development', 50, 140);
+            ctx2.fillText('Date: December 2024', 50, 180);
+
+            // Test Image 3: No keywords
+            const ctx3 = document.getElementById('testCanvas3').getContext('2d');
+            ctx3.fillStyle = 'white';
+            ctx3.fillRect(0, 0, 400, 150);
+            ctx3.fillStyle = 'black';
+            ctx3.font = '22px Arial';
+            ctx3.fillText('Beautiful sunset photo', 50, 60);
+            ctx3.fillText('Location: California', 50, 100);
+        }
+
+        // Log activity
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const entry = `[${timestamp}] ${message}`;
+            logEntries.unshift(entry);
+            
+            const logDiv = document.getElementById('activityLog');
+            const entryDiv = document.createElement('div');
+            entryDiv.className = `log-entry ${type}`;
+            entryDiv.textContent = entry;
+            logDiv.insertBefore(entryDiv, logDiv.firstChild);
+            
+            // Keep only last 100 entries
+            if (logDiv.children.length > 100) {
+                logDiv.removeChild(logDiv.lastChild);
+            }
+        }
+
+        // Check extension status
+        async function checkExtensionStatus() {
+            try {
+                const settings = await chrome.storage.local.get([
+                    'filteringEnabled',
+                    'filterKeywords',
+                    'ocrEnabled',
+                    'textFiltering'
+                ]);
+                
+                currentKeywords = settings.filterKeywords || [];
+                
+                const statusDiv = document.getElementById('status');
+                if (settings.filteringEnabled) {
+                    statusDiv.className = 'status-enabled';
+                    statusDiv.textContent = '✅ Extension is ACTIVE';
+                } else {
+                    statusDiv.className = 'status-disabled';
+                    statusDiv.textContent = '❌ Extension is DISABLED';
+                }
+                
+                // Update UI
+                updateKeywordDisplay();
+                document.getElementById('ocrEnabled').checked = settings.ocrEnabled !== false;
+                document.getElementById('textFiltering').checked = settings.textFiltering !== false;
+                document.getElementById('masterToggle').checked = settings.filteringEnabled !== false;
+                
+                log('Extension status checked', 'settings');
+            } catch (error) {
+                log('Failed to check extension status: ' + error.message, 'error');
+            }
+        }
+
+        // Update keyword display
+        function updateKeywordDisplay() {
+            const container = document.getElementById('currentKeywords');
+            container.innerHTML = '';
+            
+            if (currentKeywords.length === 0) {
+                container.innerHTML = '<em>No keywords set</em>';
+                return;
+            }
+            
+            currentKeywords.forEach(keyword => {
+                const tag = document.createElement('div');
+                tag.className = 'keyword-tag';
+                tag.innerHTML = `
+                    ${keyword}
+                    <button onclick="removeKeyword('${keyword}')" title="Remove">×</button>
+                `;
+                container.appendChild(tag);
+            });
+        }
+
+        // Add keyword
+        async function addKeyword() {
+            const input = document.getElementById('keywordInput');
+            const keyword = input.value.trim();
+            
+            if (keyword && !currentKeywords.includes(keyword)) {
+                currentKeywords.push(keyword);
+                await chrome.storage.local.set({ filterKeywords: currentKeywords });
+                input.value = '';
+                updateKeywordDisplay();
+                log(`Added keyword: "${keyword}"`, 'settings');
+                
+                // Notify content script
+                await notifyContentScript();
+            }
+        }
+
+        // Remove keyword
+        async function removeKeyword(keyword) {
+            currentKeywords = currentKeywords.filter(k => k !== keyword);
+            await chrome.storage.local.set({ filterKeywords: currentKeywords });
+            updateKeywordDisplay();
+            log(`Removed keyword: "${keyword}"`, 'settings');
+            
+            // Notify content script
+            await notifyContentScript();
+        }
+
+        // Set test keywords
+        async function setTestKeywords(keywords) {
+            currentKeywords = keywords;
+            await chrome.storage.local.set({ filterKeywords: currentKeywords });
+            updateKeywordDisplay();
+            log(`Set keywords: ${keywords.join(', ')}`, 'settings');
+            
+            // Notify content script
+            await notifyContentScript();
+        }
+
+        // Clear all keywords
+        async function clearAllKeywords() {
+            currentKeywords = [];
+            await chrome.storage.local.set({ filterKeywords: currentKeywords });
+            updateKeywordDisplay();
+            log('Cleared all keywords', 'settings');
+            
+            // Notify content script
+            await notifyContentScript();
+        }
+
+        // Update setting
+        async function updateSetting(key, value) {
+            await chrome.storage.local.set({ [key]: value });
+            log(`Updated ${key}: ${value}`, 'settings');
+            
+            // Notify content script
+            await notifyContentScript();
+        }
+
+        // Notify content script
+        async function notifyContentScript() {
+            try {
+                const tabs = await chrome.tabs.query({});
+                for (const tab of tabs) {
+                    if (tab.url && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
+                        try {
+                            await chrome.tabs.sendMessage(tab.id, {
+                                action: 'settingsChanged'
+                            });
+                            log(`Notified tab ${tab.id}`, 'settings');
+                        } catch (error) {
+                            // Ignore errors for tabs without content script
+                        }
+                    }
+                }
+            } catch (error) {
+                log('Failed to notify content scripts: ' + error.message, 'error');
+            }
+        }
+
+        // Test OCR
+        async function testOCR(canvasId, imageNum) {
+            const canvas = document.getElementById(canvasId);
+            const imageUrl = canvas.toDataURL('image/png');
+            const resultDiv = document.getElementById(`ocrResult${imageNum}`);
+            
+            resultDiv.textContent = 'Processing OCR...';
+            log(`Starting OCR test on Image ${imageNum}`, 'ocr');
+            
+            try {
+                const startTime = performance.now();
+                
+                // Send OCR request through the extension's background script
+                const response = await new Promise((resolve, reject) => {
+                    chrome.runtime.sendMessage({
+                        action: 'localOcrRequest',
+                        imageUrl: imageUrl,
+                        keywords: currentKeywords
+                    }, (response) => {
+                        if (chrome.runtime.lastError) {
+                            reject(new Error(chrome.runtime.lastError.message));
+                        } else {
+                            resolve(response);
+                        }
+                    });
+                });
+                
+                const endTime = performance.now();
+                const processingTime = Math.round(endTime - startTime);
+                
+                if (response.error) {
+                    throw new Error(response.error);
+                }
+                
+                resultDiv.className = 'result success';
+                resultDiv.textContent = `OCR Result:
+Extracted Text: "${response.extractedText}"
+Detected Keywords: ${response.detectedKeywords.join(', ') || 'None'}
+Confidence: ${(response.confidence * 100).toFixed(1)}%
+Should Block: ${response.shouldBlock ? 'YES' : 'NO'}
+Processing Time: ${processingTime}ms`;
+                
+                log(`OCR completed for Image ${imageNum}: ${response.detectedKeywords.length} keywords found`, 'ocr');
+                
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = `OCR Error: ${error.message}`;
+                log(`OCR failed for Image ${imageNum}: ${error.message}`, 'error');
+            }
+        }
+
+        // Create mock tweet
+        function createMockTweet() {
+            const container = document.getElementById('mockTweets');
+            const tweetDiv = document.createElement('div');
+            tweetDiv.className = 'mock-tweet';
+            tweetDiv.setAttribute('data-testid', 'tweet');
+            
+            const randomImage = Math.floor(Math.random() * 3) + 1;
+            const canvas = document.getElementById(`testCanvas${randomImage}`);
+            
+            tweetDiv.innerHTML = `
+                <div style="display: flex; align-items: center; margin-bottom: 8px;">
+                    <div style="width: 40px; height: 40px; background: #ddd; border-radius: 50%; margin-right: 12px;"></div>
+                    <div>
+                        <div style="font-weight: bold;">Test User</div>
+                        <div style="color: #666; font-size: 14px;">@testuser · Just now</div>
+                    </div>
+                </div>
+                <div>Check out this image!</div>
+                <img src="${canvas.toDataURL('image/png')}" style="border-radius: 8px;">
+                <div style="margin-top: 8px; color: #666; font-size: 14px;">
+                    <span style="margin-right: 20px;">💬 Reply</span>
+                    <span style="margin-right: 20px;">🔁 Retweet</span>
+                    <span>❤️ Like</span>
+                </div>
+            `;
+            
+            container.appendChild(tweetDiv);
+            log(`Created mock tweet with test image ${randomImage}`, 'info');
+            
+            // Simulate content script processing
+            setTimeout(() => processSimulatedTweet(tweetDiv, randomImage), 500);
+        }
+
+        // Process simulated tweet
+        async function processSimulatedTweet(tweetDiv, imageNum) {
+            if (!document.getElementById('ocrEnabled').checked) {
+                log('OCR is disabled, skipping tweet processing', 'info');
+                return;
+            }
+            
+            const img = tweetDiv.querySelector('img');
+            if (!img) return;
+            
+            try {
+                // Simulate OCR processing
+                const response = await new Promise((resolve, reject) => {
+                    chrome.runtime.sendMessage({
+                        action: 'localOcrRequest',
+                        imageUrl: img.src,
+                        keywords: currentKeywords
+                    }, (response) => {
+                        if (chrome.runtime.lastError) {
+                            reject(new Error(chrome.runtime.lastError.message));
+                        } else {
+                            resolve(response);
+                        }
+                    });
+                });
+                
+                if (response.shouldBlock) {
+                    // Create blocked message
+                    const blockedDiv = document.createElement('div');
+                    blockedDiv.className = 'blocked-message';
+                    blockedDiv.innerHTML = `
+                        🚫 Blocked by OCR Filter
+                        <br>Detected keywords: ${response.detectedKeywords.join(', ')}
+                        <br><small>Click to show original content</small>
+                    `;
+                    
+                    tweetDiv.style.display = 'none';
+                    tweetDiv.parentNode.insertBefore(blockedDiv, tweetDiv);
+                    
+                    blockedDiv.onclick = () => {
+                        tweetDiv.style.display = 'block';
+                        blockedDiv.remove();
+                    };
+                    
+                    log(`Mock tweet blocked: keywords detected [${response.detectedKeywords.join(', ')}]`, 'ocr');
+                }
+            } catch (error) {
+                log(`Failed to process mock tweet: ${error.message}`, 'error');
+            }
+        }
+
+        // Clear mock tweets
+        function clearMockTweets() {
+            document.getElementById('mockTweets').innerHTML = '';
+            log('Cleared all mock tweets', 'info');
+        }
+
+        // Clear log
+        function clearLog() {
+            document.getElementById('activityLog').innerHTML = '';
+            logEntries = [];
+            log('Log cleared', 'info');
+        }
+
+        // Open popup
+        function openPopup() {
+            chrome.action.openPopup();
+        }
+
+        // Enter key for keyword input
+        document.getElementById('keywordInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                addKeyword();
+            }
+        });
+
+        // Initialize on load
+        window.addEventListener('load', () => {
+            initializeTestImages();
+            checkExtensionStatus();
+            log('Test page initialized', 'info');
+        });
+    </script>
+</body>
+</html>
