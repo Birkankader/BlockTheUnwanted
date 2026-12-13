@@ -1,3 +1,12 @@
+<!-- kader-portfolio:begin -->
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/portfolio/cover-dark.svg"><source media="(prefers-color-scheme: light)" srcset=".github/portfolio/cover-light.svg"><img src=".github/portfolio/cover-light.svg" alt="Block The Unwanted | Intelligent content filtering" width="100%"></picture></p>
+
+A Chrome extension for filtering unwanted content across text, images and video.
+
+[Portfolio](https://birkankader.com)
+
+<!-- kader-portfolio:end -->
+
 # Block The Unwanted - Chrome Extension
 
 ## 🌐 Extension Website
